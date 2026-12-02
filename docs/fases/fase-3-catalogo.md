@@ -62,7 +62,7 @@ La composición del kit pertenece a catálogo desde F3 (D50). F5 usa el desglose
 - **T8:** sin interruptor: las rutas llaman al caso de uso.
 - **T9:** no aplica en desarrollo. La prueba manual (alta, edición, Excel y conversiones) se hace con el E2E de §5 y, al publicar, en producción.
 - **T10:** dentro de la fase, después de T8.
-- **Orden de PR:** T2 → T3 → T4 → T5 → T6 → T7 → T8 → T10. Cada PR con migración regenera `schema.ts`.
+- **Orden:** T2 → T3 → T4 → T5 → T6 → T7 → T8 → T10. Desde T3, cada tarea es un commit de la rama `claude/fase-3-catalogo` y la fase sale en un solo PR (T1 y T2 salieron como PR propios, #42 y #44). Cada commit con migración regenera `schema.ts`.
 
 ---
 
@@ -233,6 +233,11 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   - productos con y sin conversiones;
   - un producto con `product_prices` vigente distinto de `products.sale_price`.
 - **Terminado cuando:** `supabase db reset` carga el seed y los tests de F3-T4 lo usan.
+- **Implementación (2026-12-02).** El seed ya tenía las categorías y productos con y sin conversiones. Se agregan al negocio A:
+  - las unidades `paquete`, `metro` y `rollo` (esta inactiva, para C5);
+  - la presentación `paquete` = 10 en SEED-016 y una presentación inactiva (`caja` = 10 en SEED-030, para U3);
+  - SEED-030 con `products.sale_price` 13.00 frente a 12.00 en el precio `retail` vigente.
+  - La categoría «Útiles escolares» ya existe, así que C6 (categoría nueva) usará otro nombre en T4.
 
 ### F3-T4 — Tests de caracterización (contra el motor actual)
 - **Archivos:** `tests/characterization/catalog/*.test.ts`.
@@ -379,6 +384,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |
 | 2026-12-02 | **Validación de inicio (F3-T1)**, §2.1: sin interruptor `ENGINE_CATALOG` (limpieza en la misma fase), kits con composición ahora y validación de venta en F6, referencias actualizadas. Estado: Validada. |
 | 2026-11-18 | Se fija el contrato de composición de kits y el vocabulario compartido con ventas e inventario. |

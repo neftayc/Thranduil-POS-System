@@ -76,8 +76,10 @@ select u.id, u.id from auth.users u where u.email like '%@seed.test' and u.email
 -- ---------------------------------------------------------------------------------------------------
 -- 2. Reference catalogs
 -- ---------------------------------------------------------------------------------------------------
-insert into public.uom_catalog (code, label) values
-  ('unidad', 'Unidad'), ('docena', 'Docena'), ('caja', 'Caja');
+-- rollo is inactive on purpose: the catalog characterization tests expect it to be rejected (F3-T3, case C5).
+insert into public.uom_catalog (code, label, active) values
+  ('unidad', 'Unidad', true), ('docena', 'Docena', true), ('caja', 'Caja', true), ('paquete', 'Paquete', true),
+  ('metro', 'Metro', true), ('rollo', 'Rollo', false);
 
 insert into public.payment_method_catalog (code, label, sort_order) values
   ('efectivo', 'Efectivo', 1), ('yape', 'Yape', 2), ('tarjeta', 'Tarjeta', 3);
@@ -179,9 +181,16 @@ select p.id, c.unit_name, c.factor
 from (values
   ('SEED-006', 'docena', 12), ('SEED-007', 'docena', 12), ('SEED-011', 'docena', 12), ('SEED-012', 'docena', 12),
   ('SEED-021', 'docena', 12), ('SEED-018', 'docena', 12),
-  ('SEED-001', 'caja', 20),   ('SEED-002', 'caja', 20),   ('SEED-029', 'caja', 100), ('SEED-020', 'caja', 100)
+  ('SEED-001', 'caja', 20),   ('SEED-002', 'caja', 20),   ('SEED-029', 'caja', 100), ('SEED-020', 'caja', 100),
+  ('SEED-016', 'paquete', 10)
 ) c(sku, unit_name, factor)
 join public.products p on p.sku = c.sku;
+
+-- Catalog edge cases (F3-T3): an inactive presentation (case U3) and a product whose products.sale_price drifted
+-- from its current retail price in product_prices (the double source of D51).
+insert into public.product_unit_conversions (product_id, unit_name, factor_to_base, is_active)
+select p.id, 'caja', 10, false from public.products p where p.sku = 'SEED-030';
+update public.products set sale_price = 13.00 where sku = 'SEED-030';
 
 insert into public.product_presentation_prices (product_id, unit_name, customer_group, price_uom)
 select p.id, c.unit_name, c.grp, c.price

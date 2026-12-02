@@ -1,6 +1,6 @@
 # Fase 1 — Cimientos
 
-> Estado: **Por validar al iniciar** · Detalle: completo (archivo por archivo) · Referencias verificadas contra el repositorio el 2026-11-18.
+> Estado: **Validada** (2026-12-01, contra `main` tras la Fase 0) · Detalle: completo (archivo por archivo) · Se trabaja solo en desarrollo.
 
 ## 1. Objetivo y alcance
 
@@ -39,7 +39,36 @@ Las rutas existentes **no** se migran a `defineApiHandler` en esta fase. Se migr
 | P3 | Cuentas creadas: Sentry (plan gratuito) y segundo proyecto Supabase para staging. Renovate se instala como GitHub App |
 | P4 | Ejecutar `pnpm test:agent` en la rama de inicio y registrar resultado y número de pruebas como línea base. |
 
-## 4. Tareas en orden
+## 3. Validación de inicio y orden de ejecución (2026-12-01)
+
+**Requisitos previos:**
+- **P1** queda **dispensado por decisión del dueño**: el refactor sigue solo en desarrollo y la Fase 0 está fusionada en `main` sin publicar.
+- **P2:** `claude/reportes-precios-escolares` (1 commit, 27 archivos) se deja como está. Si se retoma, habrá que rebasarla sobre `app/`. No hay otras ramas activas.
+- **P3:** Sentry, staging y Renovate dependen de cuentas y entornos publicados, así que **F1-T7, F1-T9 y F1-T10 se aplazan** hasta que se decida publicar.
+- **P4, línea base:** `pnpm test:agent` pasa **327** pruebas en `main`; antes eran 243. F1-T4 debe conservar ese número.
+
+**Referencias actualizadas:**
+- Hay **22** páginas, no 21.
+- `~/utils/productSearch` se importa en **4** archivos, no en 5.
+- `plugins/` y `scripts/repair-uom-fifo.mjs` ya no existen.
+- El servidor tiene **9** copias de `toNumber`, no 12, y el cliente usa `formatMoney`/`moneyFormatter` en **11** archivos, no en 17.
+- Hay unos **633** `any`, no 780.
+- La Fase 0 añadió código de cliente que también se mueve a `app/`: `error.vue`, `utils/sessionGuard.ts`, `composables/useSessionRole.ts` y `middleware/owner-or-manager.ts`. También añadió `requireRole` y `requireSessionOrRoleForWrite`, que F1-T13 reemplaza por `defineApiHandler({ permission })`.
+- En F1-T16 ya no hace falta ocultar «Compra Escolar» del menú: lo resolvió F0-T6. El menú pasa a filtrarse por permisos.
+- `pnpm security:sweep` (F0-T10) es el antecedente del test del guard de F1-T13.
+
+**Versiones (2026-12-01):** Node **26.14.0** ya es LTS («Lithium»), así que D34 se mantiene. Nuxt **4.7.1** y `@nuxt/ui` **4.13.1**.
+
+**Orden de ejecución.** Las tareas estructurales van en secuencia porque tocan todo el árbol. Las independientes se reparten en paralelo, cada una en su *worktree* y su PR, y el agente principal integra.
+
+| Etapa | Tareas | Modo |
+|---|---|---|
+| 1 | T0 línea base (Playwright mínimo) → T1 Nuxt 4 y `app/` → T2 Tailwind 4 y Nuxt UI → T3 `layers/` | Secuencia (agente principal) |
+| 2 | T4 Vitest · T5 ESLint/vue-tsc/dependency-cruiser · T12 `Money`/`Quantity` · T17 formato común | Paralelo (subagentes) |
+| 3 | T6 seed → T8 Playwright; T13 guard → T16 Pinia; T11 guías y plantillas | Secuencia, y T11 en paralelo |
+| 4 | T14 `app_backend` + Drizzle → T15 outbox → T18 código muerto | Secuencia (usan la base local) |
+| Aplazadas | T7 staging · T9 Sentry · T10 Renovate | Cuando se decida publicar |
+
 
 ### F1-T0 · Línea base del POS
 
@@ -375,6 +404,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **Validación de inicio** (sección 3): P1 dispensado por decisión del dueño (solo desarrollo); T7, T9 y T10 aplazadas; línea base de 327 pruebas; referencias actualizadas; Node 26.14.0 LTS confirmado; orden por etapas con paralelo en la etapa 2. |
 | 2026-11-18 | Se adelanta la línea base, se programa la validación de Node 26 LTS y se precisan las garantías del guard, el pool y las entregas de eventos. |
 | 2026-11-18 | Consolidación: D47 fija `DEFAULT_TENANT_ID`; D48 resuelve la estructura de Layers con `extends` explícito y la eliminación de `nitro.ignore: ['**/modules/**']`; el helper `requireRole` de F0-T9 se reemplaza por `defineApiHandler({ permission })`, que ya debe evaluar las concesiones por usuario cuando existan (D57, Fase 2); `scripts/db.sh` debe poder apuntar a staging (lo necesita la Fase 2). |
 | 2026-11-18 | Documento inicial. **Pendientes para validar al iniciar:**<br>(a) La estructura `layers/modules/*` y `layers/verticals/*` de la arquitectura §13 choca con el autoescaneo de Nuxt 4, que solo registra subcarpetas directas de `layers/`, y con `nitro.ignore: ['**/modules/**']`. Opciones: `extends` explícito por cada módulo, o carpetas planas (`layers/mod-quotes`, `layers/vert-papeleria`). Decisión antes de la Fase 8.<br>(b) La política temporal `app_backend_all` de F1-T14 es amplia a propósito, porque no existe `tenant_id` hasta la Fase 2. |

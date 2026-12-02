@@ -220,23 +220,10 @@ const numberFormatter = new Intl.NumberFormat("es-PE", {
   maximumFractionDigits: 0,
 })
 
-const moneyFormatter = new Intl.NumberFormat("es-PE", {
-  style: "currency",
-  currency: "PEN",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
-
-const toNumber = (value: any) => {
-  const num = Number(value)
-  return Number.isFinite(num) ? num : 0
-}
-
 const toMoney = (value: any) => Number(Math.max(0, toNumber(value)).toFixed(2))
 const toUnits = (value: any, min = 0) => Math.max(min, Math.trunc(toNumber(value)))
 const roundMoney = (value: number) => Number(value.toFixed(2))
 
-const formatMoney = (value: number) => moneyFormatter.format(toNumber(value))
 const formatUnits = (value: number) => numberFormatter.format(toUnits(value))
 
 const getErrorMessage = (err: any, fallback: string) =>

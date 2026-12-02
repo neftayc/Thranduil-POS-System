@@ -242,6 +242,15 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - **ESLint:** bloqueante en `layers/**` y `shared/**`; en el resto solo advierte.
 - **CI:** al job `app` de `ci.yml` (hoy: install, build, `test:agent`, `:44-46`) agregar `lint`, `typecheck` y `depcruise`, y cambiar `test:agent` por `test`.
 - **Terminado cuando:** un PR de prueba con `import` prohibido en `domain/` falla en CI.
+- **Implementación (2026-12-02).**
+  - Se añadieron `eslint`, `@nuxt/eslint-config` (la configuración plana, sin el módulo: no depende de `.nuxt/`), `typescript`, `vue-tsc` y `dependency-cruiser`. TypeScript queda en `~6.0`: `vue-tsc` y `typescript-eslint` aún no admiten la 7.
+  - Scripts: `lint`, `typecheck`, `typecheck:all` (`nuxi typecheck`, informativo) y `depcruise`. Se añadió `postinstall: nuxt prepare` porque `typecheck` extiende `.nuxt/tsconfig.server.json`.
+  - `eslint.config.mjs`: errores en `layers/**` y `shared/**` (`no-explicit-any`, variables sin uso, `import type`, `no-console`, `eqeqeq`); en el resto del repo, las reglas de error pasan a advertencia. Hoy: 0 errores y 1155 advertencias.
+  - `tsconfig.layers.json`: extiende el proyecto de servidor generado por Nuxt, con `strict` y `noUncheckedIndexedAccess`; excluye los `nuxt.config.ts` de las capas (usan el global `defineNuxtConfig`).
+  - `.dependency-cruiser.cjs`: cuatro reglas de la sección 4 (`domain-isolated`, `application-only-domain-and-ports`, `no-cross-context-internals`/`no-external-context-internals`, `core-not-to-modules-or-verticals`) y una de imports sin resolver. Se cruza `layers/` y `shared/`.
+  - CI, job `app`: `lint`, `typecheck` y `depcruise` bloquean y `typecheck:all` lleva `continue-on-error`, todos antes del paso de tests. El cambio de `test:agent` a `test` queda para F1-T4.
+  - **Prueba negativa.** Con un `domain/x.ts` temporal que importaba `server/utils/supabase.ts` y `h3`, `pnpm depcruise` falló con `domain-isolated` (y `application-only-domain-and-ports` y `no-cross-context-internals` para los otros casos probados); un `any` en `layers/` hizo fallar `pnpm lint`. Los archivos temporales se borraron.
+  - **Aviso `css.devSourcemap`.** Lo emite Vite 8 porque `@nuxt/vite-builder` 4.7.1 fija `css.devSourcemap` en su propia configuración (`dist/index.mjs:2178` y `:2477`). No hay opción de `nuxt.config.ts` que lo evite; se resuelve al actualizar Nuxt. Es inofensivo.
 
 ### F1-T6 · Datos sintéticos: `supabase/seed.sql` (D43)
 
@@ -346,6 +355,13 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - serialización a cadena para `numeric`;
   - `Quantity` con hasta 3 decimales (metros, kilos).
 - **Terminado cuando:** los tests cubren `0.1 + 0.2`, el redondeo de IGV por línea frente a por total y las cantidades fraccionadas.
+- **Implementación (2026-12-02).**
+  - `Money` (`layers/core/server/shared/domain/money.ts`): inmutable, moneda `'PEN'` por defecto; mezclar monedas lanza `TypeError`. API: `of`, `fromNumeric` (cadena sin pasar por float), `zero`, `plus`, `minus`, `times(Quantity | factor)`, `negate`, `round()` (2 decimales, half-up), `lineAmount(qty)`, `lineTax(tasa, incluyeIgv)` → `{ net, tax, gross }`, `equals`/`lessThan`/`greaterThan`(`OrEqual`), `isZero`/`isNegative`/`isPositive`, `toNumericString()`.
+  - Totales (D56): `Money.sumRounded(líneas)` suma importes redondeados por línea; `Money.sumThenRound(líneas)` es el método histórico, solo para comparar.
+  - `Quantity` (`quantity.ts`): hasta 3 decimales (más lanza `RangeError`); sin negativos salvo `{ allowNegative: true }`; `of`, `zero`, `plus`, `minus`, `convert(factor)` (half-up a 3 decimales), comparaciones, `toNumericString()`.
+  - `shared/schemas/money.ts`: `moneySchema` y `quantitySchema` (zod; aceptan cadena o número y devuelven `Money`/`Quantity`).
+  - Dependencias: `big.js`, `@types/big.js`; `vitest` como devDependency provisional hasta unirse con T4. 23 pruebas en `tests/unit/shared/`.
+  - Desvío: la rama base no contenía `layers/` ni `shared/` (T1–T3 no integradas); se crearon las carpetas necesarias.
 
 ### F1-T13 · Guard global + `defineApiHandler` + permisos
 
@@ -371,6 +387,16 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - **Terminado cuando:**
   - un test recorre **todas** las rutas de `server/api` y `layers/**/server/api` sin cookie y solo las de la lista blanca no responden 401;
   - el test vive en `tests/integration/guard.test.ts` y corre en CI.
+- **Implementación (2026-12-02).**
+  - `permissions.ts`: la matriz §10.1 como datos (`ROLE_PERMISSIONS`), `can(role, permission, granted?)` y `effectivePermissions` (rol ∪ concesiones D57, hoy vacías). Un rol desconocido no obtiene nada. `errors.ts`: `DomainError` con `ValidationError` (400), `ForbiddenError` (403), `NotFoundError` (404) y `ConflictError` (409).
+  - `guard.ts` (middleware de `layers/core`) usa `requireSession` y `getUserRole` de `server/utils/auth.ts`, así que la identidad verificada es la misma que cachea `event.context` y las rutas no la vuelven a verificar. Carga `user`, `role` y `tenantId = DEFAULT_TENANT_ID`.
+  - Lista blanca por **ruta exacta**, sin prefijos (`guardPolicy.ts`): una subruta nueva queda protegida hasta que se agregue a propósito. Se normaliza la consulta, el `/` final y las barras duplicadas; no se decodifica el `%`, de modo que una variante codificada no coincide con ninguna ruta y se rechaza.
+  - **Rutas `/api` desconocidas: 401 sin sesión** (no 404), para no revelar qué rutas existen. Con sesión llegan al catch-all y responden 404. Páginas y `_nuxt` no se tocan.
+  - Los rechazos del guard llevan `data.source = 'guard'`; así el test distingue el 401 del guard del 401 propio de las rutas de la lista blanca (credencial del conector).
+  - `GUARD_ENFORCE=false` solo registra con `console.warn` y deja pasar; por defecto se aplica.
+  - `defineApiHandler({ permission, body?, query? }, fn)`: permiso antes de leer el cuerpo, validación con zod (400), errores de dominio a 400/403/404/409 con su mensaje, errores HTTP existentes sin cambios y cualquier otro como 500 genérico (se registra, no se expone). `uow` queda como hueco documentado para F1-T14. Aún no se migra ninguna ruta: `requireRole` sigue vigente.
+  - `context.d.ts` tipa `event.context`; `auth.ts` pierde su tipo local `AuthContext` y sus casts, sin cambio de comportamiento.
+  - Pruebas: `tests/unit/permissions.test.ts` (67) y `tests/integration/guard.test.ts` (7; recorre las rutas del disco; se omite sin `GUARD_BASE_URL`). Para correrla: `pnpm build`, `PORT=3200 node .output/server/index.mjs` con el `.env` y `GUARD_BASE_URL=http://localhost:3200 pnpm exec vitest run tests/integration/guard.test.ts`.
 
 ### F1-T14 · Rol `app_backend` + Drizzle + `UnitOfWork` (D37)
 
@@ -433,9 +459,19 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `layers/core/app/utils/format.ts` (`formatMoney`, `formatNumber`, `formatDate` según `tenant_settings`; hasta la Fase 2, PEN y `America/Lima` como constantes);
   - `layers/core/server/shared/domain/num.ts` (`toNumber` para el código actual).
 - **Pasos:**
-  - Reemplazar las copias locales de formato de dinero en las 17 páginas y componentes que hoy usan `formatMoney`, `moneyFormatter` o `toFixed(2)`. Detectados con `grep` en `pages/` y `components/`; entre ellos `sales.vue`, `inventory.vue`, `utiles.vue` y `products.vue`.
-  - Reemplazar las 12 copias de `toNumber` en el servidor (`suppliers/quotes/*` ×5, `reports/*-restock`, `school/stock-analysis`, `inventory/infra`, `reports/*`).
+  - Reemplazar las copias locales de formato de dinero en los archivos de `app/pages` y `app/components` que hoy usan (11 con copia local de `formatMoney`/`moneyFormatter`, más los que imprimen dinero con `toFixed(2)`) `formatMoney`, `moneyFormatter` o `toFixed(2)`. Detectados con `grep` en `pages/` y `components/`; entre ellos `sales.vue`, `inventory.vue`, `utiles.vue` y `products.vue`.
+  - Reemplazar las 9 copias de `toNumber` en el servidor (`suppliers/quotes/*` ×5, `reports/*-restock`, `school/stock-analysis`, `inventory/infra`, `reports/*`).
 - **Terminado cuando:** `grep` no encuentra definiciones locales de esas funciones, y las capturas de Playwright no muestran cambios de formato salvo las unificaciones esperadas (p. ej. `S/ 1,234.50` en todas las páginas).
+- **Implementación (2026-12-02).**
+  - Nuevos: `layers/core/app/utils/format.ts` (`formatMoney`, `formatNumber`, `formatDate`, `formatDateTime`, `toNumber` de cliente; `es-PE`/`PEN`/`America/Lima` como constantes y opciones por llamada), `layers/core/server/shared/domain/num.ts` (`toNumber`) y pruebas Vitest `tests/unit/format.test.ts` y `tests/unit/num.test.ts` (16 casos).
+  - Servidor: 9 copias de `toNumber` reemplazadas (`suppliers/quotes/*` ×5, `reports/sales-restock`, `reports/school-restock`, `inventory/infra`, `reports/infra`) con import relativo. Las 9 eran idénticas (`Number(v)`, no finito → fallback, 0 por defecto), así que se conserva esa semántica; no se parsean comas decimales.
+  - Cliente: se borraron `moneyFormatter`/`formatMoney` de `index`, `combos`, `financial-summary`, `product-profitability`, `stock-ai`, `executive-profitability`, `inventory`, `utiles`, `QuotesView` y `SalesSuggestedView`; `formatOrderMoney` (`sales`) y `money` (`ventas-por-confirmar`) usan `formatMoney`. Los `toFixed(2)` de presentación en `sales`, `purchases`, `products`, `utiles` y `pricing` pasan a `formatMoney`. También se retiraron las copias cliente de `toNumber` en `sales`, `purchases` y `combos`.
+  - No se tocaron `toFixed` de cálculo ni de payloads (`round2`, `roundMoney`, `Number(x.toFixed(n))`), cantidades ni porcentajes. `ExecutiveCompositionBar` conserva su prop `formatMoney` (recibe la función común).
+  - **Cambios visibles:** (1) el símbolo siempre se separa con espacio normal (antes las páginas con `Intl` usaban espacio duro); (2) las pantallas con `S/ {{ x.toFixed(2) }}` ahora agrupan miles (`S/ 1,234.50` en lugar de `S/ 1234.50`) y los importes negativos salen `-S/ 5.00`; (3) `utiles` ya no muestra `NaN` si el valor es nulo (muestra `S/ 0.00`); (4) en el historial de ventas el precio unitario ahora lleva `S/` y separadores.
+  - Pendiente de la integración: comparar capturas con Playwright.
+- **Integración (2026-12-02).** Con el espacio normal tras `S/`, las tarjetas estrechas de `/financial-summary` partían «S/ 254.00» en dos líneas. `formatMoney` vuelve a usar el espacio duro (U+00A0) que pone `Intl`.
+  - Capturas contra F1-T2 (misma base sembrada): productos 0.50 %, ventas 0.39 % y compras 0.15 %, que son las unificaciones esperadas (símbolo y miles en costos y precios). El resto, 0.00 %.
+  - La línea base E2E pasa 6/6 y las páginas 2/2.
 
 ### F1-T18 · Borrar código muerto (arquitectura §16)
 
@@ -484,6 +520,10 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T13** implementada: guard global con lista blanca exacta, `defineApiHandler`, matriz de permisos y errores de dominio. Las rutas `/api` desconocidas responden 401 sin sesión. |
+| 2026-12-02 | **F1-T17** implementada: formato común (`format.ts`, `num.ts`); 9 copias de `toNumber` en el servidor y las copias de dinero del cliente reemplazadas. Conteos corregidos: 9 en el servidor, 11 archivos con copia local en el cliente. |
+| 2026-12-02 | **F1-T12** implementada: `Money` y `Quantity` sobre big.js, esquemas zod y 23 pruebas; IGV por línea (D56) frente al método histórico. |
+| 2026-12-02 | **F1-T5** implementada: ESLint (bloqueante solo en `layers/`/`shared/`), `vue-tsc` estricto sobre `tsconfig.layers.json`, `dependency-cruiser` con las reglas de capas y los tres pasos en el job `app` de CI; `typecheck:all` informativo. El aviso `css.devSourcemap` viene de `@nuxt/vite-builder` 4.7.1. |
 | 2026-12-02 | **F1-T4** implementada: Vitest 5 con `projects` `unit` e `integration`, 327 pruebas antes y después; sin `jiti` ni `@nuxt/test-utils`; `test:agent` queda como alias de `test`. |
 | 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |
 | 2026-12-02 | **F1-T6** implementada: `supabase/seed.sql` con usuarios, catálogos, 30 productos, compras con lotes FIFO, 10 ventas, pedido, conteo y lista escolar; `db:reset --empty` carga el seed; E2E y CI usan `--no-seed`. |

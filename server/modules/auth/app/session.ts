@@ -29,10 +29,10 @@ const decodeBase64Url = (value: string) => {
 
 // Unverified read of `exp`, used only to renew before the token expires.
 export const readJwtExp = (jwt: string): number | null => {
-  const parts = String(jwt || '').split('.')
-  if (parts.length < 2) return null
+  const payload = String(jwt || '').split('.')[1]
+  if (!payload) return null
   try {
-    const exp = JSON.parse(decodeBase64Url(parts[1]))?.exp
+    const exp = JSON.parse(decodeBase64Url(payload))?.exp
     return typeof exp === 'number' && Number.isFinite(exp) ? exp : null
   } catch {
     return null

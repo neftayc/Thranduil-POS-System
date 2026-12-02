@@ -1,0 +1,53 @@
+// D25. Blocking (errors) in layers/** and shared/**; warnings only in the legacy code (server/, app/, scripts/, tests/),
+// which still has ~600 explicit `any`. To promote an area to errors, add its glob to STRICT once it is migrated.
+import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
+
+const STRICT = ['layers/**/*.{ts,mts,vue,js,mjs}', 'shared/**/*.{ts,mts,vue,js,mjs}']
+
+export default createConfigForNuxt({
+  features: { stylistic: false }
+}).then((configs) => {
+  // Every rule the base configs enable as an error, to be downgraded to a warning outside STRICT.
+  const errorRules = new Set()
+  for (const config of configs) {
+    for (const [name, setting] of Object.entries(config.rules ?? {})) {
+      const severity = Array.isArray(setting) ? setting[0] : setting
+      if (severity === 'error' || severity === 2) errorRules.add(name)
+    }
+  }
+
+  const strictRules = {
+    '@typescript-eslint/no-explicit-any': 'error',
+    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    '@typescript-eslint/consistent-type-imports': 'error',
+    'no-console': ['error', { allow: ['warn', 'error'] }],
+    eqeqeq: ['error', 'always']
+  }
+
+  return [
+    { ignores: ['.nuxt/**', '.output/**', '.claude/**', 'node_modules/**', 'supabase/**', 'integrations/**', 'test-results/**', 'playwright-report/**', 'result.json'] },
+    ...configs,
+    {
+      name: 'papeleria/strict',
+      files: STRICT,
+      rules: strictRules
+    },
+    {
+      name: 'papeleria/legacy-warnings',
+      // Only TS/Vue files: the base configs scope their TypeScript rules to them, and enabling those on .js/.cjs breaks the parser.
+      files: ['**/*.{ts,mts,vue}'],
+      ignores: STRICT,
+      rules: {
+        ...Object.fromEntries([...errorRules].map((name) => [name, 'warn'])),
+        '@typescript-eslint/no-explicit-any': 'warn'
+      }
+    },
+    {
+      name: 'papeleria/legacy-warnings-js',
+      files: ['**/*.{js,mjs,cjs}'],
+      ignores: STRICT,
+      // Core rules only (no plugin prefix): plugin rules need the TS parser.
+      rules: Object.fromEntries([...errorRules].filter((name) => !name.includes('/')).map((name) => [name, 'warn']))
+    }
+  ]
+})

@@ -12,3 +12,8 @@ export const deleteCookie = (event, name, options) => {
   ;(event.setCookies ||= []).push({ name, value: '', options, deleted: true })
 }
 export const getHeader = (event, name) => event?.headers?.[String(name).toLowerCase()]
+
+// Route helpers: handlers are plain async functions over the fake event.
+export const defineEventHandler = handler => handler
+export const getQuery = event => event?.query || {}
+export const readBody = async event => event?.body

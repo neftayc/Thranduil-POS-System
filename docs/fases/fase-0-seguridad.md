@@ -92,6 +92,16 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   - todas las rutas rechazan la sesión ausente o inválida con 401 antes de acceder a datos;
   - un cajero recibe 403 en POST, PATCH y DELETE y 200 en GET;
   - `school-lists.vue` y `utiles.vue` funcionan igual con un dueño.
+- **Implementación.**
+  - Las seis rutas de lectura y escritura llaman a `requireSessionOrRoleForWrite(event, ['owner', 'manager'])` (nuevo en `server/utils/auth.ts`) antes de `getSupabaseAdminClient()`. GET y HEAD exigen sesión verificada; cualquier otro método exige dueño o encargado.
+  - `all-lists-stock` y `stock-analysis` llaman a `requireAccessToken` en la primera línea, antes de validar `list_id`.
+  - El frontend no cambia: el menú ya muestra «Listas Escolares» solo al dueño, y `utiles.vue` solo lee.
+  - Pruebas: `tests/schoolRoutes.test.mjs`, incluido en `pnpm test:agent`. Recorre las 8 rutas y sus métodos con cada rol y comprueba que la ruta se detiene antes del cliente admin.
+  - Verificación local (2026-12-01), con matriz por rol y `curl`:
+    - sin sesión, 401 en todas las rutas;
+    - el cajero recibe 200 en las lecturas y 403 en las 9 escrituras;
+    - encargado y dueño pasan la protección;
+    - en el navegador, el dueño lista y guarda instituciones y abre el detalle de stock en `/utiles`.
 
 ### F0-T2 · Eliminar el flujo de WhatsApp y el relé de mensajes (S2, S8, S9, D17)
 
@@ -311,6 +321,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T1** implementada: autenticación en `/api/school/*` con `requireSessionOrRoleForWrite`. Las referencias de la tarea coinciden con el código. `list-items` no tiene GET y `item-brands` también tiene GET. |
 | 2026-11-23 | **Validación de inicio** contra `main` (`f01aadf`). Todos los archivos citados en T1–T9 existen. F0-T0 ya está en `main` (`94d47f8`). Diferencias: (1) `requireRole`, que usa F0-T9, no existía; se crea en F0-T1a. (2) Vitest llega en F1, así que las pruebas de F0-T1a usan `node:test` + `jiti` como `tests/sellerSessions.test.mjs`, y el stub `tests/stubs/h3.mjs` gana helpers de cookies. (3) 73 archivos del servidor usan los helpers de `server/utils/auth.ts`; F0-T1a conserva sus firmas. Estado: **En curso**. |
 | 2026-11-18 | Se añade F0-T1a, se conserva el reporte ejecutivo activo y se explicita la publicación manual de Vercel. |
 | 2026-11-18 | Se agrega **F0-T0**: guía mínima para agentes, con `AGENTS.md` (Codex) como fuente y `CLAUDE.md` que lo importa con `@AGENTS.md`. Pedido del usuario. |

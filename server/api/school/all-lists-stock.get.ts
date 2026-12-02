@@ -1,5 +1,6 @@
 import { defineEventHandler, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
+import { requireAccessToken } from '../../utils/auth'
 
 const MISSING_ITEMS_TOLERANCE_PCT = 0.2
 
@@ -17,6 +18,8 @@ const calculateCompletableSetsWithTolerance = (
 }
 
 export default defineEventHandler(async (event) => {
+  // S1: any verified session, before the admin client or any early return.
+  await requireAccessToken(event)
   const supabase = getSupabaseAdminClient()
 
   const { data: lists, error } = await supabase

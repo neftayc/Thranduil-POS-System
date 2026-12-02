@@ -392,7 +392,7 @@ onMounted(loadData)
 
 <template>
   <div class="space-y-6">
-    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 class="text-xl font-bold text-slate-800">Rentabilidad por producto</h2>
@@ -417,7 +417,7 @@ onMounted(loadData)
             <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Periodo</span>
             <select
               v-model="selectedPeriod"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
               :disabled="loading"
               @change="loadData"
             >
@@ -457,19 +457,19 @@ onMounted(loadData)
     </section>
 
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Productos visibles</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">{{ formatNumber(filteredSummary.total_products) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">Con ventas: {{ formatNumber(filteredSummary.with_sales) }}</p>
       </article>
 
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Compras acumuladas</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">{{ formatMoney(filteredSummary.purchases_total) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">Con compras: {{ formatNumber(filteredSummary.with_purchases) }}</p>
       </article>
 
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ventas acumuladas</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">{{ formatMoney(filteredSummary.sales_total) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">
@@ -477,7 +477,7 @@ onMounted(loadData)
         </p>
       </article>
 
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Balance total</p>
         <p
           class="mt-2 text-3xl font-bold"
@@ -490,7 +490,7 @@ onMounted(loadData)
         </p>
       </article>
 
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-4">
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 xl:col-span-4">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ajustes de inventario en reporte</p>
         <p v-if="adjustmentsCountedAsSales" class="mt-2 text-sm font-semibold text-slate-700">
           Productos ajustados: {{ formatNumber(adjustmentSummary.adjusted_products) }} ·
@@ -503,14 +503,14 @@ onMounted(loadData)
       </article>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
         <label class="xl:col-span-2">
           <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Buscar</span>
           <input
             v-model="search"
             type="text"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
             placeholder="Producto, sku, marca"
           />
         </label>
@@ -519,7 +519,7 @@ onMounted(loadData)
           <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Estado</span>
           <select
             v-model="statusFilter"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
           >
             <option value="all">Todos</option>
             <option value="ganancia">Ganancia</option>
@@ -533,7 +533,7 @@ onMounted(loadData)
           <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Activo</span>
           <select
             v-model="activeFilter"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
           >
             <option value="all">Todos</option>
             <option value="active">Solo activos</option>
@@ -545,7 +545,7 @@ onMounted(loadData)
           <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Categoria</span>
           <select
             v-model="categoryFilter"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
           >
             <option value="all">Todas</option>
             <option
@@ -562,7 +562,7 @@ onMounted(loadData)
           <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Ordenar por</span>
           <select
             v-model="sortBy"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
           >
             <option value="pending-desc">Capital pendiente (desc)</option>
             <option value="balance-asc">Balance (mas negativo)</option>
@@ -608,7 +608,7 @@ onMounted(loadData)
       </div>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
       <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 class="text-base font-bold text-slate-800">Rentabilidad por categoria</h3>
@@ -663,7 +663,7 @@ onMounted(loadData)
       </div>
     </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
           <thead class="bg-slate-50">

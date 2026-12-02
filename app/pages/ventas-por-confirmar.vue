@@ -238,7 +238,7 @@ onMounted(load)
           <div v-for="(line, index) in edits[c.id].lines" :key="line.key" class="ui-subcard">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <p class="text-sm text-slate-600">Línea {{ index + 1 }} · «{{ line.phrase }}»</p>
-              <button class="ui-btn-secondary !px-2 !py-1 text-xs" @click="removeLine(c, line.key)">Quitar línea</button>
+              <button class="ui-btn-secondary px-2! py-1! text-xs" @click="removeLine(c, line.key)">Quitar línea</button>
             </div>
             <p v-for="ri in line.reasons" :key="ri" class="mt-1 text-sm text-amber-700">
               <span class="font-semibold">{{ c.reasons[ri].label }}:</span> {{ c.reasons[ri].message }}
@@ -249,10 +249,10 @@ onMounted(load)
                 <label class="ui-label">Producto</label>
                 <p class="text-sm font-semibold text-slate-800">{{ line.name || (line.product_id ? 'Producto ' + line.product_id.slice(0, 8) : 'Sin elegir') }}</p>
                 <div v-if="line.options.length" class="mt-2 flex flex-wrap gap-2">
-                  <button v-for="o in line.options" :key="o.product_id" class="ui-btn-secondary !px-2 !py-1 text-xs" @click="choose(line, o)">{{ o.name }}</button>
+                  <button v-for="o in line.options" :key="o.product_id" class="ui-btn-secondary px-2! py-1! text-xs" @click="choose(line, o)">{{ o.name }}</button>
                 </div>
                 <input v-model="line.search" class="ui-input mt-2" type="text" placeholder="Buscar otro producto…" @input="searchProducts(line)" />
-                <div v-if="line.results.length" class="mt-1 rounded border border-slate-200 bg-white">
+                <div v-if="line.results.length" class="mt-1 rounded-sm border border-slate-200 bg-white">
                   <button
                     v-for="p in line.results" :key="p.id"
                     class="block w-full px-3 py-1 text-left text-sm hover:bg-slate-50"

@@ -180,10 +180,10 @@ onMounted(loadSuppliers)
     <Teleport to="body">
       <div
         v-if="showFormModal"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+        class="fixed inset-0 z-1000 flex items-center justify-center p-4"
       >
         <button
-          class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+          class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
           aria-label="Cerrar modal"
           @click="closeFormModal"
         />

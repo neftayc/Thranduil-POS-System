@@ -481,7 +481,7 @@ onMounted(async () => {
                   <input
                     v-model="ensureSelection(item).selected"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-slate-300"
+                    class="h-4 w-4 rounded-sm border-slate-300"
                   />
                 </div>
                 <p v-if="isInActiveQuote(item.product_id)" class="mt-1 text-[11px] font-semibold text-emerald-600">
@@ -526,7 +526,7 @@ onMounted(async () => {
       leave-from-class="opacity-100"
       leave-to-class="opacity-0"
     >
-      <div v-if="saveModalOpen" class="fixed inset-0 z-[90]">
+      <div v-if="saveModalOpen" class="fixed inset-0 z-90">
         <button class="absolute inset-0 bg-slate-900/55" aria-label="Cerrar modal" @click="closeSaveModal" />
 
         <div class="absolute inset-0 overflow-y-auto p-4 sm:p-6" @click.stop>

@@ -15,7 +15,7 @@ export default defineNuxtConfig({
     // These are application modules, not Nitro startup modules.
     ignore: ['**/modules/**']
   },
-  modules: ['@nuxtjs/tailwindcss'],
+  modules: ['@nuxt/ui', '@vueuse/nuxt'],
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     posAgentToken: process.env.POS_AGENT_TOKEN || '',

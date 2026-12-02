@@ -565,7 +565,7 @@ onMounted(loadData);
               <td>
                 <span
                   v-if="row.invoice_no"
-                  class="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 border border-slate-200"
+                  class="inline-flex items-center gap-1 rounded-sm bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 border border-slate-200"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -602,7 +602,7 @@ onMounted(loadData);
               </td>
               <td class="text-center">
                 <button
-                  class="ui-btn-secondary h-8 w-8 !p-0 rounded-full hover:bg-indigo-100 hover:text-indigo-700 hover:border-indigo-300 transition-all active:scale-95"
+                  class="ui-btn-secondary h-8 w-8 p-0! rounded-full hover:bg-indigo-100 hover:text-indigo-700 hover:border-indigo-300 transition-all active:scale-95"
                   @click="openDetails(row)"
                   title="Ver detalles"
                 >
@@ -636,10 +636,10 @@ onMounted(loadData);
     <Teleport to="body">
       <div
         v-if="showRegisterModal"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+        class="fixed inset-0 z-1000 flex items-center justify-center p-4"
       >
         <button
-          class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+          class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
           aria-label="Cerrar modal"
           @click="closeRegisterModal"
         />
@@ -865,11 +865,11 @@ onMounted(loadData);
     <Teleport to="body">
       <div
         v-if="showDetails"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+        class="fixed inset-0 z-1000 flex items-center justify-center p-4"
       >
         <!-- Backdrop -->
         <div
-          class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+          class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
           @click="closeDetails"
         ></div>
 

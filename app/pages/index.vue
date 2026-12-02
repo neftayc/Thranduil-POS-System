@@ -133,7 +133,7 @@ onMounted(loadStats)
 <template>
   <div class="space-y-8">
     <section class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-      <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -148,7 +148,7 @@ onMounted(loadStats)
         <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatMoney(stats.salesTotal) }}</h3>
       </article>
 
-      <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -161,7 +161,7 @@ onMounted(loadStats)
         <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatUnits(stats.purchasesCount) }}</h3>
       </article>
 
-      <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -195,7 +195,7 @@ onMounted(loadStats)
     </section>
 
     <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      <article class="card-hover rounded-2xl bg-white p-8 shadow-sm lg:col-span-2">
+      <article class="card-hover rounded-2xl bg-white p-8 shadow-xs lg:col-span-2">
         <div class="mb-8 flex items-center justify-between gap-4">
           <div>
             <h2 class="text-lg font-bold text-slate-800">Pulso financiero</h2>
@@ -236,7 +236,7 @@ onMounted(loadStats)
         </div>
       </article>
 
-      <article class="card-hover flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm">
+      <article class="card-hover flex flex-col overflow-hidden rounded-2xl bg-white shadow-xs">
         <div class="border-b border-gray-100 p-6">
           <h3 class="text-lg font-bold text-slate-800">Reposición express</h3>
           <p class="mt-1 text-xs font-bold uppercase tracking-wide text-slate-400">Sugerencias inmediatas</p>

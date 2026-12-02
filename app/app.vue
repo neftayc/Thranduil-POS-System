@@ -220,7 +220,7 @@ const navItemClass = (to: string) =>
 
 const desktopNavItemClass = (to: string) => [
   navItemClass(to),
-  sidebarCollapsed.value ? "justify-center !px-0" : "",
+  sidebarCollapsed.value ? "justify-center px-0!" : "",
 ];
 
 const navIcon = (to: string) => {
@@ -345,6 +345,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <UApp>
   <div
     v-if="isLoginPage"
     class="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8"
@@ -486,7 +487,7 @@ onBeforeUnmount(() => {
       <div class="p-6" :class="sidebarCollapsed ? 'flex justify-center' : ''">
         <button
           v-if="!sidebarCollapsed"
-          class="w-full ui-btn-secondary !justify-center"
+          class="w-full ui-btn-secondary justify-center!"
           @click="openSettings"
         >
           Ajustes visuales
@@ -524,7 +525,7 @@ onBeforeUnmount(() => {
       class="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-50"
     >
       <div
-        class="pointer-events-none absolute top-0 left-0 h-64 w-full bg-gradient-to-b from-white to-transparent"
+        class="pointer-events-none absolute top-0 left-0 h-64 w-full bg-linear-to-b from-white to-transparent"
       />
 
       <header class="ui-topbar relative z-10">
@@ -583,7 +584,7 @@ onBeforeUnmount(() => {
           <NuxtLink
             v-if="isSalesPage"
             :to="{ path: '/sales', query: { view: 'checkout' } }"
-            class="relative hidden h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-400 shadow-sm transition-all hover:border-indigo-200 hover:text-indigo-600 md:inline-flex"
+            class="relative hidden h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-400 shadow-xs transition-all hover:border-indigo-200 hover:text-indigo-600 md:inline-flex"
             title="Ver pedidos"
           >
             <svg
@@ -606,7 +607,7 @@ onBeforeUnmount(() => {
 
           <button
             v-else
-            class="relative hidden h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-400 shadow-sm transition-all hover:border-indigo-200 hover:text-indigo-600 md:inline-flex"
+            class="relative hidden h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-400 shadow-xs transition-all hover:border-indigo-200 hover:text-indigo-600 md:inline-flex"
           >
             <svg
               class="h-6 w-6"
@@ -792,7 +793,7 @@ onBeforeUnmount(() => {
       leave-from-class="opacity-100"
       leave-to-class="opacity-0"
     >
-      <div v-if="settingsOpen" class="fixed inset-0 z-[60]">
+      <div v-if="settingsOpen" class="fixed inset-0 z-60">
         <button
           class="absolute inset-0 bg-slate-900/55"
           aria-label="Cerrar ajustes"
@@ -873,4 +874,5 @@ onBeforeUnmount(() => {
       </div>
     </transition>
   </div>
+  </UApp>
 </template>

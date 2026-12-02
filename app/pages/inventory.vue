@@ -601,12 +601,12 @@ onMounted(async () => {
         />
 
         <label class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          <input v-model="onlyLowStock" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+          <input v-model="onlyLowStock" type="checkbox" class="h-4 w-4 rounded-sm border-slate-300" />
           Solo stock bajo
         </label>
 
         <label class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          <input v-model="onlyChanges" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+          <input v-model="onlyChanges" type="checkbox" class="h-4 w-4 rounded-sm border-slate-300" />
           Solo cambios
         </label>
       </div>
@@ -637,7 +637,7 @@ onMounted(async () => {
         <article
           v-for="product in filteredProducts"
           :key="`card-${product.id}`"
-          class="inventory-mobile-card space-y-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm"
+          class="inventory-mobile-card space-y-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-xs"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -751,7 +751,7 @@ onMounted(async () => {
               <input
                 v-model="getDraft(product).reconfirm"
                 type="checkbox"
-                class="h-4 w-4 rounded border-slate-300"
+                class="h-4 w-4 rounded-sm border-slate-300"
                 :disabled="!session || !requiresReconfirm(product)"
                 @change="markTouched(product)"
               />
@@ -761,7 +761,7 @@ onMounted(async () => {
               <input
                 v-model="getDraft(product).deactivate"
                 type="checkbox"
-                class="h-4 w-4 rounded border-slate-300"
+                class="h-4 w-4 rounded-sm border-slate-300"
                 :disabled="!session"
                 @change="markTouched(product)"
               />
@@ -874,7 +874,7 @@ onMounted(async () => {
                   <input
                     v-model="getDraft(product).reconfirm"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-slate-300"
+                    class="h-4 w-4 rounded-sm border-slate-300"
                     :disabled="!session || !requiresReconfirm(product)"
                     @change="markTouched(product)"
                   />
@@ -886,7 +886,7 @@ onMounted(async () => {
                   <input
                     v-model="getDraft(product).deactivate"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-slate-300"
+                    class="h-4 w-4 rounded-sm border-slate-300"
                     :disabled="!session"
                     @change="markTouched(product)"
                   />
@@ -919,10 +919,10 @@ onMounted(async () => {
           Ajustes pendientes: {{ summary.changedRows }}
         </p>
         <div class="mt-2 grid grid-cols-2 gap-2">
-          <button class="ui-btn-secondary w-full !py-2.5" @click="resetAllDrafts">Reiniciar</button>
+          <button class="ui-btn-secondary w-full py-2.5!" @click="resetAllDrafts">Reiniciar</button>
           <button
             v-if="canManage"
-            class="ui-btn w-full !py-2.5"
+            class="ui-btn w-full py-2.5!"
             :disabled="saving || !summary.changedRows"
             @click="applySelectedAdjustments"
           >

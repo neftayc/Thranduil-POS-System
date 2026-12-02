@@ -248,7 +248,7 @@ onMounted(loadReport)
 
 <template>
   <div class="space-y-8">
-    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 class="text-xl font-bold text-slate-800">Reporte ejecutivo de rentabilidad</h2>
@@ -274,7 +274,7 @@ onMounted(loadReport)
             <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Periodo</span>
             <select
               v-model="selectedPeriod"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
               :disabled="loading"
               @change="loadReport"
             >
@@ -304,7 +304,7 @@ onMounted(loadReport)
     </section>
 
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ventas totales</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">{{ loading ? '...' : formatMoney(report.totals.sales_total) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">
@@ -312,7 +312,7 @@ onMounted(loadReport)
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Costo total</p>
         <p class="mt-2 text-3xl font-bold text-rose-600">{{ loading ? '...' : formatMoney(totalCost(report.totals)) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">
@@ -320,7 +320,7 @@ onMounted(loadReport)
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ganancia bruta</p>
         <p class="mt-2 text-3xl font-bold" :class="report.totals.gross_profit_total >= 0 ? 'text-emerald-600' : 'text-rose-600'">
           {{ loading ? '...' : formatMoney(report.totals.gross_profit_total) }}
@@ -330,7 +330,7 @@ onMounted(loadReport)
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Balance</p>
         <p class="mt-2 text-3xl font-bold" :class="report.totals.balance_total >= 0 ? 'text-emerald-600' : 'text-rose-600'">
           {{ loading ? '...' : formatMoney(report.totals.balance_total) }}
@@ -340,7 +340,7 @@ onMounted(loadReport)
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">10% de ganancia</p>
         <p class="mt-2 text-3xl font-bold text-indigo-600">{{ loading ? '...' : formatMoney(report.totals.profit_ten_percent) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">
@@ -348,7 +348,7 @@ onMounted(loadReport)
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Movimientos visibles</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">{{ loading ? '...' : formatCount(report.totals.sale_items_count + report.totals.purchase_items_count + report.totals.adjustment_items_count) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">
@@ -377,7 +377,7 @@ onMounted(loadReport)
       empty-state="No hay semanas disponibles para el periodo seleccionado."
     />
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div class="flex flex-col gap-1 border-b border-slate-100 p-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 class="text-lg font-bold text-slate-800">Detalle semanal</h3>
@@ -429,7 +429,7 @@ onMounted(loadReport)
       empty-state="No hay meses disponibles para el periodo seleccionado."
     />
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div class="flex flex-col gap-1 border-b border-slate-100 p-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 class="text-lg font-bold text-slate-800">Detalle mensual</h3>
@@ -481,7 +481,7 @@ onMounted(loadReport)
       empty-state="No hay datos anuales para el periodo seleccionado."
     />
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div class="flex flex-col gap-1 border-b border-slate-100 p-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 class="text-lg font-bold text-slate-800">Detalle anual</h3>

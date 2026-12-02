@@ -253,6 +253,21 @@ platform_config (                          -- fila única; se elimina en la puer
 
 **Terminado:** `pnpm db:reset` aplica todo. Las funciones devuelven el negocio #1 para un JWT con claim. El sistema sigue funcionando igual porque nada usa todavía estas tablas.
 
+**Implementación (2026-12-02).**
+- Migración `20261202120952_platform_tenancy` (rollback en `supabase/rollbacks/`): las nueve tablas, las funciones y los datos del negocio #1 (id de D47, módulos `papeleria`, `kits` y `agent`, ubicación «Tienda», respaldo de negocio único y una membresía por perfil). `platform_admins` queda vacía.
+- **Simplificaciones respecto al plan:**
+  - `memberships` sin `is_default` ni `invited_by`: la selección es de la sesión y las invitaciones pasaron a §1.2.
+  - `platform_config` solo guarda `fallback_tenant_id`; sin él (NULL) no hay respaldo.
+  - `session_tenants.session_id` es FK a `auth.sessions` con `ON DELETE CASCADE`: la selección desaparece con la sesión.
+  - Sin fila de selección, la persona con **una** membresía activa queda seleccionada en ella (`session_tenant()`), sin escribir fila ni renovar el token. Solo con varias hace falta elegir.
+  - Un único `tenant_role()` resuelve el rol vigente por los dos caminos. `can_access_tenant()` y `has_tenant_role()` se apoyan en él. Por PostgREST, el claim debe coincidir con la selección vigente de la sesión, así que un token anterior, una membresía suspendida o un negocio suspendido pierden el acceso en la consulta siguiente.
+- Las funciones que leen membresías son `SECURITY DEFINER` con `search_path` vacío, para que las políticas no entren en recursión. Se revoca `EXECUTE` a `PUBLIC`, `anon` y a los demás roles, y se concede solo lo que usan RLS y el DEFAULT. El hook es exclusivo de `supabase_auth_admin`.
+- RLS: lectura de negocios propios, membresías propias o del negocio para su dueño, concesiones, ajustes, módulos y ubicaciones del negocio actual. Por la API solo se escribe la selección de la propia sesión y solo hacia una membresía activa. `platform_admins` y `platform_config` no son accesibles.
+- `user_role()` e `is_owner()` no cambian todavía: pasan a las membresías en F2-T3, junto con el servidor.
+- Local: hook activado en `supabase/config.toml`. El seed crea las membresías de sus tres usuarios.
+- `scripts/db-schema-finish.sh` también apunta las FK a `auth.sessions` (drizzle-kit no emite el esquema `auth`).
+- Pruebas: `tests/integration/tenancy.test.ts` (7): selección automática con una membresía, espera y selección por sesión con dos, token anterior, selección ajena o sin membresía, suspensión, camino `set_config`, respaldo de `tenant_for_insert()` y tablas de plataforma cerradas. Un inicio de sesión real con `dueno@seed.test` y `cajero@seed.test` trae `tenant_id` y `tenant_role` en el token.
+
 ---
 
 ### F2-T3 · Código de aplicación compatible (aditivo)
@@ -497,6 +512,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T2** implementada: tablas y funciones de plataforma, hook de token y negocio #1. La selección es por sesión, con selección automática si hay una sola membresía. |
 | 2026-12-02 | **F2-T9:** inventario de lo que debe desaparecer antes del segundo negocio en [§1.2](#lo-que-debe-desaparecer-f2-t9): 7 grupos de archivos service-role (incluido `supabaseSelectorCatalog.ts`, con `createClient` directo) y 23 funciones `SECURITY DEFINER` de negocio, con la fase que retira cada una. |
 | 2026-12-02 | **Validación de inicio** (sección 3): sin código de transición; invitaciones y recuperación pasan a la puerta §1.2; T1 se integra en T4 y T7 en cada migración; referencias actualizadas tras F1-T18. Estado: Validada. |
 | 2026-11-18 | Se define selección por terminal, transición de roles, asignación de plataforma y criterio único para el segundo negocio. |

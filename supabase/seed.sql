@@ -42,6 +42,12 @@ update public.profiles set role = 'owner',   full_name = 'Dueña Seed'     where
 update public.profiles set role = 'manager', full_name = 'Encargado Seed' where id = '00000002-0000-4000-8000-000000000002';
 update public.profiles set role = 'cashier', full_name = 'Cajero Seed'    where id = '00000003-0000-4000-8000-000000000003';
 
+-- Memberships in business #1 (F2-T2), with the same roles.
+insert into public.memberships (tenant_id, user_id, role)
+select '00000000-0000-0000-0000-000000000001', id, role from public.profiles where id in (
+  '00000001-0000-4000-8000-000000000001', '00000002-0000-4000-8000-000000000002', '00000003-0000-4000-8000-000000000003'
+);
+
 -- ---------------------------------------------------------------------------------------------------
 -- 2. Reference catalogs
 -- ---------------------------------------------------------------------------------------------------

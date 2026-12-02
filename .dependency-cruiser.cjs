@@ -73,7 +73,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)\\.nuxt/' },
+    exclude: { path: '(^|/)(\\.nuxt|\\.output|\\.claude|node_modules|playwright-report|test-results)/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.layers.json' },
     enhancedResolveOptions: {

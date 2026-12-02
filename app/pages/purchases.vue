@@ -173,11 +173,6 @@ const formatUnitLabel = (value: string) => {
   return getUnitLabel(value);
 };
 
-const toNumber = (value: any) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
 const getHistoryQty = (item: any) => {
   const qtyUom = toNumber(item?.qty_uom);
   if (qtyUom > 0) return qtyUom;
@@ -598,7 +593,7 @@ onMounted(loadData);
                 </span>
               </td>
               <td class="text-right font-display font-bold text-emerald-600">
-                S/ {{ Number(row.total_cost || 0).toFixed(2) }}
+                {{ formatMoney(Number(row.total_cost || 0)) }}
               </td>
               <td class="text-center">
                 <button
@@ -658,7 +653,7 @@ onMounted(loadData);
               Total Estimado
             </div>
             <div class="text-2xl font-bold text-indigo-600 sm:text-3xl">
-              S/ {{ total.toFixed(2) }}
+              {{ formatMoney(total) }}
             </div>
           </div>
         </div>
@@ -762,12 +757,9 @@ onMounted(loadData);
                   </div>
                 </td>
                 <td class="text-right font-mono font-semibold text-indigo-600">
-                  S/
-                  {{
-                    (
+                  {{ formatMoney((
                       Number(item.qty || 0) * Number(item.cost_unit || 0)
-                    ).toFixed(2)
-                  }}
+                    )) }}
                 </td>
                 <td class="text-center">
                   <button
@@ -946,7 +938,7 @@ onMounted(loadData);
                 Mostrando {{ detailVisibleCount }} / {{ detailTotalCount }}
               </span>
               <span class="ui-meta-chip">
-                Subtotal visible: S/ {{ Number(detailFilteredSubtotal || 0).toFixed(2) }}
+                Subtotal visible: {{ formatMoney(Number(detailFilteredSubtotal || 0)) }}
               </span>
             </div>
           </div>
@@ -992,13 +984,10 @@ onMounted(loadData);
                   </span>
                 </td>
                 <td class="px-6 py-3 text-right font-mono text-slate-400">
-                  S/ {{ formatHistoryCost(item) }}
+                  {{ formatMoney(formatHistoryCost(item)) }}
                 </td>
                 <td class="px-6 py-3 text-right font-semibold text-emerald-600">
-                  S/
-                  {{
-                    Number(detailRowAmount(item) || 0).toFixed(2)
-                  }}
+                  {{ formatMoney(Number(detailRowAmount(item) || 0)) }}
                 </td>
               </tr>
               <tr v-if="!detailFilteredRows.length">
@@ -1049,8 +1038,7 @@ onMounted(loadData);
           <div class="text-right">
             <span class="text-sm text-slate-400 mr-3">Total Compra:</span>
             <span class="text-xl font-bold text-indigo-600"
-              >S/
-              {{ Number(detailModalTotal || 0).toFixed(2) }}</span
+              >{{ formatMoney(Number(detailModalTotal || 0)) }}</span
             >
           </div>
         </div>

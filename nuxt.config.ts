@@ -20,7 +20,8 @@ export default defineNuxtConfig({
     // nested folders named modules inside routes or layers.
     ignore: ['modules/**']
   },
-  modules: ['@nuxt/ui', '@vueuse/nuxt'],
+  // Pinia stores live in layers/*/app/stores (the module scans every layer's app dir).
+  modules: ['@nuxt/ui', '@vueuse/nuxt', '@pinia/nuxt'],
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     posAgentToken: process.env.POS_AGENT_TOKEN || '',

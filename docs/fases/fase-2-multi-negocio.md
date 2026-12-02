@@ -1,6 +1,6 @@
 # Fase 2 — Multi-negocio
 
-> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente: F2-T6 y la ventana (D21) al publicar, ensayos en staging y CI obligatorio (§9). · **Detalle:** completo (tablas, datos, RLS).
+> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente: F2-T6 y la ventana (D21) al publicar, y los ensayos en staging (§9). · **Detalle:** completo (tablas, datos, RLS).
 > Referencias de [`../arquitectura.md`](../arquitectura.md): §5.2, §6.3, §6.4, §7, §10 y D4, D7, D20, D21, D37, D42–D45.
 > Las referencias a `baseline.sql` apuntan a `supabase/migrations/20261116120000_baseline.sql` al 2026-11-18.
 
@@ -519,11 +519,11 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 - **Base de datos:** las migraciones aplican limpio. Integración y aislamiento (17 casos, los dos caminos) corren en CI contra la base sembrada con dos negocios; `UnitOfWork` solo ve el negocio que recibe (T7).
 - **Token:** uno emitido por Auth local trae `tenant_id`, `tenant_role` y `session_id`.
 - **E2E:** 12/12, incluidas invitación y recuperación.
+- **CI obligatorio (T8):** `main` está protegida desde el 2026-12-02. No admite pushes directos ni `--force`, también para administradores, y solo acepta commits con los tres jobs en verde («Build y tests», «Migraciones aplican limpio» y «Recorridos E2E»). `pnpm db:release` sigue funcionando: ya exigía el CI en verde del commit que publica.
 
 **Criterios de «Terminado» que no se cumplen:**
 - **T3 y T10:** piden ensayo en staging, que no existe mientras se trabaje solo en desarrollo.
 - **T6:** activar el hook en producción, con la ventana de mantenimiento (D21) y respaldo previo (D44). Requiere permiso del dueño.
-- **T8:** el job corre en CI, pero no es requisito del merge: `main` no tiene protección de rama. Activarla es decisión del dueño.
 
 **Correcciones al plan descubiertas al ejecutar:**
 - `current_tenant()` y `current_app_user()` deben ser SECURITY DEFINER: `app_backend` no tiene USAGE en `auth` (T5, lo detectó T8).
@@ -587,6 +587,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T8** completa: protección de `main` con los tres jobs de CI obligatorios, decidida por el dueño. |
 | 2026-12-02 | **F2-T3 paso 5** implementado: alta por invitación o con contraseña, recuperación de cuenta y enlaces canjeados en el servidor. Test de `UnitOfWork` por negocio (T7), fila de T9 tachada y cierre corregido con los criterios que no se cumplen. |
 | 2026-12-02 | `create_sale` valida el vendedor (`p_sold_by`) contra la membresía activa del negocio de la venta, no contra `profiles`. Caso nuevo en el test de aislamiento. El resto de la función sigue igual hasta la Fase 6. |
 | 2026-12-02 | **Cierre de la fase** (sección 9): terminada en desarrollo; F2-T6 y la ventana quedan para la publicación. |

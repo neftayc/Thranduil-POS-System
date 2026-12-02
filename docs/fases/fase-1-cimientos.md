@@ -288,6 +288,13 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - serialización a cadena para `numeric`;
   - `Quantity` con hasta 3 decimales (metros, kilos).
 - **Terminado cuando:** los tests cubren `0.1 + 0.2`, el redondeo de IGV por línea frente a por total y las cantidades fraccionadas.
+- **Implementación (2026-12-02).**
+  - `Money` (`layers/core/server/shared/domain/money.ts`): inmutable, moneda `'PEN'` por defecto; mezclar monedas lanza `TypeError`. API: `of`, `fromNumeric` (cadena sin pasar por float), `zero`, `plus`, `minus`, `times(Quantity | factor)`, `negate`, `round()` (2 decimales, half-up), `lineAmount(qty)`, `lineTax(tasa, incluyeIgv)` → `{ net, tax, gross }`, `equals`/`lessThan`/`greaterThan`(`OrEqual`), `isZero`/`isNegative`/`isPositive`, `toNumericString()`.
+  - Totales (D56): `Money.sumRounded(líneas)` suma importes redondeados por línea; `Money.sumThenRound(líneas)` es el método histórico, solo para comparar.
+  - `Quantity` (`quantity.ts`): hasta 3 decimales (más lanza `RangeError`); sin negativos salvo `{ allowNegative: true }`; `of`, `zero`, `plus`, `minus`, `convert(factor)` (half-up a 3 decimales), comparaciones, `toNumericString()`.
+  - `shared/schemas/money.ts`: `moneySchema` y `quantitySchema` (zod; aceptan cadena o número y devuelven `Money`/`Quantity`).
+  - Dependencias: `big.js`, `@types/big.js`; `vitest` como devDependency provisional hasta unirse con T4. 23 pruebas en `tests/unit/shared/`.
+  - Desvío: la rama base no contenía `layers/` ni `shared/` (T1–T3 no integradas); se crearon las carpetas necesarias.
 
 ### F1-T13 · Guard global + `defineApiHandler` + permisos
 
@@ -426,6 +433,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T12** implementada: `Money` y `Quantity` sobre big.js, esquemas zod y 23 pruebas; IGV por línea (D56) frente al método histórico. |
 | 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |
 | 2026-12-01 | **Validación de inicio** (sección 3): P1 dispensado por decisión del dueño (solo desarrollo); T7, T9 y T10 aplazadas; línea base de 327 pruebas; referencias actualizadas; Node 26.14.0 LTS confirmado; orden por etapas con paralelo en la etapa 2. |
 | 2026-11-18 | Se adelanta la línea base, se programa la validación de Node 26 LTS y se precisan las garantías del guard, el pool y las entregas de eventos. |

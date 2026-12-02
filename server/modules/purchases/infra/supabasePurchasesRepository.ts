@@ -76,7 +76,7 @@ export const makeSupabasePurchasesRepository = (accessToken: string): PurchasesR
         p_items: items
       })
 
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
+      if (error) throw createError({ statusCode: error.code === '42501' ? 403 : 500, statusMessage: error.message })
       return { ok: true as const }
     },
 

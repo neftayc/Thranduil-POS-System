@@ -521,6 +521,9 @@ onMounted(async () => {
           >
             {{ exportingSession ? 'Exportando...' : 'Exportar reporte' }}
           </button>
+          <p v-if="session && !canManage" class="text-xs text-slate-500">
+            Registra el conteo. Un encargado o el dueño aplica los ajustes y cierra la sesión.
+          </p>
           <button
             v-if="session && canManage"
             class="ui-btn w-full sm:w-auto"

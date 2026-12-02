@@ -548,7 +548,7 @@ begin
       if v_manual_reason is null then
         raise exception 'Motivo obligatorio para ajuste manual de precio' using errcode = '22023';
       end if;
-      v_pricing := v_pricing || jsonb_build_object('manual_price_reason', v_manual_reason, 'manual_price_by', auth.uid());
+      v_pricing := coalesce(v_pricing, '{}'::jsonb) || jsonb_build_object('manual_price_reason', v_manual_reason, 'manual_price_by', auth.uid());
     end if;
 
     if v_price_input < 0 then

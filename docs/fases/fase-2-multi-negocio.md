@@ -370,6 +370,18 @@ Cada tabla padre recibe `UNIQUE (tenant_id, id)`, o usa su nueva PK compuesta en
 - `count(*) WHERE tenant_id IS NULL` = 0 en todas las tablas.
 - El seed de F2-T1 (SKU y códigos repetidos entre A y B) carga sin conflictos.
 
+**Implementación (2026-12-02), incluye F2-T1.**
+- Migración `20261202122721_tenant_columns`. Un solo bloque recorre el catálogo en lugar de repetir SQL por tabla:
+  1. `tenant_id` en toda tabla de `public` salvo plataforma, `profiles`, `outbox_deliveries` (hereda el negocio de su evento) e `image_cache` (respuestas de IA sobre una imagen, sin IDs del catálogo). Los datos actuales pasan al negocio #1, con `DEFAULT tenant_for_insert()`, FK a `tenants` e índice.
+  2. Las FK entre tablas de negocio se guardan, se borran y se recrean compuestas `(tenant_id, x)` con las mismas acciones. `SET NULL` anula solo la columna propia (`SET NULL (x)`, PG 15+). Cada tabla referida recibe `UNIQUE (tenant_id, …)` si no la tenía. Quedan 50 FK compuestas (48 convertidas y 2 de plataforma). `supplier_quotes.created_by → profiles` sigue simple.
+  3. Claves por negocio: PK `(tenant_id, code)` en unidades, medios de pago y grupos de cliente; `(tenant_id, user_id)` en combos; `(tenant_id, hash)` en `match_cache`; `UNIQUE (tenant_id, …)` para `sku`, códigos de categoría, pedido y conteo. Se borra `idx_sales_orders_order_code`.
+- Funciones `SECURITY DEFINER` que buscaban por SKU o código en todos los negocios ahora filtran por `tenant_for_insert()`: `upsert_product_catalog`, `ensure_product_category`, `customer_group_for_sale`, `resolve_payment_method_code` y `resolve_uom_code`. La FK compuesta lo detectó: el seed de B intentó actualizar el producto de A con el mismo SKU.
+- Búsqueda: `refresh_product_search_index` toma el negocio del producto; `search_products_hybrid` filtra por `definer_tenant()` (el negocio válido de la sesión o, para service-role, el de respaldo). El agente no cambia de código.
+- Combos: el upsert usa `(tenant_id, user_id)` y la lectura filtra por negocio.
+- Rollback sin sentencias: con datos de dos negocios las claves globales ya no son posibles. En la ventana se vuelve atrás restaurando el respaldo (§6).
+- Seed (F2-T1): negocio B «Ferretería Seed» con dueño, cajera y un usuario con membresía en A (encargado) y B (cajero); los mismos SKU (`SEED-001…003`) y códigos de catálogo que A; una compra, una venta, un pedido y un conteo. Las RPC se llaman con `pg_temp.act_as(usuario, negocio)`, que fija los claims con `tenant_id` y una sesión de Auth del seed.
+- Verificado: solo plataforma, `profiles`, `outbox_deliveries` e `image_cache` quedan sin `tenant_id`; A tiene 30 productos y 10 ventas, B 3 y 1; el mismo SKU tiene stock distinto en cada negocio; una venta de A con un producto de B falla por FK incluso como `postgres`; la búsqueda como B solo devuelve productos de B.
+
 ---
 
 ### F2-T5 · Migración C: RLS por negocio (ventana)
@@ -522,6 +534,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T4** (con F2-T1) implementada: `tenant_id`, claves por negocio y FK compuestas en todas las tablas de negocio; búsquedas SECURITY DEFINER limitadas al negocio; seed de dos negocios. |
 | 2026-12-02 | **F2-T3** implementada: el rol sale de la membresía (`user_role()` por negocio, `session_context()`), selector y cambio de negocio por sesión, y usuarios por membresía. |
 | 2026-12-02 | **F2-T2** implementada: tablas y funciones de plataforma, hook de token y negocio #1. La selección es por sesión, con selección automática si hay una sola membresía. |
 | 2026-12-02 | **F2-T9:** inventario de lo que debe desaparecer antes del segundo negocio en [§1.2](#lo-que-debe-desaparecer-f2-t9): 7 grupos de archivos service-role (incluido `supabaseSelectorCatalog.ts`, con `createClient` directo) y 23 funciones `SECURITY DEFINER` de negocio, con la fase que retira cada una. |

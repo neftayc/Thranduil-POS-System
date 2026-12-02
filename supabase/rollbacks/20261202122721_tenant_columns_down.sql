@@ -1,0 +1,4 @@
+-- Rollback de 20261202122721_tenant_columns.sql (F2-T4).
+-- No hay vuelta atrás por SQL una vez que existan datos de un segundo negocio: las claves globales (sku, códigos)
+-- dejarían de ser únicas. Con un solo negocio, restaurar el respaldo tomado al inicio de la ventana (D44, §6).
+-- Este archivo se deja a propósito sin sentencias.

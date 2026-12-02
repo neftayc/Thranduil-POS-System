@@ -35,7 +35,7 @@ const createUser = async () => {
   message.value = ''
   loading.value = true
   try {
-    await $fetch('/api/admin/create-user', {
+    const res = await $fetch<{ invited: boolean }>('/api/admin/create-user', {
       method: 'POST',
       body: {
         email: form.email,
@@ -47,7 +47,7 @@ const createUser = async () => {
 
     resetForm()
     await loadUsers()
-    message.value = 'Usuario creado correctamente.'
+    message.value = res.invited ? 'Invitación enviada por correo.' : 'Usuario agregado al negocio.'
   } catch (err: any) {
     message.value = err?.data?.statusMessage || err?.message || 'No se pudo crear usuario.'
   } finally {
@@ -125,8 +125,8 @@ onMounted(() => {
           <input v-model="form.email" class="ui-input" type="email" placeholder="correo@tienda.com" />
         </div>
         <div>
-          <label class="ui-label">Contraseña</label>
-          <input v-model="form.password" class="ui-input" type="password" placeholder="Mínimo 6 caracteres" />
+          <label class="ui-label">Contraseña (opcional)</label>
+          <input v-model="form.password" class="ui-input" type="password" placeholder="Vacía: invitación por correo" />
         </div>
         <div>
           <label class="ui-label">Rol</label>
@@ -140,7 +140,7 @@ onMounted(() => {
 
       <div class="mt-5 flex flex-wrap gap-3">
         <button class="ui-btn" :disabled="loading" @click="createUser">
-          {{ loading ? 'Creando...' : 'Crear usuario' }}
+          {{ loading ? 'Agregando...' : 'Agregar usuario' }}
         </button>
         <button class="ui-btn-secondary" @click="resetForm">Limpiar</button>
       </div>

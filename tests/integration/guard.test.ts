@@ -88,6 +88,8 @@ describe.skipIf(!BASE)('global guard (no cookie)', () => {
         '/api/agent/identification/approve',
         '/api/agent/identification/lookup',
         '/api/agent/instructions',
+        '/api/auth/confirm',
+        '/api/auth/recover',
         '/api/auth/sign-in',
         '/api/auth/sign-out',
         '/api/internal/outbox/dispatch'

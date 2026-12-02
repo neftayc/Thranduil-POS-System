@@ -20,11 +20,7 @@ export default defineEventHandler(async (event) => {
 
     setAuthCookies(event, result.session)
 
-    return {
-      ok: true,
-      user: result.user,
-      role: result.role
-    }
+    return { ok: true, user: result.user }
   } catch (err: any) {
     if (err?.statusCode) throw err
     throw createError({ statusCode: 500, statusMessage: err?.message || 'Error inesperado' })

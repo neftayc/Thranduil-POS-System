@@ -25,6 +25,18 @@ describe.skipIf(!url)('UnitOfWork', () => {
     return rows[0]!.n
   }
 
+  // F2-T7: through the UnitOfWork (app_backend + set_config) a member sees only the business it was given.
+  // Uses the two-business seed (supabase/seed.sql).
+  it('only sees the business it was given', async () => {
+    const tenantsSeen = (tenantId: string, userId: string) =>
+      uow.run({ tenantId, userId }, async (tx) =>
+        (await tx.execute<{ tenant_id: string }>(sql`select distinct tenant_id from public.products`)).map((r) => r.tenant_id)
+      )
+    const [A, B] = ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002']
+    expect(await tenantsSeen(A, '00000001-0000-4000-8000-000000000001')).toEqual([A])
+    expect(await tenantsSeen(B, '00000004-0000-4000-8000-000000000004')).toEqual([B])
+  })
+
   it('commits both rows when the work succeeds', async () => {
     await uow.run(ctx, async (tx) => {
       await tx.execute(sql`insert into uow_probe values (1, 'a')`)

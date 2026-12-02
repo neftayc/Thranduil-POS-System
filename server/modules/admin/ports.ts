@@ -16,7 +16,7 @@ export type UserRow = {
 
 export type CreateUserInput = {
   email: string
-  password: string
+  password?: string
   full_name?: string
   role?: UserRole
 }
@@ -30,7 +30,7 @@ export type UpdateRoleInput = {
 // Users of one business: its memberships (F2). The role is the membership's, not the profile's.
 export type AdminRepository = {
   listUsers(tenantId: string): Promise<{ users: UserRow[] }>
-  createUser(tenantId: string, input: CreateUserInput): Promise<{ id: string }>
+  createUser(tenantId: string, input: CreateUserInput, redirectTo: string): Promise<{ id: string; invited: boolean }>
   updateRole(tenantId: string, input: UpdateRoleInput): Promise<{ ok: true }>
 }
 

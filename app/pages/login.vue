@@ -5,9 +5,33 @@ const email = ref('')
 const password = ref('')
 const message = ref('')
 const loading = ref(false)
+const recovering = ref(false)
+const failed = ref(false)
+
+// A used, expired or forged invitation/recovery link comes back here (/api/auth/confirm).
+if (useRoute().query.enlace === 'invalido') {
+  message.value = 'El enlace venció o ya se usó. Pide uno nuevo con «¿Olvidaste tu contraseña?».'
+  failed.value = true
+}
+
+const recover = async () => {
+  message.value = ''
+  failed.value = false
+  loading.value = true
+  try {
+    await $fetch('/api/auth/recover', { method: 'POST', body: { email: email.value } })
+    message.value = 'Si el correo tiene cuenta, te enviamos un enlace para crear una contraseña nueva.'
+  } catch (err: any) {
+    message.value = err?.data?.statusMessage || 'No se pudo enviar el correo.'
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
+}
 
 const submit = async () => {
   message.value = ''
+  failed.value = false
   loading.value = true
   try {
     await $fetch('/api/auth/sign-in', {
@@ -21,6 +45,7 @@ const submit = async () => {
     await navigateTo('/')
   } catch (err: any) {
     message.value = err?.data?.statusMessage || err?.message || 'Error al iniciar sesion.'
+    failed.value = true
   } finally {
     loading.value = false
   }
@@ -65,14 +90,20 @@ const submit = async () => {
         <input v-model="email" type="email" class="ui-input" placeholder="correo@tienda.com" />
       </div>
 
-      <div class="mt-4">
+      <div v-if="!recovering" class="mt-4">
         <label class="ui-label">Contrasena</label>
         <input v-model="password" type="password" class="ui-input" placeholder="********" />
       </div>
 
       <div class="mt-6 grid gap-3">
-        <button class="ui-btn" :disabled="loading" @click="submit">
+        <button v-if="recovering" class="ui-btn" :disabled="loading || !email" @click="recover">
+          {{ loading ? 'Enviando...' : 'Enviar enlace' }}
+        </button>
+        <button v-else class="ui-btn" :disabled="loading" @click="submit">
           {{ loading ? 'Procesando...' : 'Ingresar' }}
+        </button>
+        <button class="text-sm text-indigo-600" type="button" @click="recovering = !recovering; message = ''">
+          {{ recovering ? 'Volver a ingresar' : '¿Olvidaste tu contraseña?' }}
         </button>
       </div>
       <p class="mt-3 text-xs text-slate-400">¿No tienes cuenta? Pídela al dueño del negocio.</p>
@@ -80,7 +111,7 @@ const submit = async () => {
       <div
         v-if="message"
         class="mt-4"
-        :class="message.toLowerCase().includes('error') ? 'ui-alert-error' : 'ui-alert'"
+        :class="failed ? 'ui-alert-error' : 'ui-alert'"
       >
         {{ message }}
       </div>

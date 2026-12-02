@@ -2,7 +2,7 @@
 
 **Qué es.** Una prueba que **fija el comportamiento actual** de una RPC o una ruta antes de reemplazarla (arquitectura §14). No dice qué es lo correcto: dice qué hace hoy. Es la red de seguridad de la migración; cuando el caso de uso nuevo la pasa sin cambios, el reemplazo es equivalente.
 
-**Dónde va.** `tests/characterization/<rpc-o-ruta>.test.ts`. Corre contra la BD local con el seed sintético (`pnpm db:reset --empty`) y se omite sin `DATABASE_URL`. Hoy el proyecto `integration` de `vitest.config.ts` solo incluye `tests/integration/` y `tests/isolation/`: al escribir la primera caracterización, añade `tests/characterization/**/*.test.ts` a ese `include`.
+**Dónde va.** `tests/characterization/<rpc-o-ruta>.test.ts`. Corre contra la BD local con el seed sintético (`pnpm db:reset --empty`) y se omite sin `DATABASE_URL`. El proyecto `integration` de `vitest.config.ts` ya incluye `tests/characterization/**/*.test.ts` (`pnpm test:integration`).
 
 ```ts
 // tests/characterization/createPurchase.test.ts

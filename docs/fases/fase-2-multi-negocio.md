@@ -497,6 +497,11 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
   - Borrar `idx_sales_orders_order_code`.
   - Borrar tablas y funciones marcadas DROP que hayan quedado vivas para el rollback de la ventana.
 - **Terminado:** la migración aplica limpio en CI y staging; la app funciona igual.
+- **Implementación (2026-12-02).**
+  - Migración `drop_profiles_role`: borra `profiles.role` (con su CHECK) y `handle_new_user` crea solo el perfil. Antes se verificó que nada la leyera: `user_role()` usa la membresía desde T3 y la fixture E2E ya no escribe el rol. `tests/sql/stub-schema.sql` (suite heredada) tiene su propio esquema y no depende de la migración.
+  - `idx_sales_orders_order_code` ya se borró en T4, y F1-T18 eliminó las tablas marcadas DROP: no queda nada más que limpiar.
+  - Se regenera `schema.ts`, que además recoge las `tenant_guard` de T5.
+  - Rollback en `supabase/rollbacks/`: recupera el rol desde la membresía del negocio #1.
 
 ## 5. Cómo verificar
 
@@ -551,6 +556,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T10** implementada: se borra `profiles.role` y `handle_new_user` crea solo el perfil. |
 | 2026-12-02 | **F2-T8** implementada: test de aislamiento por catálogo en los dos caminos y pruebas de base de datos en CI. |
 | 2026-12-02 | **F2-T5** implementada: `tenant_guard` restrictiva en cada tabla de negocio, permisivas por membresía, `profiles` por negocio y `anon` sin acceso a `public`. |
 | 2026-12-02 | **F2-T4** (con F2-T1) implementada: `tenant_id`, claves por negocio y FK compuestas en todas las tablas de negocio; búsquedas SECURITY DEFINER limitadas al negocio; seed de dos negocios. |

@@ -42,6 +42,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm depcruise
+      # Informational: typechecks the whole project, whose legacy code still has errors (D25).
+      - run: pnpm typecheck:all
+        continue-on-error: true
       - run: pnpm build
       - run: pnpm test:agent
 

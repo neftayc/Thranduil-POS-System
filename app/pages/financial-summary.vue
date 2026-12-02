@@ -190,7 +190,7 @@ onMounted(loadSummary);
 
 <template>
   <div class="space-y-8">
-    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 class="text-xl font-bold text-slate-800">Resumen financiero por periodo</h2>
@@ -219,7 +219,7 @@ onMounted(loadSummary);
             <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Periodo</span>
             <select
               v-model="selectedPeriod"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
               :disabled="loading"
               @change="loadSummary"
             >
@@ -250,7 +250,7 @@ onMounted(loadSummary);
     </section>
 
     <section class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Compras del periodo</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">
           {{ loading ? "..." : formatMoney(summary.purchases_total) }}
@@ -260,7 +260,7 @@ onMounted(loadSummary);
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ventas del periodo</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">
           {{ loading ? "..." : formatMoney(summary.sales_total) }}
@@ -270,7 +270,7 @@ onMounted(loadSummary);
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Balance del periodo</p>
         <p class="mt-2 text-3xl font-bold" :class="balanceTone">
           {{ loading ? "..." : formatMoney(summary.balance_total) }}
@@ -280,7 +280,7 @@ onMounted(loadSummary);
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ganancia del periodo</p>
         <p class="mt-2 text-3xl font-bold" :class="profitTone">
           {{ loading ? "..." : formatMoney(summary.gross_profit_total) }}
@@ -290,7 +290,7 @@ onMounted(loadSummary);
         </p>
       </article>
 
-      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">10% de la ganancia</p>
         <p class="mt-2 text-3xl font-bold" :class="tenPercentTone">
           {{ loading ? "..." : formatMoney(summary.profit_ten_percent) }}
@@ -302,7 +302,7 @@ onMounted(loadSummary);
     </section>
 
     <section class="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-2">
+      <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs xl:col-span-2">
         <div class="flex items-center justify-between gap-4">
           <div>
             <h3 class="text-lg font-bold text-slate-800">Como se calcula</h3>
@@ -386,7 +386,7 @@ onMounted(loadSummary);
         </div>
       </article>
 
-      <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <article class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <h3 class="text-lg font-bold text-slate-800">Lectura rapida</h3>
 
         <div class="mt-5 space-y-4">

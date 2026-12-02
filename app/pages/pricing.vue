@@ -646,7 +646,7 @@ onBeforeUnmount(() => {
               </td>
               <td><input v-model.number="rule.price_uom" class="ui-input w-28" type="number" min="0" step="0.01" /></td>
               <td><input v-model.number="rule.priority" class="ui-input w-24" type="number" min="1" step="1" /></td>
-              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded border-slate-300" /></td>
+              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded-sm border-slate-300" /></td>
               <td class="flex gap-2">
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="savePresentationRule(rule)">Guardar</button>
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="removePresentationRule(rule.id)">Eliminar</button>
@@ -693,7 +693,7 @@ onBeforeUnmount(() => {
               <td><input v-model.number="rule.min_qty_base" class="ui-input w-24" type="number" min="1" step="1" /></td>
               <td><input v-model.number="rule.unit_price_base" class="ui-input w-28" type="number" min="0" step="0.01" /></td>
               <td><input v-model.number="rule.priority" class="ui-input w-24" type="number" min="1" step="1" /></td>
-              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded border-slate-300" /></td>
+              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded-sm border-slate-300" /></td>
               <td class="flex gap-2">
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="saveWholesaleTier(rule)">Guardar</button>
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="removeWholesaleTier(rule.id)">Eliminar</button>
@@ -728,7 +728,7 @@ onBeforeUnmount(() => {
         <input v-model="newPromotion.ends_at" class="ui-input" type="datetime-local" />
         <input v-model.number="newPromotion.priority" class="ui-input" type="number" min="1" step="1" placeholder="Prioridad" />
         <label class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          <input v-model="newPromotion.active" type="checkbox" class="h-4 w-4 rounded border-slate-300" />
+          <input v-model="newPromotion.active" type="checkbox" class="h-4 w-4 rounded-sm border-slate-300" />
           Activa
         </label>
         <button class="ui-btn" :disabled="saving" @click="addPromotion">Agregar</button>
@@ -775,7 +775,7 @@ onBeforeUnmount(() => {
               <td><input v-model.number="rule.min_qty_base" class="ui-input w-20" type="number" min="1" step="1" /></td>
               <td><input v-model="rule.starts_at_input" class="ui-input w-44" type="datetime-local" /></td>
               <td><input v-model="rule.ends_at_input" class="ui-input w-44" type="datetime-local" /></td>
-              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded border-slate-300" /></td>
+              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded-sm border-slate-300" /></td>
               <td class="flex gap-2">
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="savePromotion(rule)">Guardar</button>
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="removePromotion(rule.id)">Eliminar</button>
@@ -819,7 +819,7 @@ onBeforeUnmount(() => {
               </td>
               <td><input v-model.number="rule.unit_price_base" class="ui-input w-28" type="number" min="0" step="0.01" /></td>
               <td><input v-model.number="rule.priority" class="ui-input w-24" type="number" min="1" step="1" /></td>
-              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded border-slate-300" /></td>
+              <td><input v-model="rule.active" type="checkbox" class="h-4 w-4 rounded-sm border-slate-300" /></td>
               <td class="flex gap-2">
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="saveCustomerGroupPrice(rule)">Guardar</button>
                 <button class="ui-btn-secondary px-3 py-2" :disabled="saving" @click="removeCustomerGroupPrice(rule.id)">Eliminar</button>

@@ -437,7 +437,7 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6 pb-24 xl:pb-8">
-    <section class="relative overflow-hidden rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm">
+    <section class="relative overflow-hidden rounded-2xl border border-indigo-100 bg-white p-6 shadow-xs">
       <div class="absolute -top-10 -right-16 h-40 w-40 rounded-full bg-indigo-100/70 blur-3xl" />
       <div class="relative z-10 flex flex-wrap items-start justify-between gap-4">
         <div class="max-w-3xl">
@@ -597,7 +597,7 @@ onMounted(async () => {
           v-for="card in categoryCards"
           :key="`category-${card.key}`"
           type="button"
-          class="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+          class="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
           @click="openCategoryModal(card.key)"
         >
           <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-indigo-500">{{ card.label }}</p>
@@ -627,7 +627,7 @@ onMounted(async () => {
       leave-from-class="opacity-100"
       leave-to-class="opacity-0"
     >
-      <div v-if="categoryModalOpen" class="fixed inset-0 z-[80]">
+      <div v-if="categoryModalOpen" class="fixed inset-0 z-80">
         <button
           class="absolute inset-0 bg-slate-900/55"
           aria-label="Cerrar modal"
@@ -696,7 +696,7 @@ onMounted(async () => {
                         <input
                           v-model="ensureSelection(item).selected"
                           type="checkbox"
-                          class="h-4 w-4 rounded border-slate-300"
+                          class="h-4 w-4 rounded-sm border-slate-300"
                         />
                       </td>
                       <td>

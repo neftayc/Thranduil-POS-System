@@ -157,6 +157,19 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   3. Ejecutar `npx @tailwindcss/upgrade` para los renombres de clases de v4 (p. ej. `shadow-sm` → `shadow-xs`, `outline-none` → `outline-hidden`, el ancho por defecto de `ring`).
   4. Envolver `app.vue` en `<UApp>`. **No** reemplazar componentes existentes en esta tarea.
 - **Terminado cuando:** las capturas de las 21 páginas, antes y después, no muestran diferencias relevantes. Se toman con Playwright; un script temporal basta si F1-T8 aún no existe.
+- **Implementación (2026-12-01).**
+  - Se usó `npx @tailwindcss/upgrade@4`, con los globs de `tailwind.config.ts` apuntando antes a `app/**`; sin eso no migraba ninguna plantilla.
+    - Migró la configuración a `@theme` en `main.css`: `brand`, `sand`, `Plus Jakarta Sans`, `shadow-soft`/`card` y `radius-xl2`.
+    - Pasó las clases propias de `@layer components` a `@utility`, para que `@apply ui-input` siga funcionando.
+    - Renombró utilidades en 23 plantillas y añadió la compatibilidad del color de borde de v3.
+  - Se quitaron `@nuxtjs/tailwindcss`, `autoprefixer`, `postcss` y `tailwind.config.ts`. Se añadieron `@nuxt/ui` 4.13 y `@vueuse/nuxt`/`@vueuse/core`.
+  - `modules: ['@nuxt/ui', '@vueuse/nuxt']`, `@import '@nuxt/ui'` y `<UApp>` envolviendo `app.vue`. No se reemplazó ningún componente.
+  - **Comparación de capturas.** Se tomaron con `tests/e2e/pages.spec.ts` (`E2E_SCREENSHOTS`) sobre la misma base sembrada, antes y después, y se compararon píxel a píxel:
+    - 17 de 20 páginas cambian entre 0.00 % y 0.09 %, y compras un 0.31 %;
+    - `/pricing` cambia un 2.50 %, por un desplazamiento de 1–2 px en la altura de los campos (nuevo `line-height`);
+    - no hay diferencias relevantes.
+  - La línea base E2E pasa 6/6 y las 20 páginas cargan sin errores de consola.
+  - El aviso «`css.devSourcemap` is deprecated» sigue apareciendo: no venía solo de `@nuxtjs/tailwindcss`. Se revisa en F1-T5.
 
 ### F1-T3 · Esqueleto de `layers/` y `shared/` (D36)
 
@@ -441,6 +454,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F1-T2** implementada: Tailwind 4.3 + Nuxt UI 4.13 + VueUse, sin rediseño; capturas antes/después sin diferencias relevantes (máx. 2.5 % en `/pricing` por altura de campos). |
 | 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |
 | 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |
 | 2026-12-01 | **Validación de inicio** (sección 3): P1 dispensado por decisión del dueño (solo desarrollo); T7, T9 y T10 aplazadas; línea base de 327 pruebas; referencias actualizadas; Node 26.14.0 LTS confirmado; orden por etapas con paralelo en la etapa 2. |

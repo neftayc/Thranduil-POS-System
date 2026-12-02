@@ -1748,7 +1748,7 @@ onBeforeUnmount(() => {
           <button
             v-for="filter in productFilterOptions"
             :key="filter.key"
-            class="rounded-xl px-4 py-2 text-sm font-bold shadow-sm transition-all"
+            class="rounded-xl px-4 py-2 text-sm font-bold shadow-xs transition-all"
             :class="
               activeProductFilter === filter.key
                 ? 'bg-slate-800 text-white shadow-md'
@@ -1761,7 +1761,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          class="w-full max-w-4xl rounded-2xl border bg-white/95 p-4 shadow-sm backdrop-blur-sm transition-all"
+          class="w-full max-w-4xl rounded-2xl border bg-white/95 p-4 shadow-xs backdrop-blur-xs transition-all"
           :class="
             hasProductSearch
               ? 'border-indigo-200 shadow-lg shadow-indigo-500/10'
@@ -1787,7 +1787,7 @@ onBeforeUnmount(() => {
             <input
               ref="searchInputRef"
               v-model="query"
-              class="h-14 w-full rounded-xl border border-gray-200 bg-white pl-12 pr-12 text-xl font-semibold text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15"
+              class="h-14 w-full rounded-xl border border-gray-200 bg-white pl-12 pr-12 text-xl font-semibold text-slate-700 outline-hidden transition-all placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15"
               type="text"
               autocomplete="off"
               placeholder="Buscar producto por nombre o SKU..."
@@ -1827,7 +1827,7 @@ onBeforeUnmount(() => {
             v-for="(product, idx) in visibleProducts"
             :key="product.id"
             type="button"
-            class="group self-start rounded-2xl border bg-white p-4 text-left shadow-sm transition-all"
+            class="group self-start rounded-2xl border bg-white p-4 text-left shadow-xs transition-all"
             :class="
               Number(product.stock_on_hand || 0) <= 0
                 ? 'cursor-not-allowed border-gray-200 opacity-60'
@@ -1898,7 +1898,7 @@ onBeforeUnmount(() => {
                 </p>
                 <div class="mt-1 flex items-center gap-1">
                   <button
-                    class="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-100 text-xs font-bold text-slate-500 hover:bg-slate-200"
+                    class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-slate-100 text-xs font-bold text-slate-500 hover:bg-slate-200"
                     @click="decrementItemQty(item, index)"
                   >
                     -
@@ -1906,11 +1906,11 @@ onBeforeUnmount(() => {
                   <input
                     v-model.number="item.qty"
                     type="number"
-                    class="w-10 rounded border border-gray-200 bg-white px-1 py-0.5 text-center text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none"
+                    class="w-10 rounded-sm border border-gray-200 bg-white px-1 py-0.5 text-center text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-hidden"
                     @change="onCartQtyChange(item, index)"
                   />
                   <button
-                    class="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-100 text-xs font-bold text-slate-500 hover:bg-slate-200"
+                    class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-slate-100 text-xs font-bold text-slate-500 hover:bg-slate-200"
                     @click="incrementItemQty(item, index)"
                   >
                     +
@@ -1937,7 +1937,7 @@ onBeforeUnmount(() => {
                 v-model.number="item.price_unit"
                 type="number"
                 step="0.01"
-                class="mt-1 w-24 rounded border border-emerald-300 bg-white px-2 py-1 text-right text-xs font-bold text-emerald-600 focus:border-emerald-500 focus:outline-none"
+                class="mt-1 w-24 rounded-sm border border-emerald-300 bg-white px-2 py-1 text-right text-xs font-bold text-emerald-600 focus:border-emerald-500 focus:outline-hidden"
                 @blur="stopEditingPrice(item)"
                 @keydown.enter="stopEditingPrice(item)"
               />
@@ -1997,7 +1997,7 @@ onBeforeUnmount(() => {
 
     <div
       v-if="activeTab === 'history'"
-      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xs"
     >
       <header class="border-b border-gray-100 p-5 sm:p-6">
         <h3 class="text-lg font-bold text-slate-800">Historial de Ventas</h3>
@@ -2009,7 +2009,7 @@ onBeforeUnmount(() => {
       <div class="flex-1 overflow-y-auto p-5 sm:p-6">
         <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
           <div
-            class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+            class="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs"
           >
             <p
               class="text-xs font-bold uppercase tracking-widest text-slate-400"
@@ -2021,7 +2021,7 @@ onBeforeUnmount(() => {
             </p>
           </div>
           <div
-            class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+            class="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs"
           >
             <p
               class="text-xs font-bold uppercase tracking-widest text-slate-400"
@@ -2033,7 +2033,7 @@ onBeforeUnmount(() => {
             </p>
           </div>
           <div
-            class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+            class="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs"
           >
             <p
               class="text-xs font-bold uppercase tracking-widest text-emerald-500"
@@ -2047,7 +2047,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          class="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm"
+          class="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-xs"
         >
           <table class="min-w-[760px] w-full text-left">
             <thead
@@ -2110,7 +2110,7 @@ onBeforeUnmount(() => {
                 </td>
                 <td class="px-8 py-5 text-center">
                   <button
-                    class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-500 shadow-sm transition-all hover:bg-gray-50 hover:text-indigo-600"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-500 shadow-xs transition-all hover:bg-gray-50 hover:text-indigo-600"
                     @click="openDetails(sale)"
                   >
                     <svg
@@ -2141,7 +2141,7 @@ onBeforeUnmount(() => {
       class="grid min-h-0 flex-1 grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]"
     >
       <section
-        class="min-h-0 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6"
+        class="min-h-0 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-5 shadow-xs sm:p-6"
       >
         <div class="mb-5 flex items-center justify-between gap-3">
           <div>
@@ -2296,7 +2296,7 @@ onBeforeUnmount(() => {
 
             <div class="grid grid-cols-1 gap-2">
               <button
-                class="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-sm transition-all hover:bg-gray-50"
+                class="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 shadow-xs transition-all hover:bg-gray-50"
                 @click="editSelectedHeldSale"
               >
                 Editar en TPV
@@ -2328,7 +2328,7 @@ onBeforeUnmount(() => {
     >
       <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
         <article
-          class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+          class="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs"
         >
           <p class="text-xs font-bold uppercase tracking-widest text-slate-400">
             Ventas registradas
@@ -2338,7 +2338,7 @@ onBeforeUnmount(() => {
           </p>
         </article>
         <article
-          class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+          class="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs"
         >
           <p class="text-xs font-bold uppercase tracking-widest text-slate-400">
             Ingreso total
@@ -2348,7 +2348,7 @@ onBeforeUnmount(() => {
           </p>
         </article>
         <article
-          class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+          class="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs"
         >
           <p class="text-xs font-bold uppercase tracking-widest text-slate-400">
             Ticket promedio
@@ -2361,7 +2361,7 @@ onBeforeUnmount(() => {
 
       <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div
-          class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm"
+          class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xs"
         >
           <div class="border-b border-gray-100 p-5">
             <h3 class="text-lg font-bold text-slate-800">Ventas por metodo</h3>
@@ -2398,7 +2398,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm"
+          class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xs"
         >
           <div class="border-b border-gray-100 p-5">
             <h3 class="text-lg font-bold text-slate-800">Top productos</h3>
@@ -2443,7 +2443,7 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div
         v-if="showDetails"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-4"
+        class="fixed inset-0 z-1000 flex items-center justify-center p-3 sm:p-4"
       >
         <div
           class="absolute inset-0 bg-slate-900/55 backdrop-blur-md"

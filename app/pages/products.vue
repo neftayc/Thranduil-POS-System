@@ -837,7 +837,7 @@ onMounted(loadProducts);
 <template>
   <div class="space-y-6">
     <section
-      class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden"
+      class="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden"
     >
       <!-- Header -->
       <div
@@ -972,7 +972,7 @@ onMounted(loadProducts);
             class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
             :class="
               productFilters.stockZero
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm'
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-xs'
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
             "
           >
@@ -987,7 +987,7 @@ onMounted(loadProducts);
             class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
             :class="
               productFilters.latestWeek
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm'
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-xs'
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
             "
           >
@@ -1005,7 +1005,7 @@ onMounted(loadProducts);
             class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
             :class="
               productFilters.missingPresentation
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm'
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-xs'
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
             "
           >
@@ -1024,7 +1024,7 @@ onMounted(loadProducts);
             class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
             :class="
               productFilters.salePriceZero
-                ? 'bg-rose-50 border-rose-200 text-rose-700 shadow-sm'
+                ? 'bg-rose-50 border-rose-200 text-rose-700 shadow-xs'
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
             "
           >
@@ -1041,7 +1041,7 @@ onMounted(loadProducts);
             class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
             :class="
               productFilters.fifoWithStock
-                ? 'bg-amber-50 border-amber-200 text-amber-700 shadow-sm'
+                ? 'bg-amber-50 border-amber-200 text-amber-700 shadow-xs'
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
             "
           >
@@ -1262,10 +1262,10 @@ onMounted(loadProducts);
     <Teleport to="body">
       <div
         v-if="showForm"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+        class="fixed inset-0 z-1000 flex items-center justify-center p-4"
       >
         <button
-          class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+          class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
           aria-label="Cerrar modal"
           @click="closeForm"
         />
@@ -1583,10 +1583,10 @@ onMounted(loadProducts);
     <Teleport to="body">
       <div
         v-if="showImportModal"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+        class="fixed inset-0 z-1000 flex items-center justify-center p-4"
       >
         <button
-          class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+          class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
           aria-label="Cerrar modal de importación"
           @click="closeImportModal"
         />

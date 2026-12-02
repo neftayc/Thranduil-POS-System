@@ -335,28 +335,28 @@ onMounted(loadData)
       <div class="mt-5 flex flex-wrap gap-2">
         <button
           class="rounded-xl px-4 py-2 text-sm font-bold transition-all"
-          :class="activeTab === 'units' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-sm hover:bg-gray-50'"
+          :class="activeTab === 'units' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-xs hover:bg-gray-50'"
           @click="activeTab = 'units'"
         >
           Unidades globales
         </button>
         <button
           class="rounded-xl px-4 py-2 text-sm font-bold transition-all"
-          :class="activeTab === 'customer_groups' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-sm hover:bg-gray-50'"
+          :class="activeTab === 'customer_groups' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-xs hover:bg-gray-50'"
           @click="activeTab = 'customer_groups'"
         >
           Tipos de cliente
         </button>
         <button
           class="rounded-xl px-4 py-2 text-sm font-bold transition-all"
-          :class="activeTab === 'payments' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-sm hover:bg-gray-50'"
+          :class="activeTab === 'payments' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-xs hover:bg-gray-50'"
           @click="activeTab = 'payments'"
         >
           Métodos de pago
         </button>
         <button
           class="rounded-xl px-4 py-2 text-sm font-bold transition-all"
-          :class="activeTab === 'categories' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-sm hover:bg-gray-50'"
+          :class="activeTab === 'categories' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'border border-gray-200 bg-white text-slate-600 shadow-xs hover:bg-gray-50'"
           @click="activeTab = 'categories'"
         >
           Categorías de producto
@@ -403,7 +403,7 @@ onMounted(loadData)
           <tbody>
             <tr v-for="unit in units" :key="unit.code">
               <td>
-                <span class="inline-flex rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(unit.code) }}</span>
+                <span class="inline-flex rounded-sm bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(unit.code) }}</span>
               </td>
               <td>
                 <input v-model="unit.label" class="ui-input w-56" type="text" />
@@ -413,7 +413,7 @@ onMounted(loadData)
                   <input
                     v-model="unit.active"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-slate-300"
+                    class="h-4 w-4 rounded-sm border-slate-300"
                     :disabled="unit.code === 'unidad'"
                   />
                   {{ unit.active ? 'Sí' : 'No' }}
@@ -476,7 +476,7 @@ onMounted(loadData)
           <tbody>
             <tr v-for="method in paymentMethods" :key="method.code">
               <td>
-                <span class="inline-flex rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(method.code) }}</span>
+                <span class="inline-flex rounded-sm bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(method.code) }}</span>
               </td>
               <td>
                 <input v-model="method.label" class="ui-input w-56" type="text" />
@@ -495,7 +495,7 @@ onMounted(loadData)
                   <input
                     v-model="method.active"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-slate-300"
+                    class="h-4 w-4 rounded-sm border-slate-300"
                     :disabled="method.code === 'efectivo'"
                   />
                   {{ method.active ? 'Sí' : 'No' }}
@@ -558,7 +558,7 @@ onMounted(loadData)
           <tbody>
             <tr v-for="group in customerGroups" :key="group.code">
               <td>
-                <span class="inline-flex rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(group.code) }}</span>
+                <span class="inline-flex rounded-sm bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(group.code) }}</span>
               </td>
               <td>
                 <input v-model="group.label" class="ui-input w-56" type="text" />
@@ -577,7 +577,7 @@ onMounted(loadData)
                   <input
                     v-model="group.active"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-slate-300"
+                    class="h-4 w-4 rounded-sm border-slate-300"
                     :disabled="group.code === 'minorista'"
                   />
                   {{ group.active ? 'Sí' : 'No' }}
@@ -640,7 +640,7 @@ onMounted(loadData)
           <tbody>
             <tr v-for="category in categories" :key="category.code">
               <td>
-                <span class="inline-flex rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(category.code) }}</span>
+                <span class="inline-flex rounded-sm bg-slate-100 px-2 py-1 font-mono text-xs text-slate-500 border border-slate-200">{{ prettyCode(category.code) }}</span>
               </td>
               <td>
                 <input v-model="category.label" class="ui-input w-56" type="text" />
@@ -659,7 +659,7 @@ onMounted(loadData)
                   <input
                     v-model="category.active"
                     type="checkbox"
-                    class="h-4 w-4 rounded border-slate-300"
+                    class="h-4 w-4 rounded-sm border-slate-300"
                   />
                   {{ category.active ? 'Sí' : 'No' }}
                 </label>

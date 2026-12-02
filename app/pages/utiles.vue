@@ -439,7 +439,7 @@ const sendToCart = async () => {
 <template>
   <div class="space-y-6 pb-16">
     <!-- Header + Stepper -->
-    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div
         class="flex flex-wrap items-center gap-4 border-b border-slate-100 px-6 py-5"
       >
@@ -537,13 +537,13 @@ const sendToCart = async () => {
     <div v-if="step === 0" class="space-y-6">
       <!-- Dashboard Tabs -->
       <div
-        class="flex gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-sm w-fit"
+        class="flex gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-xs w-fit"
       >
         <button
           class="rounded-lg px-4 py-2 text-sm font-semibold transition-all"
           :class="
             activeDashboardTab === 'global'
-              ? 'bg-indigo-600 text-white shadow'
+              ? 'bg-indigo-600 text-white shadow-sm'
               : 'text-slate-500 hover:text-slate-800'
           "
           @click="activeDashboardTab = 'global'"
@@ -554,7 +554,7 @@ const sendToCart = async () => {
           class="rounded-lg px-4 py-2 text-sm font-semibold transition-all"
           :class="
             activeDashboardTab === 'detail'
-              ? 'bg-indigo-600 text-white shadow'
+              ? 'bg-indigo-600 text-white shadow-sm'
               : 'text-slate-500 hover:text-slate-800'
           "
           @click="selectedListAnalysis ? (activeDashboardTab = 'detail') : null"
@@ -611,13 +611,13 @@ const sendToCart = async () => {
           <div
             v-for="list in allListsStock"
             :key="list.id"
-            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md cursor-pointer relative"
+            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-indigo-300 hover:shadow-md cursor-pointer relative"
             @click="viewListDetail(list.id)"
           >
             <!-- Badge -->
             <div
               v-if="list.badge"
-              class="absolute -top-3 left-4 rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider shadow-sm"
+              class="absolute -top-3 left-4 rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider shadow-xs"
               :class="{
                 'bg-emerald-100 text-emerald-700':
                   list.badge.includes('retorno'),
@@ -713,7 +713,7 @@ const sendToCart = async () => {
       >
         <!-- Header -->
         <div
-          class="flex flex-wrap gap-4 items-center justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          class="flex flex-wrap gap-4 items-center justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
         >
           <div>
             <p class="text-sm font-bold text-indigo-600 uppercase">
@@ -753,7 +753,7 @@ const sendToCart = async () => {
               class="flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all relative overflow-hidden"
               :class="
                 selectedVariant === 'economic'
-                  ? 'bg-white text-indigo-700 shadow-sm'
+                  ? 'bg-white text-indigo-700 shadow-xs'
                   : 'text-slate-500 hover:text-slate-700'
               "
               @click="selectedVariant = 'economic'"
@@ -804,7 +804,7 @@ const sendToCart = async () => {
               class="flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all relative overflow-hidden"
               :class="
                 selectedVariant === 'premium'
-                  ? 'bg-white text-indigo-700 shadow-sm'
+                  ? 'bg-white text-indigo-700 shadow-xs'
                   : 'text-slate-500 hover:text-slate-700'
               "
               @click="selectedVariant = 'premium'"
@@ -832,7 +832,7 @@ const sendToCart = async () => {
         <!-- KPIs for Selected Variant -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div
-            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm relative overflow-hidden"
+            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs relative overflow-hidden"
           >
             <div
               class="absolute -right-6 -bottom-6 opacity-[0.03] text-indigo-900"
@@ -858,7 +858,7 @@ const sendToCart = async () => {
             </p>
           </div>
           <div
-            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
           >
             <p
               class="text-xs font-semibold uppercase tracking-wider text-slate-500"
@@ -876,7 +876,7 @@ const sendToCart = async () => {
             </p>
           </div>
           <div
-            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
           >
             <p
               class="text-xs font-semibold uppercase tracking-wider text-slate-500"
@@ -900,7 +900,7 @@ const sendToCart = async () => {
             </p>
           </div>
           <div
-            class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm"
+            class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-xs"
           >
             <p
               class="text-xs font-semibold uppercase tracking-wider text-emerald-600"
@@ -923,7 +923,7 @@ const sendToCart = async () => {
 
         <!-- Items Table -->
         <div
-          class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"
+          class="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden"
         >
           <div
             class="px-6 py-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center"
@@ -1061,7 +1061,7 @@ const sendToCart = async () => {
     <div v-if="step === 1" class="space-y-4">
       <!-- Mode toggle -->
       <div
-        class="flex gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-sm w-fit"
+        class="flex gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-xs w-fit"
       >
         <button
           v-for="mode in [
@@ -1072,7 +1072,7 @@ const sendToCart = async () => {
           class="rounded-lg px-4 py-2 text-sm font-semibold transition-all"
           :class="
             inputMode === mode.id
-              ? 'bg-indigo-600 text-white shadow'
+              ? 'bg-indigo-600 text-white shadow-sm'
               : 'text-slate-500 hover:text-slate-800'
           "
           @click="setInputMode(mode.id)"
@@ -1084,7 +1084,7 @@ const sendToCart = async () => {
       <!-- IMAGE MODE -->
       <div
         v-if="inputMode === 'image'"
-        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
       >
         <div
           class="relative flex min-h-72 cursor-pointer flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed transition-all"
@@ -1135,7 +1135,7 @@ const sendToCart = async () => {
               </p>
             </div>
             <button
-              class="ui-btn !py-2 !px-6"
+              class="ui-btn py-2! px-6!"
               @click.stop="imageInputRef?.click()"
             >
               Seleccionar imagen
@@ -1149,7 +1149,7 @@ const sendToCart = async () => {
               alt="Preview"
             />
             <button
-              class="absolute right-3 top-3 flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-xs font-semibold text-slate-600 shadow hover:text-rose-600"
+              class="absolute right-3 top-3 flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-xs font-semibold text-slate-600 shadow-sm hover:text-rose-600"
               @click.stop="
                 imageFile = null;
                 imagePreviewUrl = '';
@@ -1195,7 +1195,7 @@ const sendToCart = async () => {
       <!-- TEXT MODE -->
       <div
         v-else
-        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
       >
         <label class="mb-2 block text-sm font-bold text-slate-700">
           Escribe o pega la lista de útiles
@@ -1221,7 +1221,7 @@ const sendToCart = async () => {
       <!-- CTA -->
       <div class="flex justify-end">
         <button
-          class="ui-btn !h-12 !px-8 !text-base"
+          class="ui-btn h-12! px-8! text-base!"
           :disabled="
             loading || (inputMode === 'image' ? !imageFile : !manualText.trim())
           "
@@ -1255,7 +1255,7 @@ const sendToCart = async () => {
     <!-- Marked Items Modal Overlay -->
     <div
       v-if="showMarkedModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs"
     >
       <div
         class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-100"
@@ -1299,12 +1299,12 @@ const sendToCart = async () => {
 
         <div class="mt-6 flex flex-col gap-3">
           <button
-            class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:border-slate-300"
+            class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:border-slate-300"
             @click="proceedWithMatch(false)"
           >
             <span>Cotizar lista completa</span>
             <span
-              class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500 font-bold border border-slate-200"
+              class="rounded-sm bg-slate-100 px-2 py-0.5 text-xs text-slate-500 font-bold border border-slate-200"
             >
               {{ pendingExtraction.length }} ítems
             </span>
@@ -1316,7 +1316,7 @@ const sendToCart = async () => {
           >
             <span>Cotizar SOLO lo marcado</span>
             <span
-              class="rounded bg-indigo-500/80 px-2 py-0.5 text-xs text-white font-bold backdrop-blur-sm"
+              class="rounded-sm bg-indigo-500/80 px-2 py-0.5 text-xs text-white font-bold backdrop-blur-xs"
             >
               {{ pendingExtraction.filter((i) => !!i.marcado).length }} ítems
             </span>
@@ -1338,7 +1338,7 @@ const sendToCart = async () => {
     <!-- ───────────── STEP 2: Review ───────────── -->
     <div v-else-if="step === 2" class="space-y-4">
       <div
-        class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"
+        class="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden"
       >
         <div
           class="flex items-center justify-between px-6 py-4 border-b border-slate-100"
@@ -1383,7 +1383,7 @@ const sendToCart = async () => {
                       v-model.number="line.qty"
                       type="number"
                       min="1"
-                      class="w-12 text-center text-sm font-bold text-slate-800 outline-none"
+                      class="w-12 text-center text-sm font-bold text-slate-800 outline-hidden"
                     />
                     <button
                       class="px-2 py-1.5 text-slate-500 hover:text-indigo-600 transition"
@@ -1516,7 +1516,7 @@ const sendToCart = async () => {
       <div class="flex justify-between">
         <button class="ui-btn-secondary" @click="goBack">← Volver</button>
         <button
-          class="ui-btn !h-11 !px-8"
+          class="ui-btn h-11! px-8!"
           :disabled="!validLines.length"
           @click="goToStep3"
         >
@@ -1528,7 +1528,7 @@ const sendToCart = async () => {
     <!-- ───────────── STEP 3: Customize ───────────── -->
     <div v-else-if="step === 3" class="space-y-4">
       <div
-        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6"
+        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6"
       >
         <h3 class="font-extrabold text-slate-800 text-lg">
           Personalizar presentación
@@ -1552,7 +1552,7 @@ const sendToCart = async () => {
               @click="coverColor = c.id"
             >
               <span
-                class="h-4 w-4 rounded-full border border-white shadow-sm shrink-0"
+                class="h-4 w-4 rounded-full border border-white shadow-xs shrink-0"
                 :style="{ backgroundColor: c.hex }"
               />
               {{ c.label }}
@@ -1607,7 +1607,7 @@ const sendToCart = async () => {
               @click="boxColor = c.id"
             >
               <span
-                class="h-4 w-4 rounded-full border border-slate-200 shadow-sm shrink-0"
+                class="h-4 w-4 rounded-full border border-slate-200 shadow-xs shrink-0"
                 :style="{ backgroundColor: c.hex }"
               />
               {{ c.label }}
@@ -1624,7 +1624,7 @@ const sendToCart = async () => {
               @click="addStudentName = !addStudentName"
             >
               <span
-                class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300"
+                class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-300"
                 :class="addStudentName ? 'left-5' : 'left-0.5'"
               />
             </button>
@@ -1645,7 +1645,7 @@ const sendToCart = async () => {
       <!-- Navigation -->
       <div class="flex justify-between">
         <button class="ui-btn-secondary" @click="goBack">← Volver</button>
-        <button class="ui-btn !h-11 !px-8" @click="goToStep4">
+        <button class="ui-btn h-11! px-8!" @click="goToStep4">
           Ver vista previa →
         </button>
       </div>
@@ -1654,7 +1654,7 @@ const sendToCart = async () => {
     <!-- ───────────── STEP 4: Preview ───────────── -->
     <div v-else-if="step === 4" class="space-y-4">
       <!-- Visual box preview -->
-      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <h3 class="mb-4 font-extrabold text-slate-800 text-lg">
           Vista previa del pedido
         </h3>
@@ -1765,7 +1765,7 @@ const sendToCart = async () => {
             <div class="flex flex-wrap justify-center gap-2">
               <span
                 v-if="boxType !== 'sin_empaque'"
-                class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm"
+                class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-xs"
               >
                 <span
                   class="h-3 w-3 rounded-full border border-slate-200 shrink-0"
@@ -1775,7 +1775,7 @@ const sendToCart = async () => {
               </span>
               <span
                 v-if="coverColor"
-                class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm"
+                class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-xs"
               >
                 <span
                   class="h-3 w-3 rounded-full border border-slate-200 shrink-0"
@@ -1785,7 +1785,7 @@ const sendToCart = async () => {
               </span>
               <span
                 v-if="addStudentName && studentName"
-                class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm"
+                class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-xs"
               >
                 👤 {{ studentName.slice(0, 20) }}
               </span>
@@ -1874,7 +1874,7 @@ const sendToCart = async () => {
       <!-- Price comparison table (alternatives) -->
       <div
         v-if="orderLines.some((l) => l.matched.alternatives.length)"
-        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
       >
         <h3 class="mb-3 font-bold text-slate-800">
           💰 Comparación de precios por marca
@@ -1895,7 +1895,7 @@ const sendToCart = async () => {
             <div class="flex flex-wrap gap-2">
               <div
                 v-if="line.matched.best_match"
-                class="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-3 py-2 shadow-sm"
+                class="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-3 py-2 shadow-xs"
               >
                 <div>
                   <p class="text-xs font-semibold text-slate-700">
@@ -1912,7 +1912,7 @@ const sendToCart = async () => {
               <div
                 v-for="alt in line.matched.alternatives"
                 :key="alt.product_id"
-                class="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-3 py-2 shadow-sm"
+                class="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-3 py-2 shadow-xs"
               >
                 <div>
                   <p class="text-xs font-semibold text-slate-700">
@@ -1938,7 +1938,7 @@ const sendToCart = async () => {
           <button class="ui-btn-secondary" @click="resetAll">
             🔄 Nuevo pedido
           </button>
-          <button class="ui-btn !h-11 !px-8" @click="sendToCart">
+          <button class="ui-btn h-11! px-8!" @click="sendToCart">
             🛒 Enviar al carrito de ventas
           </button>
         </div>

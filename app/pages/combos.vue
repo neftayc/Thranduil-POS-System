@@ -1185,7 +1185,7 @@ onBeforeUnmount(() => {
       <article
         v-for="(metric, index) in filteredComboMetrics"
         :key="metric.combo.id"
-        class="group cursor-pointer overflow-hidden rounded-2xl border-2 bg-gradient-to-b p-4 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+        class="group cursor-pointer overflow-hidden rounded-2xl border-2 bg-linear-to-b p-4 shadow-xs transition hover:-translate-y-1 hover:shadow-lg"
         :class="[toneClasses(metric.combo.tone).border, toneClasses(metric.combo.tone).card]"
         @click="openComboModal(metric.combo.id)"
       >
@@ -1241,7 +1241,7 @@ onBeforeUnmount(() => {
               class="flex items-center gap-2 text-xs font-semibold text-slate-700"
             >
               <span
-                class="inline-flex h-4 w-4 items-center justify-center rounded border text-[10px]"
+                class="inline-flex h-4 w-4 items-center justify-center rounded-sm border text-[10px]"
                 :class="
                   item.startsWith('Pendiente:')
                     ? 'border-amber-300 bg-amber-50 text-amber-700'

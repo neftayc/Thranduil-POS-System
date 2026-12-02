@@ -58,7 +58,7 @@ const hasSales = computed(() => salesBase.value > 0)
 </script>
 
 <template>
-  <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+  <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
     <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h3 class="text-lg font-bold text-slate-800">Composicion del total</h3>
@@ -120,19 +120,19 @@ const hasSales = computed(() => salesBase.value > 0)
       </div>
 
       <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-xs">
           <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Margen</p>
           <p class="mt-2 text-xl font-bold text-slate-800">{{ formatPercent(marginPct) }}</p>
         </div>
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-xs">
           <p class="text-xs font-bold uppercase tracking-wide text-slate-400">10% de ganancia</p>
           <p class="mt-2 text-xl font-bold text-indigo-600">{{ formatMoney(profitTenPercent) }}</p>
         </div>
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-xs">
           <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Neto despues del 10%</p>
           <p class="mt-2 text-xl font-bold text-slate-800">{{ formatMoney(netAfterProfitShare) }}</p>
         </div>
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-xs">
           <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Lectura</p>
           <p class="mt-2 text-sm font-semibold" :class="grossProfitTotal >= 0 ? 'text-emerald-700' : 'text-rose-700'">
             {{ grossProfitTotal >= 0 ? 'Operacion rentable' : 'Operacion en perdida' }}

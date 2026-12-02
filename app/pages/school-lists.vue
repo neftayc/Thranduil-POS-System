@@ -611,7 +611,7 @@ onMounted(loadInstitutions);
           class="flex-1 rounded-lg py-2 text-sm font-semibold transition"
           :class="
             activeTab === tab.id
-              ? 'bg-white text-indigo-700 shadow'
+              ? 'bg-white text-indigo-700 shadow-sm'
               : 'text-slate-500 hover:text-slate-700'
           "
           @click="activeTab = tab.id as any"
@@ -1000,10 +1000,10 @@ onMounted(loadInstitutions);
     <!-- Institution Modal -->
     <div
       v-if="showInstModal"
-      class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+      class="fixed inset-0 z-1000 flex items-center justify-center p-4"
     >
       <button
-        class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+        class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
         @click="showInstModal = false"
       />
       <section
@@ -1039,7 +1039,7 @@ onMounted(loadInstitutions);
               id="instActive"
               v-model="instForm.active"
               type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-indigo-600"
+              class="h-4 w-4 rounded-sm border-slate-300 text-indigo-600"
             />
             <label for="instActive" class="text-sm font-medium text-slate-700"
               >Activa (visible en WhatsApp)</label
@@ -1064,10 +1064,10 @@ onMounted(loadInstitutions);
     <!-- Grade Modal -->
     <div
       v-if="showGradeModal"
-      class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+      class="fixed inset-0 z-1000 flex items-center justify-center p-4"
     >
       <button
-        class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+        class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
         @click="showGradeModal = false"
       />
       <section
@@ -1108,7 +1108,7 @@ onMounted(loadInstitutions);
               id="gradeActive"
               v-model="gradeForm.active"
               type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-indigo-600"
+              class="h-4 w-4 rounded-sm border-slate-300 text-indigo-600"
             />
             <label for="gradeActive" class="text-sm font-medium text-slate-700"
               >Activo</label
@@ -1133,10 +1133,10 @@ onMounted(loadInstitutions);
     <!-- Section Modal -->
     <div
       v-if="showSectionModal"
-      class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+      class="fixed inset-0 z-1000 flex items-center justify-center p-4"
     >
       <button
-        class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+        class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
         @click="showSectionModal = false"
       />
       <section
@@ -1160,7 +1160,7 @@ onMounted(loadInstitutions);
               id="secActive"
               v-model="sectionForm.active"
               type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-indigo-600"
+              class="h-4 w-4 rounded-sm border-slate-300 text-indigo-600"
             />
             <label for="secActive" class="text-sm font-medium text-slate-700"
               >Activa</label
@@ -1185,10 +1185,10 @@ onMounted(loadInstitutions);
     <!-- List Item Modal -->
     <div
       v-if="showItemModal"
-      class="fixed inset-0 z-[1000] flex items-center justify-center p-4"
+      class="fixed inset-0 z-1000 flex items-center justify-center p-4"
     >
       <button
-        class="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
+        class="absolute inset-0 bg-slate-900/55 backdrop-blur-xs"
         @click="showItemModal = false"
       />
       <section
@@ -1224,7 +1224,7 @@ onMounted(loadInstitutions);
               >
                 <input
                   type="checkbox"
-                  class="h-4 w-4 rounded border-indigo-300 text-indigo-600"
+                  class="h-4 w-4 rounded-sm border-indigo-300 text-indigo-600"
                   checked
                   @change="removePendingProduct(p.id)"
                 />
@@ -1258,7 +1258,7 @@ onMounted(loadInstitutions);
             <!-- Multi-select list (stays open) -->
             <div
               v-if="itemDescResults.length || itemSearchLoading"
-              class="mt-1 max-h-64 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-sm"
+              class="mt-1 max-h-64 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xs"
             >
               <div
                 v-if="itemSearchLoading"
@@ -1296,7 +1296,7 @@ onMounted(loadInstitutions);
               >
                 <input
                   type="checkbox"
-                  class="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                  class="h-4 w-4 rounded-sm border-slate-300 text-indigo-600"
                   :checked="!!pendingProducts.find((pp) => pp.id === p.id)"
                   @change="
                     pendingProducts.find((pp) => pp.id === p.id)

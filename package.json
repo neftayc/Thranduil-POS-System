@@ -6,7 +6,7 @@
     "dev": "nuxt dev --host",
     "build": "nuxt build",
     "preview": "nuxt preview",
-    "test:agent": "node --test --test-concurrency=1 tests/agent.test.mjs tests/sellerSessions.test.mjs tests/productSearch.test.mjs tests/contextSelection.test.mjs tests/salesSelector.test.mjs tests/reviewDesk.test.mjs tests/salesAttribution.test.mjs tests/authSession.test.mjs tests/schoolRoutes.test.mjs",
+    "test:agent": "node --test --test-concurrency=1 tests/agent.test.mjs tests/sellerSessions.test.mjs tests/productSearch.test.mjs tests/contextSelection.test.mjs tests/salesSelector.test.mjs tests/reviewDesk.test.mjs tests/salesAttribution.test.mjs tests/authSession.test.mjs tests/schoolRoutes.test.mjs tests/apiNotFound.test.mjs",
     "eval:search": "node scripts/eval/hybrid-search.mjs",
     "bench:selector": "node scripts/selector-benchmark.mjs",
     "snapshot:selector": "node scripts/selector-catalog-snapshot.mjs",
@@ -24,7 +24,6 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
-    "form-data": "^4.0.5",
     "nuxt": "^3.13.0",
     "openai": "^6.22.0",
     "xlsx": "^0.18.5",
@@ -35,7 +34,6 @@
   },
   "devDependencies": {
     "@nuxtjs/tailwindcss": "^6.14.0",
-    "@types/form-data": "^2.5.2",
     "autoprefixer": "^10.4.20",
     "dotenv": "^17.3.1",
     "postcss": "^8.4.49",

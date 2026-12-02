@@ -132,6 +132,19 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   - las cuatro rutas de webhook responden 404;
   - `pnpm build` y `pnpm test:agent` pasan;
   - `grep -r "whatsapp" server` no devuelve código vivo, salvo comentarios.
+- **Implementación.**
+  - Se borraron las 6 rutas y las 4 utilidades indicadas.
+  - En `aiLogic.ts` se quitaron `modifyCartCore`, `createSalesOrderFromWhatsApp`, el esquema `CartModificationSchema`, que no se usaba, y el import de `zod`. Se conservan `analyzeImageCore` y `matchProductsCore`.
+  - Se quitaron `form-data` y `@types/form-data` de `package.json` y del lockfile, y las variables `WHATSAPP_*` de `.env.example`.
+  - En `pages/sales.vue` se quitó la notificación de pedido listo, que estaba en la línea 1564 y no en la 2119: el botón, el aviso, el `<input type="file">` y sus funciones.
+  - **Hallazgo:** con `ssr: false`, Nitro devuelve el HTML de la SPA con 200 para cualquier ruta desconocida, también bajo `/api`, en desarrollo y en el build. Para que las rutas borradas respondan 404, se añadió `server/api/[...].ts`, que devuelve 404 JSON en las rutas `/api` sin handler. Un barrido de las 90 rutas existentes confirmó que ninguna queda tapada.
+  - Pruebas: `tests/apiNotFound.test.mjs`, incluido en `pnpm test:agent`.
+  - Verificación local (2026-12-01):
+    - las 6 rutas borradas responden 404 JSON;
+    - la vista de pedidos de `/sales` carga sin el botón de notificar;
+    - `grep -ri whatsapp server` no devuelve resultados.
+  - **Pendiente al publicar:** P4 (desactivar el webhook en Meta) y borrar las variables `WHATSAPP_*` en Vercel.
+  - **Fuera de esta tarea:** `pages/school-lists.vue` aún muestra textos sobre WhatsApp («Alias WhatsApp», «Activa en WhatsApp»).
 
 ### F0-T3 · Quitar el bypass `x-webhook-token` en `utiles/*` (S11, hallazgo nuevo)
 
@@ -321,6 +334,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T2** implementada. Se agrega `server/api/[...].ts` (404 en las rutas `/api` desconocidas) porque la SPA respondía 200 en cualquier ruta. La llamada de `sales.vue` estaba en la línea 1564. |
 | 2026-12-01 | **F0-T1** implementada: autenticación en `/api/school/*` con `requireSessionOrRoleForWrite`. Las referencias de la tarea coinciden con el código. `list-items` no tiene GET y `item-brands` también tiene GET. |
 | 2026-11-23 | **Validación de inicio** contra `main` (`f01aadf`). Todos los archivos citados en T1–T9 existen. F0-T0 ya está en `main` (`94d47f8`). Diferencias: (1) `requireRole`, que usa F0-T9, no existía; se crea en F0-T1a. (2) Vitest llega en F1, así que las pruebas de F0-T1a usan `node:test` + `jiti` como `tests/sellerSessions.test.mjs`, y el stub `tests/stubs/h3.mjs` gana helpers de cookies. (3) 73 archivos del servidor usan los helpers de `server/utils/auth.ts`; F0-T1a conserva sus firmas. Estado: **En curso**. |
 | 2026-11-18 | Se añade F0-T1a, se conserva el reporte ejecutivo activo y se explicita la publicación manual de Vercel. |

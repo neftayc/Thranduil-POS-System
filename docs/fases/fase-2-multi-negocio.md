@@ -430,6 +430,16 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 - Ninguna política usa `auth.uid() IS NOT NULL` como única condición.
 - El test de aislamiento (F2-T8) pasa.
 
+**Implementación (2026-12-02).**
+- Migración `20261202124218_tenant_rls`, con un bucle sobre el catálogo como en T4:
+  - `tenant_guard` RESTRICTIVE para `authenticated` y `app_backend` en cada tabla con `tenant_id`. `app_backend_all` (F1-T14) sigue siendo la permisiva del backend: combinada con el guard, solo ve el negocio fijado.
+  - Excepción: `outbox_events`, interna y sin acceso por la API; el despachador la recorre para todos los negocios.
+  - Las permisivas `auth.uid() IS NOT NULL` pasan a `can_access_tenant()`. Las de dueño siguen con `is_owner()`, ya por negocio (T3). Las de combos conservan `auth.uid() = user_id`.
+  - `profiles`: lectura del propio perfil y de los miembros del negocio actual; se borra `profiles_update_owner`, sin efecto desde F0.
+  - `anon`: sin privilegios en tablas ni secuencias de `public`, y sin `EXECUTE` en sus funciones, tampoco el heredado de `PUBLIC`. Las funciones que lo heredaban se conceden explícitamente a `authenticated`, `service_role` y `app_backend`, salvo las de extensiones. Los privilegios por defecto hacen lo mismo con los objetos futuros.
+- `current_tenant()` y `current_app_user()` pasan a `SECURITY DEFINER`: leen `auth.jwt()` y `auth.uid()`, y `app_backend` no tiene `USAGE` sobre el esquema `auth` (`postgres` no puede concederlo). Lo detectó el test de aislamiento (T8) por el camino `set_config`.
+- Verificado: solo las tablas de plataforma y `outbox_events` quedan sin `tenant_guard`; ninguna política usa `auth.uid() IS NOT NULL`; `anon` no tiene privilegios en tablas ni funciones propias.
+
 ---
 
 ### F2-T6 · Activar el hook de token en producción (ventana)
@@ -534,6 +544,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T5** implementada: `tenant_guard` restrictiva en cada tabla de negocio, permisivas por membresía, `profiles` por negocio y `anon` sin acceso a `public`. |
 | 2026-12-02 | **F2-T4** (con F2-T1) implementada: `tenant_id`, claves por negocio y FK compuestas en todas las tablas de negocio; búsquedas SECURITY DEFINER limitadas al negocio; seed de dos negocios. |
 | 2026-12-02 | **F2-T3** implementada: el rol sale de la membresía (`user_role()` por negocio, `session_context()`), selector y cambio de negocio por sesión, y usuarios por membresía. |
 | 2026-12-02 | **F2-T2** implementada: tablas y funciones de plataforma, hook de token y negocio #1. La selección es por sesión, con selección automática si hay una sola membresía. |

@@ -1,24 +1,26 @@
 export default defineNuxtConfig({
+  // D48: layers are registered explicitly (layers/modules/* and layers/verticals/* are grouping folders).
+  extends: ['./layers/core'],
   ssr: false,
   // Agent worktrees (with their own node_modules) and SQL/backups are not app code: don't watch them (EMFILE).
   ignore: ['.claude/**', 'supabase/**', 'integrations/**/.venv/**'],
-  devServer: {
-    host: '0.0.0.0'
-  },
   vite: {
     server: {
       watch: { ignored: ['**/.claude/**', '**/supabase/**', '**/.venv/**'] },
-      allowedHosts: ['68bd-181-176-84-173.ngrok-free.app', 'localhost', '.ngrok-free.app']
+      allowedHosts: ['localhost', '.ngrok-free.app']
     }
   },
   experimental: {
     appManifest: false
   },
   nitro: {
-    // These are application modules, not Nitro startup modules.
-    ignore: ['**/modules/**']
+    // Nitro scans each server/ directory (root and layers) for its own `modules/`. server/modules holds the
+    // application's hexagonal modules, not Nitro modules. The pattern is relative to each scanned server/ dir:
+    // 'server/modules/**' would not match (verified: 100 files still scanned), and '**/modules/**' would also hide
+    // nested folders named modules inside routes or layers.
+    ignore: ['modules/**']
   },
-  modules: ['@nuxtjs/tailwindcss'],
+  modules: ['@nuxt/ui', '@vueuse/nuxt'],
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     posAgentToken: process.env.POS_AGENT_TOKEN || '',

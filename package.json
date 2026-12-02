@@ -28,22 +28,22 @@
     "e2e": "bash scripts/e2e.sh"
   },
   "dependencies": {
+    "@nuxt/ui": "^4.13.1",
     "@supabase/supabase-js": "^2.45.0",
-    "nuxt": "^3.13.0",
+    "@vueuse/core": "^15.1.0",
+    "@vueuse/nuxt": "^15.1.0",
+    "nuxt": "^4.7.1",
     "openai": "^6.22.0",
     "xlsx": "^0.18.5",
     "zod": "^4.3.6"
   },
   "engines": {
-    "node": ">=20.11.0"
+    "node": "26.x"
   },
   "devDependencies": {
-    "@nuxtjs/tailwindcss": "^6.14.0",
     "@playwright/test": "^1.65.2",
-    "autoprefixer": "^10.4.20",
     "dotenv": "^17.3.1",
-    "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.17",
+    "tailwindcss": "^4.3.5",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.24.0+sha512.01ff8ae71b4419903b65c60fb2dc9d34cf8bb6e06d03bde112ef38f7a34d6904c424ba66bea5cdcf12890230bf39f9580473140ed9c946fef328b6e5238a345a"

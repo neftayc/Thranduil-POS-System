@@ -123,6 +123,21 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `pnpm build` y `pnpm test:agent` pasan;
   - las 21 páginas cargan en local sin errores en la consola;
   - el despliegue de preview en Vercel funciona.
+- **Implementación (2026-12-01).**
+  - Se movieron a `app/` (`git mv`): `app.vue`, `error.vue`, `assets/`, `components/`, `composables/`, `middleware/`, `pages/` y `utils/`. Las 4 importaciones de `~/utils/productSearch` siguen funcionando sin cambios.
+  - Versiones: `.nvmrc` = `26`, `engines.node` = `26.x` y `nuxt` `^4.7.1`.
+  - En `nuxt.config.ts` se quitaron `devServer.host` y el host fijo de ngrok. `nitro.ignore` se conserva hasta F1-T3.
+  - No hizo falta el codemod: con `ssr: false`, 0 usos de `useFetch`/`useAsyncData` y `~` apuntando a `app/`, el cambio quedó en mover carpetas.
+  - `tests/apiNotFound.test.mjs` apunta a `app/pages/login.vue`.
+  - Nueva prueba `tests/e2e/pages.spec.ts`: recorre las 20 páginas como dueño, más el login sin sesión, y falla si la consola registra algún error. Con `E2E_SCREENSHOTS=<dir>` guarda capturas, que usará F1-T2.
+  - Verificación con Node 26.14.0:
+    - `pnpm build` pasa;
+    - `pnpm test:agent` pasa 327/327 con el `jiti` de Nuxt 4;
+    - la línea base de F1-T0 pasa 6/6;
+    - las 20 páginas y el login cargan sin errores de consola;
+    - `pnpm dev` funciona.
+  - El aviso «`css.devSourcemap` is deprecated» viene de `@nuxtjs/tailwindcss` y desaparece con F1-T2.
+  - **Pendiente:** el preview de Vercel y el cambio de versión de Node en Vercel se hacen al publicar. Hoy se trabaja solo en desarrollo.
 
 ### F1-T2 · Tailwind 4 + Nuxt UI 4 + VueUse (D29)
 
@@ -142,6 +157,19 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   3. Ejecutar `npx @tailwindcss/upgrade` para los renombres de clases de v4 (p. ej. `shadow-sm` → `shadow-xs`, `outline-none` → `outline-hidden`, el ancho por defecto de `ring`).
   4. Envolver `app.vue` en `<UApp>`. **No** reemplazar componentes existentes en esta tarea.
 - **Terminado cuando:** las capturas de las 21 páginas, antes y después, no muestran diferencias relevantes. Se toman con Playwright; un script temporal basta si F1-T8 aún no existe.
+- **Implementación (2026-12-01).**
+  - Se usó `npx @tailwindcss/upgrade@4`, con los globs de `tailwind.config.ts` apuntando antes a `app/**`; sin eso no migraba ninguna plantilla.
+    - Migró la configuración a `@theme` en `main.css`: `brand`, `sand`, `Plus Jakarta Sans`, `shadow-soft`/`card` y `radius-xl2`.
+    - Pasó las clases propias de `@layer components` a `@utility`, para que `@apply ui-input` siga funcionando.
+    - Renombró utilidades en 23 plantillas y añadió la compatibilidad del color de borde de v3.
+  - Se quitaron `@nuxtjs/tailwindcss`, `autoprefixer`, `postcss` y `tailwind.config.ts`. Se añadieron `@nuxt/ui` 4.13 y `@vueuse/nuxt`/`@vueuse/core`.
+  - `modules: ['@nuxt/ui', '@vueuse/nuxt']`, `@import '@nuxt/ui'` y `<UApp>` envolviendo `app.vue`. No se reemplazó ningún componente.
+  - **Comparación de capturas.** Se tomaron con `tests/e2e/pages.spec.ts` (`E2E_SCREENSHOTS`) sobre la misma base sembrada, antes y después, y se compararon píxel a píxel:
+    - 17 de 20 páginas cambian entre 0.00 % y 0.09 %, y compras un 0.31 %;
+    - `/pricing` cambia un 2.50 %, por un desplazamiento de 1–2 px en la altura de los campos (nuevo `line-height`);
+    - no hay diferencias relevantes.
+  - La línea base E2E pasa 6/6 y las 20 páginas cargan sin errores de consola.
+  - El aviso «`css.devSourcemap` is deprecated» sigue apareciendo: no venía solo de `@nuxtjs/tailwindcss`. Se revisa en F1-T5.
 
 ### F1-T3 · Esqueleto de `layers/` y `shared/` (D36)
 
@@ -164,6 +192,13 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - **Terminado cuando:**
   - `pnpm build` pasa;
   - un endpoint de prueba en `layers/core/server/api/_health.get.ts` responde y se borra en el mismo PR.
+- **Implementación (2026-12-01).**
+  - Se crearon el esqueleto de la tabla anterior, `DEFAULT_TENANT_ID` (D47) y el `tsconfig.json` raíz con las referencias de Nuxt 4. Se añadió `extends: ['./layers/core']`; el autoescaneo de Nuxt 4 no la registra dos veces (`.nuxt/tsconfig.server.json` la incluye una vez).
+  - **Corrección del paso 2.** Nitro aplica `ignore` con rutas relativas a cada carpeta `server/` que escanea, la raíz y cada capa. Para él, `server/modules/x.ts` es `modules/x.ts`.
+    - Con `['server/modules/**']`, `globby` siguió tomando **100 archivos** de `server/modules` como módulos de Nitro. El build pasa solo porque ninguno exporta un módulo por defecto.
+    - Se usa **`['modules/**']`**, que excluye esa carpeta de cada `server/` sin ocultar carpetas `modules/` anidadas en las rutas, como hacía `**/modules/**`.
+  - `layers/core/server/api/_health.get.ts` respondió `{ ok: true, layer: 'core', … }` en el build y se borró en el mismo PR.
+  - Verificación: `pnpm build`; `pnpm test:agent` 327/327; E2E 8/8 (línea base y páginas).
 
 ### F1-T4 · Vitest en lugar de `node --test` (D24)
 
@@ -426,6 +461,9 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |
+| 2026-12-01 | **F1-T2** implementada: Tailwind 4.3 + Nuxt UI 4.13 + VueUse, sin rediseño; capturas antes/después sin diferencias relevantes (máx. 2.5 % en `/pricing` por altura de campos). |
+| 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |
 | 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |
 | 2026-12-01 | **Validación de inicio** (sección 3): P1 dispensado por decisión del dueño (solo desarrollo); T7, T9 y T10 aplazadas; línea base de 327 pruebas; referencias actualizadas; Node 26.14.0 LTS confirmado; orden por etapas con paralelo en la etapa 2. |
 | 2026-11-18 | Se adelanta la línea base, se programa la validación de Node 26 LTS y se precisan las garantías del guard, el pool y las entregas de eventos. |

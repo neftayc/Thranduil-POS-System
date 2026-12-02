@@ -15,12 +15,6 @@ export type SignInResult = {
   role: string
 }
 
-export type SignUpResult = {
-  session: AuthSession | null
-  needsEmailConfirmation: boolean
-  message: string
-}
-
 // Outcome of asking the identity provider about a credential.
 // `invalid`: the provider rejected it (401 for the caller).
 // `unavailable`: the provider could not answer (503, the caller may retry).
@@ -38,7 +32,6 @@ export type RoleOutcome =
 
 export type AuthRepository = {
   signIn(email: string, password: string): Promise<{ session: AuthSession; user: AuthUser }>
-  signUp(input: { email: string; password: string; fullName: string }): Promise<{ session: AuthSession | null }>
   resolveRole(accessToken: string): Promise<RoleOutcome>
   getUser(accessToken: string): Promise<ProviderOutcome<AuthUser>>
   refreshSession(refreshToken: string): Promise<ProviderOutcome<{ session: AuthSession; user: AuthUser }>>

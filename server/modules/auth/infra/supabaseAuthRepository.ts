@@ -66,30 +66,6 @@ export const makeSupabaseAuthRepository = (): AuthRepository => {
       }
     },
 
-    async signUp(input: { email: string; password: string; fullName: string }) {
-      const { data, error } = await supabase.auth.signUp({
-        email: input.email,
-        password: input.password,
-        options: {
-          data: { full_name: input.fullName || null }
-        }
-      })
-
-      if (error) {
-        throw createError({ statusCode: 400, statusMessage: error.message })
-      }
-
-      const session = data.session
-        ? {
-            access_token: data.session.access_token,
-            refresh_token: data.session.refresh_token,
-            expires_in: data.session.expires_in
-          }
-        : null
-
-      return { session }
-    },
-
     async resolveRole(accessToken: string) {
       try {
         const supabaseUser = getSupabaseUserClient(accessToken, { timeoutMs: AUTH_TIMEOUT_MS })

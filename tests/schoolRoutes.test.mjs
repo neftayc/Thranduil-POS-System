@@ -33,8 +33,7 @@ const provider = (roles = { 'tok-owner': 'owner', 'tok-manager': 'manager', 'tok
   async refreshSession() { return { status: 'invalid', reason: 'x' } },
   async resolveRole(token) { return roles[token] ? { status: 'ok', role: roles[token] } : { status: 'missing' } },
   async revokeSession() { return { status: 'ok', value: null } },
-  async signIn() { throw new Error('no se usa') },
-  async signUp() { throw new Error('no se usa') }
+  async signIn() { throw new Error('no se usa') }
 })
 
 const event = (method, token) => ({

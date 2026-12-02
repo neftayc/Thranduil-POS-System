@@ -45,7 +45,6 @@ function fakeProvider() {
       const session = issue(user.id, `s-${++state.n}`)
       return { session, user: { id: user.id, email } }
     },
-    async signUp() { throw new Error('no se usa') },
     async resolveRole(token) {
       state.calls.resolveRole++
       if (state.roleDown) return unavailable

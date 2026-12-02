@@ -46,18 +46,8 @@ PostgREST **no puede ejecutar `set_config('app.tenant_id')`** por petición. Tam
 `public.current_tenant()` lee primero `app.tenant_id` y, si no existe, el claim del JWT. **Con esto no hay que revocar PostgREST en F2.** Solo se revoca `anon`, que tras la Fase 0 no lee tablas: solo usa la API de Auth. La revocación de `authenticated` se hace cuando ya no quede ningún acceso a datos por supabase-js, al cierre de F7.
 
 **Riesgos que este camino deja abiertos, aceptables solo con un único negocio:**
-1. Las rutas con **service-role** (cliente admin) se saltan RLS y no envían JWT:
-   - `server/api/school/*`
-   - `server/api/products/search.get.ts`
-   - `server/api/reports/sales-restock.get.ts` y `school-restock.get.ts`
-   - `server/api/utiles/embed-catalog.post.ts`
-   - `server/api/webhook/notify-order-ready.post.ts` (si sobrevive a la Fase 0)
-   - `server/modules/agent/infra/supabaseAgentCatalog.ts`
-   - `supabaseSellerAuth.ts`
-   - `supabaseAdminRepository.ts`
-
-   Sus inserciones obtienen el negocio por el *fallback* de negocio único (§4, F2-T2).
-2. Las funciones de negocio **`SECURITY DEFINER`** (`create_sale`, `create_purchase`, `create_sales_order`, `pay_sales_order`, `upsert_product_catalog`, `replace_product_unit_conversions`, `resolve_sale_item_pricing`…) se saltan RLS. Hoy leen por `id` sin filtrar por negocio. Las FK compuestas de §4 impiden que *escriban* referencias cruzadas, pero no que *lean* datos de otro negocio. Estas funciones se reemplazan en F3–F6.
+1. Las rutas con **service-role** (cliente admin) se saltan RLS y no envían JWT. La lista vigente está en [§1.2](#lo-que-debe-desaparecer-f2-t9). Sus inserciones obtienen el negocio por el *fallback* de negocio único (§4, F2-T2).
+2. Las funciones de negocio **`SECURITY DEFINER`** (`create_sale`, `create_purchase`, `create_sales_order`, `pay_sales_order`, `upsert_product_catalog`, `replace_product_unit_conversions`, `resolve_sale_item_pricing`…) se saltan RLS. Hoy leen por `id` sin filtrar por negocio. Las FK compuestas de §4 impiden que *escriban* referencias cruzadas, pero no que *lean* datos de otro negocio. Estas funciones se reemplazan en F3–F6 ([lista](#lo-que-debe-desaparecer-f2-t9)).
 
 ### 1.2 Puerta para el segundo negocio
 
@@ -68,6 +58,41 @@ Registro único para autorizar el alta en producción. F6-T13 acredita el flujo 
 - [ ] Selector, concesiones, suspensión, invitación y recuperación probados con dos negocios y un usuario con roles diferentes en ambos.
 - [ ] Alta en staging con la configuración prevista y recorrido completo de [ventas y caja](fase-6-ventas-caja.md) F6-T13. Sentry activo y siete días de conciliación sin diferencias.
 - [ ] Límites de uso, SMTP, alojamiento comercial, Supabase Pro y restauración PITR ensayada (D26–D28, D44). Registrar fecha, versión, responsable y evidencia antes del alta real.
+
+#### Lo que debe desaparecer (F2-T9)
+
+Inventario al 2026-12-02 (`main` en `295aaf6`). Cada fase tacha sus filas (`~~…~~`) al retirarlas; la puerta exige la tabla entera tachada.
+
+**Cliente service-role** (`grep -rn getSupabaseAdminClient server layers`, más un `createClient` directo con `SUPABASE_SERVICE_ROLE` que ese grep no detecta):
+
+| Elemento | Archivo | Fase |
+|---|---|---|
+| CRUD escolar (instituciones, grados, secciones, listas, ítems, marcas) | `server/api/school/{institutions,grades,sections,lists,list-items,item-brands}.ts` | F8 (vertical `papeleria`) |
+| Cobertura de stock de listas (R7) | `server/api/school/{stock-analysis,all-lists-stock}.get.ts` | F7 |
+| Reposición por ventas (R5) | `server/api/reports/sales-restock.get.ts` | F7 |
+| Reposición escolar (R6) | `server/api/reports/school-restock.get.ts` | F7 |
+| Gestión de usuarios: lee y escribe `profiles.role` | `server/modules/admin/infra/supabaseAdminRepository.ts` | F2-T3 paso 5 (membresías); `auth.admin` queda como adaptador de plataforma |
+| Catálogo, stock e indexación de búsqueda del agente | `server/modules/agent/infra/supabaseAgentCatalog.ts` | F8 (agente) |
+| Catálogo del selector (`createClient` directo) | `server/modules/agent/infra/supabaseSelectorCatalog.ts` | F8 (agente) |
+
+`supabaseSellerAuth.ts` usa el cliente admin solo para `auth.admin.signOut`, sin datos de negocio: se mantiene como operación de plataforma (arquitectura §service-role).
+
+**Funciones `SECURITY DEFINER` de negocio** (última definición en `supabase/migrations/`, contrastada con `pg_proc.prosecdef` local):
+
+| Elemento | Archivo | Fase |
+|---|---|---|
+| `upsert_product_catalog`, `replace_product_unit_conversions`, `ensure_product_category` | `permisos_en_funciones.sql`; `baseline.sql:768` | F3 |
+| `products_category_guard`, `products_unit_guard` (triggers) | `baseline.sql:1096`, `:1146` | F3 |
+| `create_purchase` | `permisos_en_funciones.sql:18` | F5 |
+| `purchase_items_sync_base_fields` (huérfana) | `baseline.sql:1160` | F5 |
+| `create_sale`, `pay_sales_order` | `baseline.sql:243`, `:925` | F6 |
+| `create_sales_order` | `permisos_en_funciones.sql:452` | F6 |
+| `resolve_payment_method_code`, `sales_payment_method_guard` (trigger) | `baseline.sql:1385`, `:1683` | F6 |
+| `resolve_sale_item_pricing`, `customer_group_for_sale` | `baseline.sql:1467`, `:730` | F6 (F4 las reproduce en TS) |
+| `require_uom_code`, `resolve_uom_code`, `resolve_product_uom_factor` | `baseline.sql:1366`, `:1650`, `:1417` | F6 (viven mientras quede una RPC que las use) |
+| `search_products_hybrid`, `product_search_pending`, `refresh_product_search_index`, `trg_{products,categories,synonyms}_search_index` | `baseline.sql:1712`, `:1078`, `:1248`, `:1776–1804` | Se quedan en SQL; F2-T4 las limita al negocio y F3 lo prueba (C14) |
+
+Se mantienen a propósito, porque no leen datos de un negocio por parámetro: las de plataforma de F2 (`membership_role`, `session_tenant`, `tenant_role`, `tenant_for_insert`, `custom_access_token_hook`), las de identidad (`user_role`, `is_owner`, `handle_new_user`) y `outbox_trigger_dispatch` (F1-T15, solo lee el vault y llama al despachador).
 
 ## 2. Requisitos previos
 
@@ -472,6 +497,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T9:** inventario de lo que debe desaparecer antes del segundo negocio en [§1.2](#lo-que-debe-desaparecer-f2-t9): 7 grupos de archivos service-role (incluido `supabaseSelectorCatalog.ts`, con `createClient` directo) y 23 funciones `SECURITY DEFINER` de negocio, con la fase que retira cada una. |
 | 2026-12-02 | **Validación de inicio** (sección 3): sin código de transición; invitaciones y recuperación pasan a la puerta §1.2; T1 se integra en T4 y T7 en cada migración; referencias actualizadas tras F1-T18. Estado: Validada. |
 | 2026-11-18 | Se define selección por terminal, transición de roles, asignación de plataforma y criterio único para el segundo negocio. |
 | 2026-11-18 | Consolidación: el negocio #1 usa el id de D47 (`DEFAULT_TENANT_ID` de la Fase 1) y `fallback_tenant_id` apunta a él; la Fase 2 **reemplaza** la política temporal `app_backend_all` creada en la Fase 1; se agrega la tabla `membership_permissions(tenant_id, user_id, permission)` (D57); la transición de acceso a datos queda registrada como D46. `image_cache`/`match_cache` se conservan hasta la Fase 8 (D49): `match_cache` recibe `tenant_id` porque guarda IDs de producto. |

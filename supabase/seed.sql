@@ -8,7 +8,8 @@
 --
 -- Business data is created through the same RPCs the app uses (upsert_product_catalog, create_purchase,
 -- create_sale, create_sales_order), so stock, FIFO layers and prices stay consistent. The RPCs need
--- auth.uid() and a role, so each call impersonates a user through request.jwt.claims + role authenticated.
+-- auth.uid() and the session's business, so each call impersonates a user with pg_temp.act_as (JWT claims with
+-- tenant_id and a seed Auth session, role authenticated).
 -- Fixed UUIDs: users 0000000x, suppliers 5000000x, customers c000000x, school data 5c00000x.
 
 -- ---------------------------------------------------------------------------------------------------
@@ -48,6 +49,10 @@ select '00000000-0000-0000-0000-000000000001', id, role from public.profiles whe
   '00000001-0000-4000-8000-000000000001', '00000002-0000-4000-8000-000000000002', '00000003-0000-4000-8000-000000000003'
 );
 
+-- One Auth session per seed user (id = user id) to impersonate them below.
+insert into auth.sessions (id, user_id)
+select u.id, u.id from auth.users u where u.email like '%@seed.test';
+
 -- ---------------------------------------------------------------------------------------------------
 -- 2. Reference catalogs
 -- ---------------------------------------------------------------------------------------------------
@@ -69,8 +74,17 @@ insert into public.customers (id, name, phone, customer_group) values
   ('c0000002-0000-4000-8000-000000000002', 'Librería Mayorista Seed', '999111002', 'mayorista');
 
 -- ---------------------------------------------------------------------------------------------------
--- 3. Helper (session-local, dropped with the connection)
+-- 3. Helpers (session-local, dropped with the connection)
 -- ---------------------------------------------------------------------------------------------------
+-- Acts as a user of one business through PostgREST: claims with tenant_id and the user's seed session.
+create function pg_temp.act_as(p_user uuid, p_tenant uuid) returns void
+language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object(
+    'sub', p_user, 'role', 'authenticated', 'tenant_id', p_tenant, 'session_id', p_user)::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+
 -- Builds a jsonb items array from 'SKU:qty[:unit[:cost]]' strings; cost is only used for purchases.
 create function pg_temp.items(p_specs text[], p_purchase boolean default false) returns jsonb
 language sql as $$
@@ -94,8 +108,7 @@ do $$
 declare
   r record;
 begin
-  perform set_config('request.jwt.claims', '{"sub":"00000001-0000-4000-8000-000000000001","role":"authenticated"}', true);
-  perform set_config('role', 'authenticated', true);
+  perform pg_temp.act_as('00000001-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000001');
 
   for r in
     select * from (values
@@ -193,8 +206,7 @@ begin
     'SEED-021:100:unidad:0.40','SEED-022:100:unidad:0.40','SEED-023:30:unidad:1.00','SEED-024:20:unidad:1.80',
     'SEED-025:10:unidad:3.50','SEED-026:30:unidad:1.80','SEED-027:20:unidad:2.80','SEED-028:30:unidad:1.00',
     'SEED-029:200:unidad:0.30','SEED-030:6:unidad:7.50'], true);
-  perform set_config('request.jwt.claims', '{"sub":"00000001-0000-4000-8000-000000000001","role":"authenticated"}', true);
-  perform set_config('role', 'authenticated', true);
+  perform pg_temp.act_as('00000001-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000001');
   perform public.create_purchase('50000001-0000-4000-8000-000000000001', 'SEED-F001-0001', v_items);
   execute 'reset role';
 
@@ -202,8 +214,7 @@ begin
   v_items := pg_temp.items(array[
     'SEED-001:30:unidad:3.40','SEED-003:30:unidad:2.30','SEED-006:60:unidad:0.95','SEED-011:60:unidad:0.90',
     'SEED-016:8:unidad:17.50','SEED-026:20:unidad:2.10'], true);
-  perform set_config('request.jwt.claims', '{"sub":"00000001-0000-4000-8000-000000000001","role":"authenticated"}', true);
-  perform set_config('role', 'authenticated', true);
+  perform pg_temp.act_as('00000001-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000001');
   perform public.create_purchase('50000002-0000-4000-8000-000000000002', 'SEED-F002-0001', v_items);
   execute 'reset role';
 end $$;
@@ -213,9 +224,9 @@ end $$;
 -- ---------------------------------------------------------------------------------------------------
 do $$
 declare
-  v_cashier text := '{"sub":"00000003-0000-4000-8000-000000000003","role":"authenticated"}';
-  v_manager text := '{"sub":"00000002-0000-4000-8000-000000000002","role":"authenticated"}';
-  v_owner   text := '{"sub":"00000001-0000-4000-8000-000000000001","role":"authenticated"}';
+  v_cashier uuid := '00000003-0000-4000-8000-000000000003';
+  v_manager uuid := '00000002-0000-4000-8000-000000000002';
+  v_owner   uuid := '00000001-0000-4000-8000-000000000001';
   s record;
   v_items jsonb;
 begin
@@ -231,19 +242,17 @@ begin
       (8,  v_owner,   'c0000002-0000-4000-8000-000000000002', 'tarjeta',  array['SEED-001:1:caja','SEED-029:60']),
       (9,  v_owner,   null,                                   'efectivo', array['SEED-008:2','SEED-010:1','SEED-014:2']),
       (10, v_cashier, null,                                   'yape',     array['SEED-001:5','SEED-003:3','SEED-020:10'])
-    ) as t(n, claims, customer, pay, specs) order by n
+    ) as t(n, seller, customer, pay, specs) order by n
   loop
     v_items := pg_temp.items(s.specs);
-    perform set_config('request.jwt.claims', s.claims, true);
-    perform set_config('role', 'authenticated', true);
+    perform pg_temp.act_as(s.seller, '00000000-0000-0000-0000-000000000001');
     perform public.create_sale(s.customer::uuid, s.pay, v_items);
     execute 'reset role';
   end loop;
 
   -- Pending order (status open) from the cashier.
   v_items := pg_temp.items(array['SEED-005:2','SEED-018:6:docena']);
-  perform set_config('request.jwt.claims', v_cashier, true);
-  perform set_config('role', 'authenticated', true);
+  perform pg_temp.act_as(v_cashier, '00000000-0000-0000-0000-000000000001');
   perform public.create_sales_order('c0000001-0000-4000-8000-000000000001', 'efectivo', v_items, 'Pedido sintético para recoger');
   execute 'reset role';
 end $$;

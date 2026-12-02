@@ -2,13 +2,10 @@ export default defineNuxtConfig({
   ssr: false,
   // Agent worktrees (with their own node_modules) and SQL/backups are not app code: don't watch them (EMFILE).
   ignore: ['.claude/**', 'supabase/**', 'integrations/**/.venv/**'],
-  devServer: {
-    host: '0.0.0.0'
-  },
   vite: {
     server: {
       watch: { ignored: ['**/.claude/**', '**/supabase/**', '**/.venv/**'] },
-      allowedHosts: ['68bd-181-176-84-173.ngrok-free.app', 'localhost', '.ngrok-free.app']
+      allowedHosts: ['localhost', '.ngrok-free.app']
     }
   },
   experimental: {
@@ -18,7 +15,7 @@ export default defineNuxtConfig({
     // These are application modules, not Nitro startup modules.
     ignore: ['**/modules/**']
   },
-  modules: ['@nuxtjs/tailwindcss'],
+  modules: ['@nuxt/ui', '@vueuse/nuxt'],
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     posAgentToken: process.env.POS_AGENT_TOKEN || '',

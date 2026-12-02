@@ -72,6 +72,9 @@ jobs:
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE=$SERVICE_ROLE_KEY"
+            # Random per-run values: the seller identification (/users, /vincular) needs them configured.
+            echo "POS_AGENT_SESSION_KEY=$(openssl rand -hex 32)"
+            echo "POS_AGENT_TOKEN=$(openssl rand -hex 32)"
           } > .env
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium

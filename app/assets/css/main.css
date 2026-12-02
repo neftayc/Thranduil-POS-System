@@ -1,0 +1,290 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap')
+layer(base);
+
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+@theme {
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+  --color-brand-950: #1e1b4b;
+
+  --color-sand-50: #fffbeb;
+  --color-sand-100: #fef3c7;
+  --color-sand-200: #fde68a;
+  --color-sand-300: #fcd34d;
+  --color-sand-400: #fbbf24;
+  --color-sand-500: #f59e0b;
+  --color-sand-600: #d97706;
+  --color-sand-700: #b45309;
+  --color-sand-800: #92400e;
+  --color-sand-900: #78350f;
+  --color-sand-950: #451a03;
+
+  --font-sans: Plus Jakarta Sans, ui-sans-serif, system-ui;
+  --font-display: Plus Jakarta Sans, ui-sans-serif, system-ui;
+
+  --shadow-soft: 0 18px 40px rgb(79 70 229 / 0.18);
+  --shadow-card: 0 14px 28px rgb(79 70 229 / 0.15);
+
+  --radius-xl2: 1.25rem;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility sidebar-item-active {
+  background: linear-gradient(to right, #4f46e5, #6366f1);
+  color: white !important;
+  box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3);
+
+  & svg {
+    color: white !important;
+  }
+}
+
+@utility sidebar-item-inactive {
+  color: #94a3b8;
+
+  &:hover {
+    background-color: #1e293b;
+    color: white;
+  }
+}
+
+@utility card-hover {
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.1);
+  }
+}
+
+@utility view-section {
+  display: none;
+  opacity: 0;
+  transition: opacity 0.3s ease-in-out;
+
+  &.active {
+    display: block;
+    opacity: 1;
+  }
+}
+
+@utility active {
+  &.view-section {
+    display: block;
+    opacity: 1;
+  }
+}
+
+@utility ui-topbar {
+  @apply h-20 shrink-0 bg-slate-50 px-4 sm:px-6 lg:px-8;
+  @apply flex items-center justify-between gap-4;
+}
+
+@utility ui-card {
+  @apply rounded-2xl border border-transparent bg-white p-6 shadow-xs transition-all;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.1);
+  }
+}
+
+@utility ui-heading {
+  @apply text-xl font-extrabold text-slate-800 sm:text-2xl;
+}
+
+@utility ui-subtitle {
+  @apply mt-1 text-sm font-medium text-slate-500;
+}
+
+@utility ui-label {
+  @apply mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500;
+}
+
+@utility ui-input {
+  @apply w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700;
+  @apply outline-hidden transition-all placeholder:text-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20;
+}
+
+@utility ui-select {
+  @apply ui-input appearance-none pr-8;
+}
+
+@utility ui-textarea {
+  @apply ui-input min-h-24 resize-y;
+}
+
+@utility ui-btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white;
+  @apply shadow-lg shadow-indigo-500/20 transition-all hover:bg-indigo-700 active:scale-95;
+}
+
+@utility ui-btn-secondary {
+  @apply inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600;
+  @apply shadow-xs transition-all hover:bg-gray-50;
+}
+
+@utility ui-pill {
+  @apply inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-600;
+}
+
+@utility ui-pill-low {
+  @apply bg-rose-50 text-rose-600;
+}
+
+@utility ui-alert {
+  @apply rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700;
+}
+
+@utility ui-alert-error {
+  @apply rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-600;
+}
+
+@utility ui-meta-chip {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold;
+  @apply bg-slate-100 text-slate-500;
+}
+
+@utility ui-empty-state {
+  @apply rounded-xl border-2 border-dashed border-gray-200 bg-white px-4 py-8 text-center text-sm font-medium text-slate-500;
+}
+
+@utility ui-subcard {
+  @apply rounded-2xl border border-gray-100 bg-white p-5 shadow-xs;
+}
+
+@utility ui-table-wrap {
+  @apply overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-xs;
+}
+
+@utility ui-table {
+  @apply min-w-full bg-white text-left;
+
+  & th {
+    @apply bg-slate-50 px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-400;
+  }
+
+  & td {
+    @apply px-6 py-4 text-sm font-medium text-slate-600;
+  }
+
+  & tbody tr {
+    @apply border-b border-gray-50 bg-white transition-colors;
+  }
+
+  & tbody tr:hover {
+    @apply bg-indigo-50/30;
+  }
+}
+
+@utility ui-account-trigger {
+  @apply inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2;
+  @apply text-slate-500 shadow-xs transition-all hover:border-indigo-200 hover:text-indigo-600;
+}
+
+@utility ui-user-avatar {
+  @apply inline-flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white;
+}
+
+@utility ui-account-menu {
+  @apply absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl;
+}
+
+@utility ui-account-menu-item {
+  @apply w-full rounded-lg px-2.5 py-2 text-left text-sm font-semibold text-slate-600 transition-all hover:bg-slate-50;
+}
+
+@utility ui-quick-action {
+  @apply inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600;
+  @apply shadow-xs transition-all hover:bg-gray-50;
+}
+
+@utility ui-nav-link {
+  @apply w-full rounded-xl px-4 py-3.5 text-sm font-bold transition-all;
+}
+
+@utility ui-nav-link-active {
+  background: linear-gradient(to right, #4f46e5, #6366f1);
+  color: white !important;
+  box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3);
+
+  & .ui-nav-dot {
+    @apply border-white/30 bg-white/20 text-white;
+  }
+}
+
+@utility ui-nav-dot {
+  @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold text-slate-300;
+
+  .ui-nav-link-active & {
+    @apply border-white/30 bg-white/20 text-white;
+  }
+}
+
+@layer base {
+  * {
+    @apply box-border;
+  }
+
+  body {
+    @apply min-h-screen bg-slate-50 text-slate-800 antialiased;
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply tracking-tight text-slate-800;
+  }
+
+  a {
+    @apply text-inherit no-underline;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+}

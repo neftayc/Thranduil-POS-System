@@ -294,6 +294,10 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
     - un usuario autenticado recibe 403 en las tablas de importación;
     - un usuario autenticado lee las cachés (200) y escribe en ellas (prueba dentro de una transacción revertida);
     - `supabase db lint` no encuentra errores.
+- **F0-T7b (2026-12-01, hallazgo al validar F1).** El baseline crea otras tres tablas de importación que la tarea no listaba: `stg_stock_actual_hoja2_import`, `stg_ventas_hoja2_import` y `stg_ventas_hoja2_zero_import`. No tenían RLS y `anon` tenía todos los privilegios: con la anon key se leían por REST (200), y una contiene ventas importadas.
+  - La migración `20261202031323_endurecer_tablas_hoja2` (+ rollback) les aplica el mismo tratamiento: RLS y `revoke all`.
+  - Verificación local: la anon key recibe 401; ya no queda ninguna tabla de `public` sin RLS que alcancen `anon` o `authenticated` (consulta a `pg_class`); `supabase db lint` no encuentra errores.
+  - F1-T18 debe borrar también estas tres tablas.
 
 ### F0-T8 · Autenticación en `products/search` (S10)
 
@@ -429,6 +433,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T7b**: tres tablas `stg_*hoja2*` del baseline seguían sin RLS y abiertas a `anon`; se cierran con la migración `20261202031323_endurecer_tablas_hoja2`. F1-T18 también las borra. |
 | 2026-12-01 | **F0-T10 en desarrollo** y cierre de la fase en desarrollo: barrido (`pnpm security:sweep`) y matriz de roles en verde en local. La publicación (pasos 3 y 4) queda pendiente por decisión del dueño. Tareas fusionadas: #3 a #12. |
 | 2026-12-01 | **F0-T9** implementada: `requireRole` en 11 rutas, migración `20261202025505_permisos_en_funciones` e interfaz por rol. `supplier-quotes.vue` redirige a `/stock-ai`, que ya está restringida. |
 | 2026-12-01 | **F0-T7** implementada: migración `20261202024517_endurecer_tablas_legadas` y rollback. Las líneas citadas del baseline coinciden. |

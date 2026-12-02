@@ -1,6 +1,6 @@
 # Fase 2 — Multi-negocio
 
-> **Estado:** Por validar al iniciar · **Detalle:** completo (tablas, datos, RLS).
+> **Estado:** Validada (2026-12-02) · **Detalle:** completo (tablas, datos, RLS).
 > Referencias de [`../arquitectura.md`](../arquitectura.md): §5.2, §6.3, §6.4, §7, §10 y D4, D7, D20, D21, D37, D42–D45.
 > Las referencias a `baseline.sql` apuntan a `supabase/migrations/20261116120000_baseline.sql` al 2026-11-18.
 
@@ -81,6 +81,25 @@ Registro único para autorizar el alta en producción. F6-T13 acredita el flujo 
   - **staging operativo (D43)**, con `scripts/db.sh` capaz de apuntar a staging.
 - Ensayo completo de esta fase en staging, con una copia del esquema y datos sintéticos de volumen parecido al real.
 - Ventana de mantenimiento acordada con la papelería (D21). La duración estimada sale del ensayo.
+
+## 3. Validación de inicio (2026-12-02)
+
+**Cierre de F1.** Terminada en desarrollo; T7 (staging), T9 (Sentry) y T10 (Renovate) aplazadas. Sin staging, el ensayo de la fase, la ventana (D21) y F2-T6 se hacen al publicar en producción, que requiere permiso del dueño. El requisito de staging queda dispensado mientras se trabaje solo en desarrollo.
+
+**Decisiones del dueño:**
+- **Sin código de transición.** Todo llega a producción en una sola publicación, así que el servidor pasa directo al modo por membresías. No hay modo de negocio único en la aplicación ni reconciliación al entrar en la ventana (F2-T3, pasos 1 y 3). El respaldo `tenant_for_insert()` de la BD se mantiene: lo necesitan las rutas service-role y las RPC antiguas.
+- **Invitaciones y recuperación, después.** Entran ahora memberships, selección por sesión, cambio de negocio, permisos concedidos (D57) y gestión de usuarios desde las membresías. La invitación con cuenta pendiente y los enlaces de recuperación canjeados en el servidor (F2-T3, paso 5) pasan a la puerta §1.2, que ya los exige.
+- **Código mínimo:** sin capas ni abstracciones que no pidan los criterios de terminado.
+
+**Contraste con el código (`main` en `b139e05`):**
+- F1-T18 ya borró `stg_*`, `import_batches` y `whatsapp_sessions`: salen de F2-T4 y F2-T10.
+- `outbox_events` (F1-T15) ya tiene `tenant_id`, sin FK: F2-T4 le añade la FK y el `DEFAULT`. `outbox_deliveries` hereda el negocio de su evento.
+- `image_cache` y `match_cache` siguen vivas (D49): `match_cache` recibe `tenant_id`, como indica el registro de 2026-11-18.
+- Rutas service-role vigentes (`grep getSupabaseAdminClient`): `server/api/reports/{sales,school}-restock.get.ts`, las 8 de `server/api/school/*`, `supabaseAdminRepository.ts`, `supabaseAgentCatalog.ts` y `supabaseSellerAuth.ts`. Ya no existen `utiles/embed-catalog.post.ts` ni `webhook/notify-order-ready.post.ts`, y `products/search.get.ts` no usa el cliente admin.
+- El baseline tiene 49 FK entre tablas de negocio (el plan decía 48) y 15 hacia `auth.users` o `profiles`.
+- El rol sale hoy de `profiles.role` vía `getUserRole` (`server/utils/auth.ts`) y el guard fija `tenantId = DEFAULT_TENANT_ID`. El hook está comentado en `supabase/config.toml`.
+
+**Orden de PR ajustado:** T2 → T3 → T4 (incluye el seed de T1, escrito contra el esquema final) → T5 → T8 → T9 → T10. F2-T7 se reparte: cada PR con migración regenera `schema.ts` (`pnpm db:schema`). F2-T6 se hace en la publicación.
 
 ## 4. Tareas en orden
 
@@ -453,6 +472,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **Validación de inicio** (sección 3): sin código de transición; invitaciones y recuperación pasan a la puerta §1.2; T1 se integra en T4 y T7 en cada migración; referencias actualizadas tras F1-T18. Estado: Validada. |
 | 2026-11-18 | Se define selección por terminal, transición de roles, asignación de plataforma y criterio único para el segundo negocio. |
 | 2026-11-18 | Consolidación: el negocio #1 usa el id de D47 (`DEFAULT_TENANT_ID` de la Fase 1) y `fallback_tenant_id` apunta a él; la Fase 2 **reemplaza** la política temporal `app_backend_all` creada en la Fase 1; se agrega la tabla `membership_permissions(tenant_id, user_id, permission)` (D57); la transición de acceso a datos queda registrada como D46. `image_cache`/`match_cache` se conservan hasta la Fase 8 (D49): `match_cache` recibe `tenant_id` porque guarda IDs de producto. |
 | 2026-11-18 | Documento inicial (antes de la validación de inicio de fase) |

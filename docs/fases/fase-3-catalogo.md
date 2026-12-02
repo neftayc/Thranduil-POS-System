@@ -287,6 +287,18 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   2. Errores de dominio con código y mensaje en español (los mensajes de §3.0 se conservan textualmente).
   3. Tests unitarios de cada invariante y de `UnitCatalog.resolve` y `Category.codeFrom` con los mismos ejemplos de C5–C7.
 - **Terminado cuando:** dominio sin imports externos (lo verifica `dependency-cruiser`) y cobertura de ramas del dominio ≥ 90 %.
+- **Implementación (2026-12-02).**
+  - `contexts/catalog/domain/`: `Sku.ts`, `UnitCatalog.ts`, `UnitConversion.ts`, `Category.ts`, `Product.ts` y `errors.ts`; `index.ts` expone la API del contexto. Son funciones puras sobre datos, sin clases de agregado: `UnitCatalog` es la única clase, porque guarda la instantánea de unidades.
+  - Reglas reproducidas del SQL vigente (no del §3.0, que estaba desactualizado):
+    - la unidad se resuelve por código, etiqueta o cualquiera de los dos más «s», solo entre las activas;
+    - el factor resuelve la unidad contra el catálogo y el error nombra el código resuelto;
+    - la categoría se busca por código, no por nombre: `categoryCode` es igual a `normalize_category_code`, comprobado con los mismos ejemplos en la BD local.
+  - **Cambios de comportamiento, a confirmar en T8:**
+    - un nombre de categoría sin letras ni números se rechaza (el SQL guardaba un código vacío);
+    - una unidad repetida en las presentaciones da «Unidad "caja" repetida» (hoy es un error de índice único con 500);
+    - los errores del dominio son 400 (hoy son 500 con el mensaje del SQL).
+  - Kits: `kitComposition` exige `item_kind = kit`, al menos un componente, componentes `stock_item` del negocio, sin repetir ni contenerse a sí mismo, con cantidad mayor que 0.
+  - `tests/unit/catalog/domain.test.ts`: 17 casos con los ejemplos de C5–C7, V y U. Cobertura de ramas del dominio: 98,75 %, con `@vitest/coverage-v8` (dependencia de desarrollo nueva): `pnpm exec vitest run --project unit tests/unit/catalog --coverage --coverage.include='layers/core/server/contexts/catalog/**'`.
 
 ### F3-T6 — Aplicación y puertos
 - **Archivos:** `contexts/catalog/application/{ports.ts, saveProduct.ts, replaceConversions.ts, getConversions.ts, convertUnit.ts, findSimilarProducts.ts}`, `contexts/catalog/index.ts`.
@@ -390,6 +402,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F3-T5** implementada: dominio del catálogo con 98,75 % de ramas cubiertas; §3.0 corregido en la práctica por el SQL vigente (categoría por código, factor por catálogo). |
 | 2026-12-02 | **F3-T4** implementada: 19 casos de caracterización del catálogo contra las rutas actuales, también en CI. |
 | 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |

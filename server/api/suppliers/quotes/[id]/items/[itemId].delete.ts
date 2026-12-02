@@ -2,11 +2,7 @@ import { createError, defineEventHandler, getRouterParam } from 'h3'
 
 import { requireRole } from '../../../../../utils/auth'
 import { getSupabaseUserClient } from '../../../../../utils/supabase'
-
-const toNumber = (value: unknown) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
-}
+import { toNumber } from '../../../../../../layers/core/server/shared/domain/num'
 
 const normalizeUnit = (value: unknown) =>
   String(value || '')

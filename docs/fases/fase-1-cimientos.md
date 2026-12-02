@@ -410,9 +410,16 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `layers/core/app/utils/format.ts` (`formatMoney`, `formatNumber`, `formatDate` según `tenant_settings`; hasta la Fase 2, PEN y `America/Lima` como constantes);
   - `layers/core/server/shared/domain/num.ts` (`toNumber` para el código actual).
 - **Pasos:**
-  - Reemplazar las copias locales de formato de dinero en las 17 páginas y componentes que hoy usan `formatMoney`, `moneyFormatter` o `toFixed(2)`. Detectados con `grep` en `pages/` y `components/`; entre ellos `sales.vue`, `inventory.vue`, `utiles.vue` y `products.vue`.
-  - Reemplazar las 12 copias de `toNumber` en el servidor (`suppliers/quotes/*` ×5, `reports/*-restock`, `school/stock-analysis`, `inventory/infra`, `reports/*`).
+  - Reemplazar las copias locales de formato de dinero en los archivos de `app/pages` y `app/components` que hoy usan (11 con copia local de `formatMoney`/`moneyFormatter`, más los que imprimen dinero con `toFixed(2)`) `formatMoney`, `moneyFormatter` o `toFixed(2)`. Detectados con `grep` en `pages/` y `components/`; entre ellos `sales.vue`, `inventory.vue`, `utiles.vue` y `products.vue`.
+  - Reemplazar las 9 copias de `toNumber` en el servidor (`suppliers/quotes/*` ×5, `reports/*-restock`, `school/stock-analysis`, `inventory/infra`, `reports/*`).
 - **Terminado cuando:** `grep` no encuentra definiciones locales de esas funciones, y las capturas de Playwright no muestran cambios de formato salvo las unificaciones esperadas (p. ej. `S/ 1,234.50` en todas las páginas).
+- **Implementación (2026-12-02).**
+  - Nuevos: `layers/core/app/utils/format.ts` (`formatMoney`, `formatNumber`, `formatDate`, `formatDateTime`, `toNumber` de cliente; `es-PE`/`PEN`/`America/Lima` como constantes y opciones por llamada), `layers/core/server/shared/domain/num.ts` (`toNumber`) y pruebas Vitest `tests/unit/format.test.ts` y `tests/unit/num.test.ts` (16 casos).
+  - Servidor: 9 copias de `toNumber` reemplazadas (`suppliers/quotes/*` ×5, `reports/sales-restock`, `reports/school-restock`, `inventory/infra`, `reports/infra`) con import relativo. Las 9 eran idénticas (`Number(v)`, no finito → fallback, 0 por defecto), así que se conserva esa semántica; no se parsean comas decimales.
+  - Cliente: se borraron `moneyFormatter`/`formatMoney` de `index`, `combos`, `financial-summary`, `product-profitability`, `stock-ai`, `executive-profitability`, `inventory`, `utiles`, `QuotesView` y `SalesSuggestedView`; `formatOrderMoney` (`sales`) y `money` (`ventas-por-confirmar`) usan `formatMoney`. Los `toFixed(2)` de presentación en `sales`, `purchases`, `products`, `utiles` y `pricing` pasan a `formatMoney`. También se retiraron las copias cliente de `toNumber` en `sales`, `purchases` y `combos`.
+  - No se tocaron `toFixed` de cálculo ni de payloads (`round2`, `roundMoney`, `Number(x.toFixed(n))`), cantidades ni porcentajes. `ExecutiveCompositionBar` conserva su prop `formatMoney` (recibe la función común).
+  - **Cambios visibles:** (1) el símbolo siempre se separa con espacio normal (antes las páginas con `Intl` usaban espacio duro); (2) las pantallas con `S/ {{ x.toFixed(2) }}` ahora agrupan miles (`S/ 1,234.50` en lugar de `S/ 1234.50`) y los importes negativos salen `-S/ 5.00`; (3) `utiles` ya no muestra `NaN` si el valor es nulo (muestra `S/ 0.00`); (4) en el historial de ventas el precio unitario ahora lleva `S/` y separadores.
+  - Pendiente de la integración: comparar capturas con Playwright.
 
 ### F1-T18 · Borrar código muerto (arquitectura §16)
 
@@ -461,6 +468,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T17** implementada: formato común (`format.ts`, `num.ts`); 9 copias de `toNumber` en el servidor y las copias de dinero del cliente reemplazadas. Conteos corregidos: 9 en el servidor, 11 archivos con copia local en el cliente. |
 | 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |
 | 2026-12-01 | **F1-T2** implementada: Tailwind 4.3 + Nuxt UI 4.13 + VueUse, sin rediseño; capturas antes/después sin diferencias relevantes (máx. 2.5 % en `/pricing` por altura de campos). |
 | 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |

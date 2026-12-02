@@ -187,7 +187,6 @@ const boxTypeLabel = computed(() => {
 });
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-const formatMoney = (v: number) => `S/ ${Number(v).toFixed(2)}`;
 
 const stockBadge = (line: OrderLine) => {
   if (!line.selected)
@@ -652,11 +651,11 @@ const sendToCart = async () => {
                 </p>
                 <div class="flex items-center gap-1.5 mt-1">
                   <span class="font-bold text-slate-800 text-base"
-                    >S/ {{ list.price_min.toFixed(2) }}</span
+                    >{{ formatMoney(list.price_min) }}</span
                   >
                   <span class="text-slate-400 text-xs">a</span>
                   <span class="font-bold text-slate-800 text-base"
-                    >S/ {{ list.price_max.toFixed(2) }}</span
+                    >{{ formatMoney(list.price_max) }}</span
                   >
                 </div>
               </div>
@@ -674,8 +673,7 @@ const sendToCart = async () => {
                   Puedes vender
                 </p>
                 <p class="font-bold text-slate-800">
-                  {{ list.completable_sets }} listas completas x S/
-                  {{ list.total_price.toFixed(2) }}
+                  {{ list.completable_sets }} listas completas x {{ formatMoney(list.total_price) }}
                 </p>
                 <p class="text-[11px] text-slate-400">
                   (considera hasta 20% de faltantes)
@@ -686,7 +684,7 @@ const sendToCart = async () => {
                   Valor realizable estimado
                 </p>
                 <p class="text-lg font-black text-emerald-600">
-                  S/ {{ list.realizable_value.toFixed(2) }}
+                  {{ formatMoney(list.realizable_value) }}
                 </p>
               </div>
             </div>
@@ -764,10 +762,7 @@ const sendToCart = async () => {
                   >Económico</span
                 >
                 <span class="font-black"
-                  >S/
-                  {{
-                    selectedListAnalysis.metrics.economic.total_price.toFixed(2)
-                  }}</span
+                  >{{ formatMoney(selectedListAnalysis.metrics.economic.total_price) }}</span
                 >
               </span>
               <div
@@ -793,10 +788,7 @@ const sendToCart = async () => {
                   >Recomendado</span
                 >
                 <span class="font-black"
-                  >S/
-                  {{
-                    selectedListAnalysis.metrics.default.total_price.toFixed(2)
-                  }}</span
+                  >{{ formatMoney(selectedListAnalysis.metrics.default.total_price) }}</span
                 >
               </span>
             </button>
@@ -815,10 +807,7 @@ const sendToCart = async () => {
                   >Premium</span
                 >
                 <span class="font-black"
-                  >S/
-                  {{
-                    selectedListAnalysis.metrics.premium.total_price.toFixed(2)
-                  }}</span
+                  >{{ formatMoney(selectedListAnalysis.metrics.premium.total_price) }}</span
                 >
               </span>
               <div
@@ -849,12 +838,9 @@ const sendToCart = async () => {
               Valor de 1 lista
             </p>
             <p class="mt-1 text-2xl font-black text-slate-800">
-              S/
-              {{
-                selectedListAnalysis.metrics[
+              {{ formatMoney(selectedListAnalysis.metrics[
                   selectedVariant
-                ].total_price.toFixed(2)
-              }}
+                ].total_price) }}
             </p>
           </div>
           <div
@@ -908,12 +894,9 @@ const sendToCart = async () => {
               Valor Realizable
             </p>
             <p class="mt-1 text-2xl font-black text-emerald-700">
-              S/
-              {{
-                selectedListAnalysis.metrics[
+              {{ formatMoney(selectedListAnalysis.metrics[
                   selectedVariant
-                ].realizable_value.toFixed(2)
-              }}
+                ].realizable_value) }}
             </p>
             <p class="text-xs font-medium text-emerald-600/80">
               Si vendes el stock actual
@@ -1033,10 +1016,9 @@ const sendToCart = async () => {
                     {{
                       item.variants[selectedVariant] &&
                       item.variants[selectedVariant].linked_product
-                        ? "S/ " +
-                          item.variants[
+                        ? formatMoney(item.variants[
                             selectedVariant
-                          ].linked_product.sale_price.toFixed(2)
+                          ].linked_product.sale_price)
                         : "-"
                     }}
                   </td>
@@ -1044,8 +1026,7 @@ const sendToCart = async () => {
                     {{
                       item.variants[selectedVariant] &&
                       item.variants[selectedVariant].linked_product
-                        ? "S/ " +
-                          item.variants[selectedVariant].subtotal.toFixed(2)
+                        ? formatMoney(item.variants[selectedVariant].subtotal)
                         : "-"
                     }}
                   </td>

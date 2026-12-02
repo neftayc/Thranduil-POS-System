@@ -1,8 +1,8 @@
 # Fase 3 — Catálogo
 
-> **Estado:** Por validar al iniciar · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Validada (2026-12-02) · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:** [`../arquitectura.md`](../arquitectura.md) — D2, D3, D35, D36, D37, D38; §5.1 (contexto `catalog`), §5.2, §6, §8.2, §18.1.
-> Las referencias `archivo:línea` son del 2026-11-18 y se revalidan en F3-T1.
+> Las referencias `archivo:línea` de §3.0 son del 2026-11-18; las vigentes están en §2.1 (F3-T1).
 
 ---
 
@@ -34,6 +34,35 @@ La composición del kit pertenece a catálogo desde F3 (D50). F5 usa el desglose
 - Fase 2 terminada: `tenant_id` en `products`, `product_categories`, `uom_catalog` y `product_unit_conversions`; `UNIQUE (tenant_id, sku)`; RLS por negocio.
 - **Decidido en la Fase 2:** cómo siguen funcionando las RPC antiguas (que exigen `auth.uid()`) cuando el backend usa conexión directa. Ver riesgo R1.
 - Permiso `products.edit` disponible en `defineApiHandler` (D45: dueño y encargado).
+
+### 2.1 Validación de inicio (2026-12-02)
+
+**Decisiones del dueño:**
+- **Sin interruptor `ENGINE_CATALOG`.** Se trabaja solo en desarrollo, así que no hay motores en paralelo ni observación en producción. Primero los tests de caracterización contra el SQL actual (T4); luego las rutas pasan directo al dominio (T8) y la limpieza (T10) se hace en esta misma fase. Volver atrás es revertir el PR (y, al publicar, el respaldo previo de D44).
+- **Kits:** la tabla de composición, su guardado en `saveProduct` y `getKitComponents` entran ahora (T2, T6). Validar venta y devolución de kits con lo efectivamente vendido queda en la Fase 6, que es quien los vende.
+
+**§3.5 confirmado:**
+- `min_stock` sigue en `Product` hasta la Fase 5 (D52); `product_type` sigue como copia del nombre de la categoría.
+- El permiso `products.edit` ya se aplica desde F0-T9: las rutas exigen dueño o encargado (`requireRole`). T8 lo pasa a `defineApiHandler({ permission: 'products.edit' })`.
+- **R1 ya no bloquea:** sin rama `db` no hay RPC llamada desde Drizzle. D46 sigue vigente para el resto de RPC.
+
+**Requisitos previos:** Fase 1 terminada; Fase 2 terminada en desarrollo con `tenant_id`, `UNIQUE (tenant_id, sku)`, FK compuestas y RLS por negocio en las cuatro tablas del catálogo.
+
+**Contraste con el código (`main` al 2026-12-02):**
+- `layers/core/server/contexts/` está vacío: `catalog` es el primer contexto. Las formas están en `docs/plantillas/`.
+- Rutas actuales en `server/api/products/`: `catalog-upsert.post.ts`, `conversions-replace.post.ts`, `verify-brand.post.ts` y `[id]/conversions.get.ts`, con `requireRole` y el cliente del usuario. T8 las mueve a `layers/core/server/api/products/` con las mismas URL y payload.
+- Consumidores: `app/pages/products.vue:192` (alta y edición) y `:407` (conversiones); `app/components/stock-ai/QuotesView.vue:316` (verificar marca) y `:446` (alta desde cotizaciones). Fuera de las dos RPC y del seed, nada escribe en `products`, `product_unit_conversions` ni `product_categories`.
+- `server/modules/products/infra/supabaseProductsRepository.ts`: SKU automático en `:9-52` (`ensureAutoSku` consulta la vista `product_catalog` hasta 30 veces), alta y edición en `:221-256`, conversiones en `:258` y `:273`.
+- `upsert_product_catalog`: la definición vigente está en `20261202122721_tenant_columns.sql` (F2-T4), que busca el SKU solo en el negocio; desde F0 exige rol (`42501`). El SQL solo hace `trim` del SKU: las mayúsculas las pone el TS. Con nombre vacío el TS responde antes 400 «Nombre obligatorio» (C13 se mide en la ruta; el SQL diría «Nombre de producto obligatorio»).
+- `products` aún no tiene `item_kind` ni `attributes`; `tax_code` y `taxable` siguen (Fase 4).
+- `tests/characterization/` está vacío: T4 crea la carpeta con la plantilla.
+
+**Tareas ajustadas:**
+- **T4:** los casos se escriben contra las rutas actuales y deben seguir en verde, sin cambios, después de T8.
+- **T8:** sin interruptor: las rutas llaman al caso de uso.
+- **T9:** no aplica en desarrollo. La prueba manual (alta, edición, Excel y conversiones) se hace con el E2E de §5 y, al publicar, en producción.
+- **T10:** dentro de la fase, después de T8.
+- **Orden de PR:** T2 → T3 → T4 → T5 → T6 → T7 → T8 → T10. Cada PR con migración regenera `schema.ts`.
 
 ---
 
@@ -298,10 +327,7 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
 pnpm db:reset
 ```
 ```bash
-ENGINE_CATALOG=db pnpm vitest run tests/characterization/catalog
-```
-```bash
-ENGINE_CATALOG=domain pnpm vitest run tests/characterization/catalog
+pnpm vitest run tests/characterization/catalog
 ```
 ```bash
 pnpm vitest run layers/core/server/contexts/catalog
@@ -316,7 +342,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 ## 6. Cómo volver atrás
 
-- **Hasta F3-T9:** `ENGINE_CATALOG=db` devuelve todo al comportamiento anterior al instante.
+- **Sin interruptor (§2.1):** se revierte el PR. Los tests de caracterización comprueban que el comportamiento vuelve a ser el anterior.
 - **F3-T2** es aditiva: las columnas nuevas no rompen nada si se vuelve al motor `db`.
 - **F3-T10** es irreversible en la práctica. Solo se ejecuta tras el periodo estable. Antes: `pnpm db:backup`. Si hiciera falta, las funciones se restauran desde `baseline.sql`.
 
@@ -347,6 +373,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **Validación de inicio (F3-T1)**, §2.1: sin interruptor `ENGINE_CATALOG` (limpieza en la misma fase), kits con composición ahora y validación de venta en F6, referencias actualizadas. Estado: Validada. |
 | 2026-11-18 | Se fija el contrato de composición de kits y el vocabulario compartido con ventas e inventario. |
 | 2026-11-18 | Consolidación: el camino de las RPC antiguas con `auth.uid()` queda resuelto por D46 (el interruptor `db` usa el cliente de usuario); precio base en `product_prices` (D51); `min_stock` pasa a inventario por ubicación (D52); el cajero deja de editar productos (D45, adelantado en F0-T9). |
 | 2026-11-18 | Documento inicial, escrito antes de implementar. |

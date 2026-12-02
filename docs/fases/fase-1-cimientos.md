@@ -45,6 +45,28 @@ Las rutas existentes **no** se migran a `defineApiHandler` en esta fase. Se migr
 
 Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conteo y consulta del reporte ejecutivo con datos locales sintéticos y resultados conocidos. Adelantar de F1-T6/T8 el mínimo de fixtures y Playwright necesario. Guardar los mismos escenarios en CI y repetirlos tras el cambio de runtime y framework. El entorno de preview usa datos de prueba.
 
+- **Implementación (2026-12-01).**
+  - `tests/e2e/fixtures/baseline.mjs` crea los datos con las mismas vías que la app y se niega a correr si `SUPABASE_URL` no es local:
+    - tres usuarios por la API de administración de Auth, con la clave de prueba documentada en el archivo;
+    - catálogos de referencia: unidades, métodos de pago y grupos de clientes;
+    - tres productos con `upsert_product_catalog`;
+    - una compra con `create_purchase`, que genera los lotes FIFO;
+    - dos ventas con `create_sale`.
+  - **Resultados conocidos:** ventas S/ 20.50, costo FIFO S/ 11.80, utilidad S/ 8.70 y compras S/ 254.00.
+  - `tests/e2e/baseline.spec.ts` tiene 6 escenarios en serie que comprueban la interfaz y la base:
+    1. login de los tres roles;
+    2. reporte ejecutivo con los totales conocidos;
+    3. venta del cajero: 2 lápices por S/ 3.00 y el stock baja;
+    4. pedido del cajero con F4, al precio automático;
+    5. compra del dueño: 10 cuadernos a S/ 3.50 y un lote FIFO;
+    6. conteo del dueño: −1 con motivo, aplicado.
+  - `pnpm e2e` (`scripts/e2e.sh`) compila, **reconstruye la base local** desde las migraciones y ejecuta Playwright. La copia de producción se restaura después con `pnpm db:reset`. En el CI, el job `e2e` levanta solo Postgres, Auth, REST y el gateway.
+  - **Hallazgos de interfaz** (para la Fase 9; no se cambian aquí):
+    - `loadData()` borra al instante el mensaje «Venta registrada correctamente.»;
+    - los atajos del POS (F2, F4, F8) solo responden cuando termina la carga inicial;
+    - el formulario de login no se envía con Enter.
+  - Verificación local: 6/6 en dos ejecuciones seguidas sobre Nuxt 3.21 y Node 24.
+
 ### F1-T1 · Validación de Node 26 LTS + Nuxt 4, sin cambios funcionales (D34)
 
 - **Objetivo:** validar Nuxt 4, Nuxt UI y el árbol de dependencias con Node 26 LTS. Comparar contra F1-T0. Si surge una incompatibilidad, registrarla y revisar D34 antes de fijar la versión.
@@ -375,6 +397,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |
 | 2026-11-18 | Se adelanta la línea base, se programa la validación de Node 26 LTS y se precisan las garantías del guard, el pool y las entregas de eventos. |
 | 2026-11-18 | Consolidación: D47 fija `DEFAULT_TENANT_ID`; D48 resuelve la estructura de Layers con `extends` explícito y la eliminación de `nitro.ignore: ['**/modules/**']`; el helper `requireRole` de F0-T9 se reemplaza por `defineApiHandler({ permission })`, que ya debe evaluar las concesiones por usuario cuando existan (D57, Fase 2); `scripts/db.sh` debe poder apuntar a staging (lo necesita la Fase 2). |
 | 2026-11-18 | Documento inicial. **Pendientes para validar al iniciar:**<br>(a) La estructura `layers/modules/*` y `layers/verticals/*` de la arquitectura §13 choca con el autoescaneo de Nuxt 4, que solo registra subcarpetas directas de `layers/`, y con `nitro.ignore: ['**/modules/**']`. Opciones: `extends` explícito por cada módulo, o carpetas planas (`layers/mod-quotes`, `layers/vert-papeleria`). Decisión antes de la Fase 8.<br>(b) La política temporal `app_backend_all` de F1-T14 es amplia a propósito, porque no existe `tenant_id` hasta la Fase 2. |

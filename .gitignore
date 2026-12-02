@@ -42,3 +42,8 @@ Thumbs.db
 # Vercel
 .vercel
 .data/selector-benchmark/
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/

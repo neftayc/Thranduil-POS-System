@@ -141,6 +141,18 @@ export const requireRole = async (event: H3Event, roles: readonly string[]) => {
 
 export const requireOwner = (event: H3Event) => requireRole(event, ['owner'])
 
+const READ_METHODS = new Set(['GET', 'HEAD'])
+
+// For routes that serve reads and writes: reads need a verified session; any other method needs one of `writeRoles`.
+// Call it before creating the admin client or reading the body.
+export const requireSessionOrRoleForWrite = async (event: H3Event, writeRoles: readonly string[]) => {
+  if (READ_METHODS.has(String(event.method || '').toUpperCase())) {
+    await requireSession(event)
+    return
+  }
+  await requireRole(event, writeRoles)
+}
+
 // Revokes this terminal's session and always clears the local cookies.
 export const signOutCurrentSession = async (event: H3Event): Promise<SignOutResult> => {
   let result: SignOutResult

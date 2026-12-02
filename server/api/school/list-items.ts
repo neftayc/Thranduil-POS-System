@@ -1,7 +1,12 @@
 import { defineEventHandler, getQuery, readBody, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
+import { requireSessionOrRoleForWrite } from '../../utils/auth'
+
+const SCHOOL_EDIT_ROLES = ['owner', 'manager'] as const
 
 export default defineEventHandler(async (event) => {
+  // S1: session for reads; owner or manager for writes (products.edit, §10.1). Checked before the admin client.
+  await requireSessionOrRoleForWrite(event, SCHOOL_EDIT_ROLES)
   const supabase = getSupabaseAdminClient()
   const method = event.method
 

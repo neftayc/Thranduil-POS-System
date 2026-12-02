@@ -1,5 +1,6 @@
 import { defineEventHandler, getQuery, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
+import { requireAccessToken } from '../../utils/auth'
 
 type VariantType = 'default' | 'economic' | 'premium'
 const MISSING_ITEMS_TOLERANCE_PCT = 0.2
@@ -18,6 +19,8 @@ const calculateCompletableSetsWithTolerance = (
 }
 
 export default defineEventHandler(async (event) => {
+  // S1: any verified session, before the admin client or any early return.
+  await requireAccessToken(event)
   const query = getQuery(event)
   if (!query.list_id) throw createError({ statusCode: 400, statusMessage: 'list_id requerido' })
 

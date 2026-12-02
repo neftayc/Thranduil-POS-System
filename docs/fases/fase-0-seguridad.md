@@ -1,6 +1,6 @@
 # Fase 0 — Seguridad urgente
 
-> Estado: **Por validar al iniciar** · Detalle: completo (archivo por archivo) · Referencias verificadas contra el repositorio el 2026-11-18.
+> Estado: **En curso** (validada el 2026-11-23 contra `main` en `f01aadf`) · Detalle: completo (archivo por archivo).
 
 ## 1. Objetivo y alcance
 
@@ -45,6 +45,7 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
 - **Terminado cuando:**
   - los dos archivos están en `main`;
   - Codex y Claude Code, al iniciar en el repositorio, mencionan la fase en curso cuando se les pregunta qué deben leer.
+- **Estado:** terminada. Los dos archivos están en `main` desde `94d47f8`.
 
 ### F0-T1a · Sesión verificada del POS (D64)
 
@@ -53,6 +54,15 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
 - **Entrada y uso.** Conservar `signInWithPassword` y las cookies `HttpOnly`. Verificar la identidad en Supabase (por ejemplo con `auth.getUser(token)`) antes de usar el usuario o ejecutar efectos. Reutilizar el resultado en la misma petición, también en `/me`, `getUserRole` y `getUserIdFromAccessToken`. Mantener la firma pública de `requireAccessToken` para sus consumidores. Eliminar el `cashier` por defecto en el login. Si falla la consulta de rol, impedir la operación y distinguir indisponibilidad de ausencia de permiso.
 - **Renovación y salida.** Renovar cuando corresponda, distinguir credencial inválida (401) de fallo transitorio del proveedor (503, conservar la posibilidad de reintentar). El botón Salir revoca la renovación de la sesión local y limpia las cookies. Conservar `SameSite=Lax`, `Secure` en HTTPS y protección de origen en las escrituras del navegador. Probar renovación concurrente desde dos pestañas sin borrar una sesión válida. Si vence el token de acceso durante la salida, intentar revocar la sesión correcta usando la renovación disponible. Limpiar las cookies locales también cuando el proveedor no confirme la revocación y comunicar ese resultado. [Alcances de cierre de Supabase Auth](https://supabase.com/docs/guides/auth/signout). Los middlewares redirigen al login por sesión inválida y muestran un error recuperable por indisponibilidad.
 - **Aceptación local.** Probar login válido e inválido, identidad ausente o inválida, renovación válida y definitivamente rechazada, fallo temporal y cierre en un terminal mientras otro sigue operativo. Verificar que el cliente administrativo y el proveedor de IA solo reciben la llamada después de autenticar. En F0 los permisos se obtienen del perfil vigente. F2 incorpora la membresía.
+- **Implementación.**
+  - El núcleo está en `server/modules/auth/app/session.ts` (`resolveSession`, `signOutSession`, `makeRefreshCoalescer`). El adaptador de Supabase clasifica cada respuesta como `ok`, `invalid`, `unavailable` o `reused`.
+  - `server/utils/auth.ts` verifica una vez por petición y guarda el resultado en `event.context`. Añade `requireSession` y `requireRole(event, roles)`, que usará F0-T9. `requireOwner` pasa a ser `requireRole(event, ['owner'])`.
+  - Las renovaciones simultáneas con el mismo token comparten la llamada en curso dentro de la instancia; el resultado no se guarda después, para que una salida posterior no deje sesiones vivas. Los reintentos cercanos y las otras instancias se apoyan en `refresh_token_reuse_interval`. Un token ya rotado responde 401 sin borrar las cookies nuevas.
+  - La salida usa el alcance `local` y responde `{ revoked, reason }`.
+  - Las llamadas a Supabase Auth tienen un límite de 5 s. La renovación es una sola llamada directa a `/auth/v1/token`, porque `refreshSession` de auth-js reintenta hasta unos 30 s. Una caída del proveedor responde 503 en unos 5 s.
+  - Los middlewares consultan la sesión con `checkSession` (`utils/sessionGuard.ts`) y navegan dentro de su propio cuerpo, donde Nuxt conserva el contexto tras el `await`. Con 401 o 403 llevan al login; con cualquier otro fallo muestran `error.vue` con «Reintentar», sin borrar la sesión.
+  - Verificación local (2026-12-01): login válido, inválido y sin rol; token falsificado; renovación concurrente; salida en un terminal con el otro operativo; salida con el token de acceso vencido; Auth detenido (503 en unos 5 s y «Reintentar» recupera la sesión). Fuera de esta tarea: `/api/products/page` responde 500 «URI too long» con la base local.
+  - Pruebas: `tests/authSession.test.mjs` (`node:test` con un proveedor simulado), incluido en `pnpm test:agent`.
 
 ### F0-T1 · Autenticación en `/api/school/*` (S1)
 
@@ -301,6 +311,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-11-23 | **Validación de inicio** contra `main` (`f01aadf`). Todos los archivos citados en T1–T9 existen. F0-T0 ya está en `main` (`94d47f8`). Diferencias: (1) `requireRole`, que usa F0-T9, no existía; se crea en F0-T1a. (2) Vitest llega en F1, así que las pruebas de F0-T1a usan `node:test` + `jiti` como `tests/sellerSessions.test.mjs`, y el stub `tests/stubs/h3.mjs` gana helpers de cookies. (3) 73 archivos del servidor usan los helpers de `server/utils/auth.ts`; F0-T1a conserva sus firmas. Estado: **En curso**. |
 | 2026-11-18 | Se añade F0-T1a, se conserva el reporte ejecutivo activo y se explicita la publicación manual de Vercel. |
 | 2026-11-18 | Se agrega **F0-T0**: guía mínima para agentes, con `AGENTS.md` (Codex) como fuente y `CLAUDE.md` que lo importa con `@AGENTS.md`. Pedido del usuario. |
 | 2026-11-18 | Consolidación: se agrega **F0-T9 (S12)** tras revisar todas las rutas de escritura contra la matriz §10.1 (decisión del usuario: corregir compras sin rol y cualquier acción con el mismo problema; el precio en pedidos solo para usuarios con permiso). F0-T2 ahora también quita la llamada a `notify-order-ready` desde `pages/sales.vue:2119`. La verificación pasa a F0-T10. |

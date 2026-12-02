@@ -54,18 +54,25 @@ const getSupabaseConfig = (): SupabaseConfig => {
   return { supabaseUrl, supabaseAnonKey, supabaseServiceRole }
 }
 
-export const getSupabaseAnonClient = () => {
+// Public endpoint data (URL and anon key) for direct calls to Supabase Auth.
+export const getSupabasePublicConfig = () => {
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig()
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false
-    }
-  })
+  return { supabaseUrl, supabaseAnonKey }
 }
 
-export const getSupabaseUserClient = (accessToken: string) => {
+// fetch that gives up after `timeoutMs`; the aborted request surfaces as a retryable (transient) error.
+export const fetchWithTimeout = (timeoutMs: number): typeof fetch => (input, init) => {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+  return fetch(input, { ...init, signal })
+}
+
+type ClientOptions = { timeoutMs?: number }
+
+const globalOptions = (options?: ClientOptions) =>
+  options?.timeoutMs ? { global: { fetch: fetchWithTimeout(options.timeoutMs) } } : {}
+
+export const getSupabaseAnonClient = (options?: ClientOptions) => {
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig()
   return createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
@@ -73,7 +80,20 @@ export const getSupabaseUserClient = (accessToken: string) => {
       autoRefreshToken: false,
       detectSessionInUrl: false
     },
-    accessToken: async () => accessToken
+    ...globalOptions(options)
+  })
+}
+
+export const getSupabaseUserClient = (accessToken: string, options?: ClientOptions) => {
+  const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig()
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false
+    },
+    accessToken: async () => accessToken,
+    ...globalOptions(options)
   })
 }
 

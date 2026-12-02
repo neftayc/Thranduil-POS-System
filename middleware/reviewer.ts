@@ -1,11 +1,7 @@
 // Owner or manager (ventas por confirmar del agente de voz).
 export default defineNuxtRouteMiddleware(async () => {
-  try {
-    const { role } = await $fetch<{ role: string }>('/api/auth/me')
-    if (role !== 'owner' && role !== 'manager') {
-      return navigateTo('/')
-    }
-  } catch {
-    return navigateTo('/login')
-  }
+  const session = await checkSession()
+  if (session.status === 'login') return navigateTo('/login')
+  if (session.status === 'unavailable') return abortNavigation(sessionUnavailableError())
+  if (session.role !== 'owner' && session.role !== 'manager') return navigateTo('/')
 })

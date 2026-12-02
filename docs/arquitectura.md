@@ -573,6 +573,7 @@ Con un equipo pequeño y agentes de IA escribiendo buena parte del código, la a
 | ReservarStock / LiberarReserva / Transferir | `reserveStock` / `releaseReservation` / `transferStock` |
 | IniciarConteo / AplicarConteo / CerrarConteo | `startCount` / `applyCount` / `closeCount` |
 | GuardarProducto / ReemplazarConversiones / ConvertirUnidad | `saveProduct` / `replaceConversions` / `convertUnit` |
+| VerConversiones / VerComponentesDeKit / BuscarSimilares | `getConversions` / `getKitComponents` / `findSimilarProducts` |
 | CrearNegocio / InvitarUsuario / CambiarRol / ActivarModulo | `createTenant` / `inviteUser` / `changeRole` / `enableModule` |
 | Dinero / Cantidad / Lote FIFO / Sesión de caja / Serie | `Money` / `Quantity` / `CostLayer` / `CashSession` / `DocumentSeries` |
 

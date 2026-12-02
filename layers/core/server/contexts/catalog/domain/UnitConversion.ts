@@ -37,17 +37,17 @@ export const buildConversions = (items: unknown, baseUnit: string, units: UnitCa
   return result
 }
 
-// Factor of `text` for a product (resolve_product_uom_factor): the text resolves against the catalog; no unit or the
-// base unit is 1, otherwise the factor of an active presentation.
+// Unit and factor of `text` for a product (resolve_product_uom_factor): the text resolves against the catalog; no
+// unit or the base unit has factor 1, otherwise the factor of an active presentation.
 export const factorFor = (
   text: string | null | undefined,
   baseUnit: string,
   conversions: readonly UnitConversion[],
   units: UnitCatalog
-): string => {
+): { unit: string; factor: string } => {
   const unit = text?.trim() ? units.require(text) : baseUnit
-  if (unit === baseUnit) return '1'
+  if (unit === baseUnit) return { unit, factor: '1' }
   const conversion = conversions.find((c) => c.active && c.unit === unit)
   if (!conversion) throw unitNotConfigured(unit)
-  return conversion.factorToBase
+  return { unit, factor: conversion.factorToBase }
 }

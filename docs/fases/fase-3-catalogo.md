@@ -309,6 +309,20 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   3. Guardar la composición de un kit dentro de la transacción de `saveProduct`. Exponer `getKitComponents` para que inventario y ventas obtengan el desglose. Validar venta y devolución con las cantidades efectivamente vendidas aunque cambie la composición.
   4. `index.ts` exporta `getKitComponents`, además de `saveProduct`, `replaceConversions`, `getConversions`, `convertUnit`, `resolveUnitCode`, `findSimilarProducts`.
 - **Terminado cuando:** hay tests de aplicación con repositorios en memoria para el flujo feliz y los errores.
+- **Implementación (2026-12-02).**
+  - `contexts/catalog/application/`: `ports.ts`, `saveProduct.ts`, `conversions.ts` (`replaceConversions`, `convertUnit`) y `queries.ts` (`getConversions`, `getKitComponents`, `findSimilarProducts`); `index.ts` los exporta. Los nombres nuevos se añadieron antes al glosario (arquitectura §18.1).
+  - **Puertos, versión mínima:**
+    - un solo `CatalogRepository` (productos, unidades, categorías, presentaciones y kits) en lugar de tres repositorios;
+    - `LegacyBasePricePort` y `LegacyStockOverridePort` (TEMPORAL), `CatalogEvents` y un proveedor del sufijo aleatorio del SKU.
+    - Sin `UnitOfWork`, `TenantContext` ni `Clock`: la ruta construye los puertos sobre la transacción de `uow`, que ya fija negocio y usuario, y las fechas las ponen las columnas.
+    - Sin `AttributeSchemaRegistry`: ningún negocio tiene módulos y el dominio exige `attributes = {}` (§8.2). Se añade con la Fase 8.
+    - `resolveUnitCode` no es un caso de uso: es `UnitCatalog.resolve`/`require`, ya público.
+  - **`saveProduct`:** valida con `productData`, busca el producto por `id` (404 si no existe) o por SKU (C4), genera el SKU solo al crear (hasta 5 intentos con `skuExists`), resuelve la categoría o conserva la anterior (C8), conserva el tipo si no viene, valida la composición del kit, guarda, llama a los puertos temporales y publica `ProductCreated` (con los datos) o `ProductUpdated` (con la lista de campos cambiados).
+  - **Kits:** sin `components` se conserva la composición; un producto nuevo o un cambio de tipo parte de una composición vacía, así un kit nunca queda sin componentes y un producto que deja de ser kit pierde la suya. Validar venta y devolución sigue en la Fase 6.
+  - **Cambio de comportamiento, a confirmar en T8:** editar con el SKU vacío conserva el SKU actual (hoy genera uno nuevo).
+  - `convertUnit` devuelve `{unit, factor}`; `factorFor` cambió para devolver lo mismo.
+  - `findSimilarProducts` conserva la regla de `verify-brand`: mismo nombre sin distinguir mayúsculas, la misma marca exacta (vacía = sin marca), activos primero y luego por nombre.
+  - `tests/unit/catalog/application.test.ts`: 9 casos con puertos falsos en memoria. Cobertura de ramas de la aplicación: 98 %.
 
 ### F3-T7 — Infraestructura
 - **Archivos:** `contexts/catalog/infrastructure/{drizzleProductRepository.ts, drizzleUnitCatalogRepository.ts, drizzleCategoryRepository.ts, legacy/legacyBasePrice.ts, legacy/legacyStockOverride.ts}`.
@@ -403,6 +417,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 | Fecha | Cambio |
 |---|---|
 | 2026-12-02 | **F3-T5** implementada: dominio del catálogo con 98,75 % de ramas cubiertas; §3.0 corregido en la práctica por el SQL vigente (categoría por código, factor por catálogo). |
+| 2026-12-02 | **F3-T6** implementada: casos de uso del catálogo con un solo repositorio, puertos temporales de precio y stock, y tests con puertos falsos. |
 | 2026-12-02 | **F3-T4** implementada: 19 casos de caracterización del catálogo contra las rutas actuales, también en CI. |
 | 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |

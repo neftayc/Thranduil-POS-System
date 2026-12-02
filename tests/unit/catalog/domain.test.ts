@@ -139,9 +139,10 @@ describe('factorFor (U1–U4)', () => {
   ]
 
   it('is 1 for no unit or the base unit, the factor for an active presentation', () => {
-    expect([factorFor('', 'unidad', conversions, units), factorFor(null, 'unidad', conversions, units)]).toEqual(['1', '1'])
-    expect(factorFor('Unidad', 'unidad', conversions, units)).toBe('1')
-    expect(factorFor('cajas', 'unidad', conversions, units)).toBe('12.000000')
+    const base = { unit: 'unidad', factor: '1' }
+    expect([factorFor('', 'unidad', conversions, units), factorFor(null, 'unidad', conversions, units)]).toEqual([base, base])
+    expect(factorFor('Unidad', 'unidad', conversions, units)).toEqual(base)
+    expect(factorFor('cajas', 'unidad', conversions, units)).toEqual({ unit: 'caja', factor: '12.000000' })
   })
 
   it('fails for an inactive or unconfigured presentation and for an unknown unit', () => {

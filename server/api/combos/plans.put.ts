@@ -21,11 +21,12 @@ export default defineEventHandler(async (event) => {
     .from('combo_workspaces')
     .upsert(
       {
+        tenant_id: event.context.tenantId,
         user_id: userId,
         combos: body.combos,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: 'user_id' },
+      { onConflict: 'tenant_id,user_id' },
     )
     .select('updated_at')
     .single()

@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
   const { data, error } = await supabase
     .from('combo_workspaces')
     .select('combos, updated_at')
+    .eq('tenant_id', event.context.tenantId!)
     .eq('user_id', userId)
     .maybeSingle()
 

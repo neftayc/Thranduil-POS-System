@@ -1,6 +1,6 @@
 # Fase 2 — Multi-negocio
 
-> **Estado:** Validada (2026-12-02) · **Detalle:** completo (tablas, datos, RLS).
+> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente al publicar: F2-T6 y la ventana (D21). · **Detalle:** completo (tablas, datos, RLS).
 > Referencias de [`../arquitectura.md`](../arquitectura.md): §5.2, §6.3, §6.4, §7, §10 y D4, D7, D20, D21, D37, D42–D45.
 > Las referencias a `baseline.sql` apuntan a `supabase/migrations/20261116120000_baseline.sql` al 2026-11-18.
 
@@ -497,6 +497,32 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
   - Borrar `idx_sales_orders_order_code`.
   - Borrar tablas y funciones marcadas DROP que hayan quedado vivas para el rollback de la ventana.
 - **Terminado:** la migración aplica limpio en CI y staging; la app funciona igual.
+- **Implementación (2026-12-02).**
+  - Migración `drop_profiles_role`: borra `profiles.role` (con su CHECK) y `handle_new_user` crea solo el perfil. Antes se verificó que nada la leyera: `user_role()` usa la membresía desde T3 y la fixture E2E ya no escribe el rol. `tests/sql/stub-schema.sql` (suite heredada) tiene su propio esquema y no depende de la migración.
+  - `idx_sales_orders_order_code` ya se borró en T4, y F1-T18 eliminó las tablas marcadas DROP: no queda nada más que limpiar.
+  - Se regenera `schema.ts`, que además recoge las `tenant_guard` de T5.
+  - Rollback en `supabase/rollbacks/`: recupera el rol desde la membresía del negocio #1.
+
+## 9. Cierre de la fase (2026-12-02)
+
+**Hecho en desarrollo (un PR por tarea, integrados en orden):** T2, T3, T4 (con T1), T5, T8, T9 y T10. T7 va incluida en cada PR con migración. Lo que hizo cada tarea está en su bloque «Implementación».
+
+**Estado verificado del conjunto (CI de `main`):**
+- **Calidad:** lint, typecheck, dependency-cruiser y build en verde.
+- **Base de datos:** las migraciones aplican limpio. Integración y aislamiento (16 casos, los dos caminos) corren en CI contra la base sembrada con dos negocios.
+- **E2E:** 11/11.
+
+**Correcciones al plan descubiertas al ejecutar:**
+- `current_tenant()` y `current_app_user()` deben ser SECURITY DEFINER: `app_backend` no tiene USAGE en `auth` (T5, lo detectó T8).
+- Las funciones que buscan por código o SKU (`upsert_product_catalog`, `resolve_*`, `customer_group_for_sale`) deben filtrar por negocio, o las FK compuestas rechazan la fila (T4).
+- `supabase migration new` espera el contenido por stdin: en scripts, `< /dev/null`.
+
+**Pendiente:**
+- Al publicar en producción, con permiso del dueño: F2-T6 (hook de token) y la ventana de mantenimiento (D21), con respaldo previo (D44).
+- Invitaciones y recuperación de cuenta: en la puerta del segundo negocio (§1.2).
+- `create_sale` valida `p_sold_by` contra `profiles` y no contra la membresía: se corrige en la Fase 6.
+
+**Siguiente:** la Fase 3 espera la indicación del dueño.
 
 ## 5. Cómo verificar
 
@@ -551,6 +577,8 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **Cierre de la fase** (sección 9): terminada en desarrollo; F2-T6 y la ventana quedan para la publicación. |
+| 2026-12-02 | **F2-T10** implementada: se borra `profiles.role` y `handle_new_user` crea solo el perfil. |
 | 2026-12-02 | **F2-T8** implementada: test de aislamiento por catálogo en los dos caminos y pruebas de base de datos en CI. |
 | 2026-12-02 | **F2-T5** implementada: `tenant_guard` restrictiva en cada tabla de negocio, permisivas por membresía, `profiles` por negocio y `anon` sin acceso a `public`. |
 | 2026-12-02 | **F2-T4** (con F2-T1) implementada: `tenant_id`, claves por negocio y FK compuestas en todas las tablas de negocio; búsquedas SECURITY DEFINER limitadas al negocio; seed de dos negocios. |

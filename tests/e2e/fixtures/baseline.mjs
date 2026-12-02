@@ -75,7 +75,6 @@ export const seedBaseline = async (env = process.env) => {
       email: user.email, password: E2E_PASSWORD, email_confirm: true, user_metadata: { full_name: user.name }
     }))
     ids[key] = created.user.id
-    must(`role ${user.email}`, await admin.from('profiles').update({ role: user.role, full_name: user.name }).eq('id', created.user.id))
     must(`membership ${user.email}`, await admin.from('memberships').insert({
       tenant_id: '00000000-0000-0000-0000-000000000001', user_id: created.user.id, role: user.role
     }))

@@ -2,6 +2,7 @@ import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 
 import { requireRole } from '../../../utils/auth'
 import { getSupabaseUserClient } from '../../../utils/supabase'
+import { toNumber } from '../../../../layers/core/server/shared/domain/num'
 
 type UpdateItem = {
   id?: string
@@ -12,11 +13,6 @@ type UpdateItem = {
 
 type Body = {
   items?: UpdateItem[]
-}
-
-const toNumber = (value: unknown) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
 }
 
 const normalizeUnit = (value: unknown) =>

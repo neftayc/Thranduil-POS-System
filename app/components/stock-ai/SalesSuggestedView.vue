@@ -101,15 +101,7 @@ const numberFormatter = new Intl.NumberFormat('es-PE', {
   maximumFractionDigits: 3
 })
 
-const moneyFormatter = new Intl.NumberFormat('es-PE', {
-  style: 'currency',
-  currency: 'PEN',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-})
-
 const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
-const formatMoney = (value: number) => moneyFormatter.format(Number(value || 0))
 const normalizeUnit = (value: unknown) =>
   String(value || '')
     .trim()

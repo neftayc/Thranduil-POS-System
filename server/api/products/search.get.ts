@@ -1,5 +1,6 @@
 import { defineEventHandler, getQuery, createError } from 'h3'
-import { getSupabaseAdminClient } from '../../utils/supabase'
+import { requireAccessToken } from '../../utils/auth'
+import { getSupabaseUserClient } from '../../utils/supabase'
 
 /**
  * Búsqueda profesional de productos por tokens.
@@ -12,12 +13,15 @@ import { getSupabaseAdminClient } from '../../utils/supabase'
  * 2. Si no hay resultados o falla, fallback con múltiples .ilike() en AND.
  */
 export default defineEventHandler(async (event) => {
+  // S10: the catalog (prices, stock) needs a verified session; RLS products_all_auth allows SELECT.
+  const token = await requireAccessToken(event)
+
   const query = getQuery(event)
   const q = String(query.q || '').trim()
 
   if (q.length < 2) return []
 
-  const supabase = getSupabaseAdminClient()
+  const supabase = getSupabaseUserClient(token)
 
   // Tokenizar: separar por espacios y limpiar tokens vacíos
   const tokens = q

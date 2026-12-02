@@ -300,6 +300,13 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
 - **Objetivo:** `server/api/products/search.get.ts` no valida la sesión y usa `getSupabaseAdminClient()` (`:20`). Expone el catálogo con precios y stock. La llaman `pages/utiles.vue` y `pages/school-lists.vue`.
 - **Pasos:** `const token = await requireAccessToken(event)` y `getSupabaseUserClient(token)`. La política `products_all_auth` ya permite SELECT a usuarios autenticados.
 - **Terminado cuando:** sin cookie responde 401; con sesión, los resultados son los mismos que antes.
+- **Implementación.**
+  - `requireAccessToken` va en la primera línea, antes de la salida temprana para consultas de menos de 2 caracteres, y la ruta usa `getSupabaseUserClient(token)`.
+  - Los consumidores son `pages/school-lists.vue` y `pages/ventas-por-confirmar.vue`. `utiles.vue` ya no la llama.
+  - Pruebas: `tests/productsSearchRoute.test.mjs`.
+  - Verificación local (2026-12-01):
+    - sin cookie, la ruta responde 401, también con `q=x`;
+    - con sesión de cajero, seis consultas devuelven respuestas idénticas byte a byte a las anteriores.
 
 ### F0-T9 · Permisos por rol en las acciones de escritura (S12, hallazgo nuevo)
 

@@ -30,3 +30,18 @@ test('las rutas y utilidades de WhatsApp ya no existen', () => {
     assert.equal(existsSync(new URL(`../${file}`, import.meta.url)), false, file)
   }
 })
+
+// F0-T4 (S3): public sign-up is closed; the owner creates users from /users.
+test('el registro público está cerrado (ruta, caso de uso y config de Supabase)', async () => {
+  const { readFile } = await import('node:fs/promises')
+  for (const file of ['server/api/auth/sign-up.post.ts', 'server/modules/auth/app/signUp.ts']) {
+    assert.equal(existsSync(new URL(`../${file}`, import.meta.url)), false, file)
+  }
+  const config = await readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8')
+  const section = name => config.split(/^\[/m).find(s => s.startsWith(`${name}]`)) || ''
+  assert.match(section('auth'), /^enable_signup = false$/m, '[auth]')
+  // [auth.email] enable_signup toggles the whole email provider in the CLI: it must stay true or login breaks.
+  assert.match(section('auth.email'), /^enable_signup = true$/m, '[auth.email]')
+  const login = await readFile(new URL('../pages/login.vue', import.meta.url), 'utf8')
+  assert.doesNotMatch(login, /sign-up|Crear cuenta/)
+})

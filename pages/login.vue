@@ -3,8 +3,6 @@ const brandName = 'THRANDUIL'
 
 const email = ref('')
 const password = ref('')
-const fullName = ref('')
-const isSignUp = ref(false)
 const message = ref('')
 const loading = ref(false)
 
@@ -12,20 +10,6 @@ const submit = async () => {
   message.value = ''
   loading.value = true
   try {
-    if (isSignUp.value) {
-      const res = await $fetch<{ ok: boolean; message?: string }>('/api/auth/sign-up', {
-        method: 'POST',
-        body: {
-          email: email.value,
-          password: password.value,
-          full_name: fullName.value
-        }
-      })
-      message.value = res?.message || 'Cuenta creada. Revisa tu correo si Supabase requiere confirmacion.'
-      isSignUp.value = false
-      return
-    }
-
     await $fetch('/api/auth/sign-in', {
       method: 'POST',
       body: {
@@ -73,13 +57,8 @@ const submit = async () => {
 
     <section class="ui-card mx-auto w-full max-w-xl p-6 sm:p-8">
       <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Acceso seguro</p>
-      <h2 class="mt-2 text-3xl font-display text-slate-800">{{ isSignUp ? 'Crear cuenta' : 'Ingresar al sistema' }}</h2>
+      <h2 class="mt-2 text-3xl font-display text-slate-800">Ingresar al sistema</h2>
       <p class="mt-2 text-sm text-slate-400">Solo personal autorizado de {{ brandName }}.</p>
-
-      <div v-if="isSignUp" class="mt-5">
-        <label class="ui-label">Nombre completo</label>
-        <input v-model="fullName" type="text" class="ui-input" placeholder="Tu nombre" />
-      </div>
 
       <div class="mt-4">
         <label class="ui-label">Correo</label>
@@ -91,14 +70,12 @@ const submit = async () => {
         <input v-model="password" type="password" class="ui-input" placeholder="********" />
       </div>
 
-      <div class="mt-6 grid gap-3 sm:grid-cols-2">
+      <div class="mt-6 grid gap-3">
         <button class="ui-btn" :disabled="loading" @click="submit">
-          {{ loading ? 'Procesando...' : isSignUp ? 'Crear cuenta' : 'Ingresar' }}
-        </button>
-        <button class="ui-btn-secondary" @click="isSignUp = !isSignUp">
-          {{ isSignUp ? 'Ya tengo cuenta' : 'Crear cuenta' }}
+          {{ loading ? 'Procesando...' : 'Ingresar' }}
         </button>
       </div>
+      <p class="mt-3 text-xs text-slate-400">¿No tienes cuenta? Pídela al dueño del negocio.</p>
 
       <div
         v-if="message"

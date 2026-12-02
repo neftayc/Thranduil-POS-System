@@ -22,8 +22,7 @@ const provider = {
   async refreshSession() { return { status: 'invalid', reason: 'x' } },
   async resolveRole() { return { status: 'ok', role: 'cashier' } },
   async revokeSession() { return { status: 'ok', value: null } },
-  async signIn() { throw new Error('no se usa') },
-  async signUp() { throw new Error('no se usa') }
+  async signIn() { throw new Error('no se usa') }
 }
 
 const event = ({ headers = {}, cookie } = {}) => {

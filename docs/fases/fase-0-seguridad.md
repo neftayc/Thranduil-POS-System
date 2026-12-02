@@ -171,12 +171,22 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   - **Borrar:** `server/api/auth/sign-up.post.ts` y `server/modules/auth/app/signUp.ts`.
   - `server/modules/auth/infra/supabaseAuthRepository.ts:34`: quitar el método `signUp`, su firma en `server/modules/auth/ports.ts:26` y el tipo `SignUpResult` (`:18`).
   - `pages/login.vue`: quitar `isSignUp` (`:7`), la rama de registro (`:15-25`), el campo de nombre (`:79-82`) y el botón «Crear cuenta» (`:98-100`).
-  - `supabase/config.toml`: `enable_signup = false` en `[auth]` (`:165`) y en `[auth.email]` (`:200`).
+  - `supabase/config.toml`: `enable_signup = false` en `[auth]` (`:165`). **No** en `[auth.email]` (`:200`): en la CLI de Supabase esa opción activa o desactiva todo el proveedor de correo, y en `false` el login responde «Email logins are disabled» (verificado el 2026-12-01).
 - **Primer acceso y publicación.** Preservar al dueño existente. Para una instalación vacía con el registro cerrado, el operador autorizado crea expresamente la primera identidad mediante administración de Auth y verifica su perfil de dueño antes de habilitar el POS. Probar por separado el alta posterior desde `/users`. En producción, desactivar «Allow new users to sign up» en Supabase Auth al publicar el cierre de la ruta.
 - **Terminado cuando:**
   - `POST /api/auth/sign-up` responde 404;
   - en producción, `POST {SUPABASE_URL}/auth/v1/signup` con la anon key responde «Signups not allowed»;
   - el dueño sigue creando usuarios desde `/users`.
+- **Implementación.**
+  - Se borraron la ruta y el caso de uso. Se quitaron `signUp` y `SignUpResult` del puerto y del adaptador.
+  - `login.vue` queda solo con «Ingresar» y la nota «¿No tienes cuenta? Pídela al dueño del negocio».
+  - En `config.toml`, `[auth] enable_signup = false`; `[auth.email] enable_signup` sigue en `true`, con un comentario que explica el motivo.
+  - Prueba de regresión en `tests/apiNotFound.test.mjs`.
+  - Verificación local (2026-12-01), tras reiniciar Supabase:
+    - `POST /api/auth/sign-up` responde 404;
+    - `POST /auth/v1/signup` con la anon key responde 422 «Signups not allowed for this instance»;
+    - el dueño entra, crea un cajero con `/api/admin/create-user` (`auth.admin.createUser`) y ese cajero entra.
+  - **Pendiente al publicar:** desactivar «Allow new users to sign up» en el panel de Supabase de producción. En el mismo panel, el proveedor Email debe quedar **activo**. Después, comprobar `POST {SUPABASE_URL}/auth/v1/signup`.
 
 ### F0-T5 · Bloquear el cambio de rol propio (S3, parte 2)
 
@@ -343,6 +353,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T4** implementada. Se corrige la tarea: `[auth.email] enable_signup` debe quedar en `true`, porque desactiva el proveedor de correo y bloquea el login. |
 | 2026-12-01 | **F0-T3** implementada: `utiles/analyze-image` y `utiles/match` solo aceptan sesión verificada. Las líneas citadas (`:5-17`) coinciden. |
 | 2026-12-01 | **F0-T2** implementada. Se agrega `server/api/[...].ts` (404 en las rutas `/api` desconocidas) porque la SPA respondía 200 en cualquier ruta. La llamada de `sales.vue` estaba en la línea 1564. |
 | 2026-12-01 | **F0-T1** implementada: autenticación en `/api/school/*` con `requireSessionOrRoleForWrite`. Las referencias de la tarea coinciden con el código. `list-items` no tiene GET y `item-brands` también tiene GET. |

@@ -21,19 +21,11 @@ const stats = reactive({
 
 const lowStockItems = ref<any[]>([])
 
-const moneyFormatter = new Intl.NumberFormat('es-PE', {
-  style: 'currency',
-  currency: 'PEN',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-})
-
 const numberFormatter = new Intl.NumberFormat('es-PE', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2
 })
 
-const formatMoney = (value: number) => moneyFormatter.format(Number(value || 0))
 const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
 
 const criticalStockItems = computed(() => lowStockItems.value.slice(0, 6))

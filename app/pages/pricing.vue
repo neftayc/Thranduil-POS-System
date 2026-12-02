@@ -591,7 +591,7 @@ onBeforeUnmount(() => {
 
       <div v-if="selectedProduct" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
         Base: <span class="font-semibold text-indigo-600">{{ selectedProduct.unit }}</span>
-        | Precio base: <span class="font-semibold text-indigo-600">S/ {{ Number(selectedProduct.sale_price || 0).toFixed(2) }}</span>
+        | Precio base: <span class="font-semibold text-indigo-600">{{ formatMoney(Number(selectedProduct.sale_price || 0)) }}</span>
       </div>
 
       <div

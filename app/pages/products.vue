@@ -95,7 +95,7 @@ const applyPriceAdjustment = (direction: "up" | "down") => {
   }
 
   form.sale_price = roundMoney(next);
-  message.value = `Precio base actualizado a S/ ${form.sale_price.toFixed(2)}`;
+  message.value = `Precio base actualizado a ${formatMoney(form.sale_price)}`;
 };
 
 const setPriceFromMargin = () => {
@@ -113,7 +113,7 @@ const setPriceFromMargin = () => {
   }
 
   form.sale_price = roundMoney(cost * (1 + margin / 100));
-  message.value = `Precio base calculado por margen: S/ ${form.sale_price.toFixed(2)}`;
+  message.value = `Precio base calculado por margen: ${formatMoney(form.sale_price)}`;
 };
 
 const normalizeSalePrice = (value: any) => roundMoney(Number(value || 0));
@@ -467,7 +467,7 @@ const saveInlineBasePrice = async (product: any) => {
       sale_price: nextPrice,
     });
     inlinePriceOriginal.value[productId] = nextPrice;
-    message.value = `Precio base actualizado: ${product.name} (S/ ${nextPrice.toFixed(2)})`;
+    message.value = `Precio base actualizado: ${product.name} (${formatMoney(nextPrice)})`;
   } catch (err: any) {
     product.sale_price = previousPrice;
     message.value = err?.message || "No se pudo actualizar el precio base.";
@@ -1147,18 +1147,17 @@ onMounted(loadProducts);
               <td>{{ unitLabel(product.unit || "unidad") }}</td>
               <td>
                 <span class="font-medium text-slate-700"
-                  >S/ {{ Number(product.avg_cost || 0).toFixed(2) }}</span
+                  >{{ formatMoney(Number(product.avg_cost || 0)) }}</span
                 >
               </td>
               <td>
                 <span class="font-medium text-slate-700"
-                  >S/
-                  {{ Number(product.last_purchase_cost || 0).toFixed(2) }}</span
+                  >{{ formatMoney(Number(product.last_purchase_cost || 0)) }}</span
                 >
               </td>
               <td>
                 <p class="font-medium text-slate-700">
-                  S/ {{ fifoCostDisplay(product) }}
+                  {{ formatMoney(fifoCostDisplay(product)) }}
                 </p>
                 <p
                   v-if="fifoStockHint(product)"
@@ -1416,8 +1415,7 @@ onMounted(loadProducts);
                         <p class="text-xs text-slate-400">
                           Precio actual:
                           <span class="font-semibold text-indigo-600"
-                            >S/
-                            {{ Number(form.sale_price || 0).toFixed(2) }}</span
+                            >{{ formatMoney(Number(form.sale_price || 0)) }}</span
                           >
                           <span v-if="currentMarginPct !== null" class="ml-2"
                             >Margen estimado: {{ currentMarginPct }}%</span

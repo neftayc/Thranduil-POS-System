@@ -2,16 +2,12 @@ import { createError, defineEventHandler, getRouterParam } from 'h3'
 
 import { requireAccessToken } from '../../../utils/auth'
 import { getSupabaseUserClient } from '../../../utils/supabase'
+import { toNumber } from '../../../../layers/core/server/shared/domain/num'
 
 const normalizeUnit = (value: unknown) =>
   String(value || '')
     .trim()
     .toLowerCase() || 'unidad'
-
-const toNumber = (value: unknown) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
-}
 
 const normalizeBrand = (value: unknown) => {
   const raw = String(value ?? '').trim()

@@ -285,6 +285,15 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   - `pnpm db:reset` aplica limpio y el CI (`supabase db lint`) pasa;
   - con la anon key, `GET /rest/v1/stg_productos_import` y `GET /rest/v1/image_cache` devuelven error o una lista vacía;
   - `utiles` sigue usando la caché.
+- **Implementación.**
+  - Migración `20261202024517_endurecer_tablas_legadas.sql` con el SQL de la tarea, más `revoke truncate` sobre las cachés para `authenticated`.
+  - Se usa `drop policy if exists` para que la migración no falle si una política no existe.
+  - Rollback en `supabase/rollbacks/`.
+  - Verificación local (2026-12-01):
+    - por REST, la anon key recibe 401 (42501) en las 4 tablas de importación y en las 2 cachés, tanto en lectura como en escritura;
+    - un usuario autenticado recibe 403 en las tablas de importación;
+    - un usuario autenticado lee las cachés (200) y escribe en ellas (prueba dentro de una transacción revertida);
+    - `supabase db lint` no encuentra errores.
 
 ### F0-T8 · Autenticación en `products/search` (S10)
 
@@ -376,6 +385,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T7** implementada: migración `20261202024517_endurecer_tablas_legadas` y rollback. Las líneas citadas del baseline coinciden. |
 | 2026-12-01 | **F0-T6** implementada. Se ocultó el menú en lugar de aceptar el 403, y el middleware `reviewer` pasó a llamarse `owner-or-manager`. |
 | 2026-12-01 | **F0-T5** implementada: migración `20261202022750_bloquear_cambio_de_rol` y rollback. Se revoca también `TRUNCATE`. Las líneas citadas del baseline (`:4015`, `:5594-5595`) coinciden. |
 | 2026-12-01 | **F0-T4** implementada. Se corrige la tarea: `[auth.email] enable_signup` debe quedar en `true`, porque desactiva el proveedor de correo y bloquea el login. |

@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
 
-import { requireAccessToken } from '../../../../utils/auth'
+import { requireRole } from '../../../../utils/auth'
 import { getSupabaseUserClient } from '../../../../utils/supabase'
 
 type Body = {
@@ -35,7 +35,8 @@ const resolvePurchaseCost = (product: any) => {
 }
 
 export default defineEventHandler(async (event) => {
-  const accessToken = await requireAccessToken(event)
+  // S12: suppliers.edit / purchases.register (§10.1) → owner or manager.
+  const { accessToken } = await requireRole(event, ['owner', 'manager'])
   const supabase = getSupabaseUserClient(accessToken)
 
   const quoteId = String(getRouterParam(event, 'id') || '').trim()

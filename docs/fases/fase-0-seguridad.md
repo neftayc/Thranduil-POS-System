@@ -334,6 +334,26 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   - en local, llamar a `create_purchase` como cajero por `rpc` falla;
   - un cajero que envía un `price_unit` distinto al resuelto en `sales/hold` recibe error, y uno que envía el precio resuelto puede crear el pedido;
   - el POS del cajero sigue vendiendo y creando pedidos normales.
+- **Implementación.**
+  - Al iniciar la tarea (2026-12-01) se repitió el barrido de todas las rutas de escritura. La lista coincide.
+  - `agent/review/*` usa `requireReviewer`, que exige dueño o encargado.
+  - `sales/held/[id]/delete` borra un pedido abierto, forma parte de `sales.register` y se deja abierto a todos los roles.
+  - **Rutas:** las 11 restringidas usan `requireRole(event, ['owner', 'manager'])`. `sales/hold` sigue abierta a cualquier vendedor.
+  - **Base de datos** (migración `20261202025505_permisos_en_funciones` + rollback):
+    - Los cuerpos se copian del baseline y se añaden bloques marcados «F0-T9».
+    - `create_purchase`, `upsert_product_catalog` y `replace_product_unit_conversions` exigen `coalesce(user_role(), '') in ('owner', 'manager')`; el `coalesce` rechaza también el `NULL` de un usuario sin perfil. Devuelven 42501 (403).
+    - `create_sales_order`: dentro de la tolerancia (0.0001) guarda el precio resuelto. Un precio distinto exige dueño o encargado (42501) y `manual_discount_reason` (22023). El motivo y el autor quedan en `pricing_detail`.
+  - **Interfaz:**
+    - El pedido de `sales.vue` envía el motivo cuando el precio difiere, igual que la venta directa.
+    - El nuevo `composables/useSessionRole.ts` oculta al cajero «Nueva compra», guardar compra, «Editar detalle», «Importar», «Añadir producto», «Editar» y el precio editable en línea de productos, aplicar y cerrar conteos, y crear o editar proveedores.
+    - Las cotizaciones de proveedor ya eran solo para dueño y encargado desde F0-T6.
+  - Pruebas: `tests/writeRoutes.test.mjs`.
+  - Verificación local (2026-12-01):
+    - en las 11 rutas, sin sesión 401, el cajero 403, encargado y dueño pasan;
+    - por REST, el cajero recibe 403 en las 3 RPC; el encargado pasa la comprobación de rol;
+    - en pedidos, el cajero guarda sin precio y con el precio resuelto (200), y recibe 403 con otro precio;
+    - el encargado recibe 400 sin motivo y 200 con motivo, que queda guardado;
+    - en el navegador, el cajero no ve los botones restringidos y el dueño sí.
 
 ### F0-T10 · Verificación integral y despliegue
 
@@ -392,6 +412,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T9** implementada: `requireRole` en 11 rutas, migración `20261202025505_permisos_en_funciones` e interfaz por rol. `supplier-quotes.vue` redirige a `/stock-ai`, que ya está restringida. |
 | 2026-12-01 | **F0-T7** implementada: migración `20261202024517_endurecer_tablas_legadas` y rollback. Las líneas citadas del baseline coinciden. |
 | 2026-12-01 | **F0-T6** implementada. Se ocultó el menú en lugar de aceptar el 403, y el middleware `reviewer` pasó a llamarse `owner-or-manager`. |
 | 2026-12-01 | **F0-T5** implementada: migración `20261202022750_bloquear_cambio_de_rol` y rollback. Se revoca también `TRUNCATE`. Las líneas citadas del baseline (`:4015`, `:5594-5595`) coinciden. |

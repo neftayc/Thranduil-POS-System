@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { canManage } = useSessionRole()
 const suppliers = ref<any[]>([])
 const search = ref('')
 const message = ref('')
@@ -125,7 +126,7 @@ onMounted(loadSuppliers)
               placeholder="Nombre, teléfono o email"
             />
           </div>
-          <button class="ui-btn h-11" @click="openNewSupplier">
+          <button v-if="canManage" class="ui-btn h-11" @click="openNewSupplier">
             Nuevo proveedor
           </button>
         </div>
@@ -164,7 +165,7 @@ onMounted(loadSuppliers)
               <td>{{ supplier.email || '-' }}</td>
               <td>{{ supplier.address || '-' }}</td>
               <td>
-                <button class="ui-btn-secondary px-3 py-2" @click="editSupplier(supplier)">Editar</button>
+                <button v-if="canManage" class="ui-btn-secondary px-3 py-2" @click="editSupplier(supplier)">Editar</button>
               </td>
             </tr>
           </tbody>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { canManage } = useSessionRole();
 const suppliers = ref<any[]>([]);
 const products = ref<any[]>([]);
 const uomCatalog = ref<Array<{ code: string; label: string }>>([]);
@@ -512,7 +513,7 @@ onMounted(loadData);
           <div class="ui-meta-chip w-fit">
             Últimos 50 registros
           </div>
-          <button class="ui-btn" @click="openRegisterModal">Nueva compra</button>
+          <button v-if="canManage" class="ui-btn" @click="openRegisterModal">Nueva compra</button>
         </div>
       </div>
 
@@ -829,7 +830,7 @@ onMounted(loadData);
           <button class="ui-btn-secondary w-full sm:w-auto" :disabled="loading" @click="closeRegisterModal">
             Cancelar
           </button>
-          <button class="ui-btn w-full min-w-0 sm:w-auto sm:min-w-[200px]" :disabled="loading" @click="submitPurchase">
+          <button v-if="canManage" class="ui-btn w-full min-w-0 sm:w-auto sm:min-w-[200px]" :disabled="loading" @click="submitPurchase">
             <span v-if="loading" class="flex items-center gap-2">
               <svg
                 class="animate-spin h-4 w-4 text-white"
@@ -1018,7 +1019,7 @@ onMounted(loadData);
           </div>
           <div class="flex flex-col items-start gap-2">
             <button
-              v-if="!editingDetails"
+              v-if="!editingDetails && canManage"
               class="ui-btn-secondary px-3 py-2"
               :disabled="savingDetails"
               @click="startEditingDetails"

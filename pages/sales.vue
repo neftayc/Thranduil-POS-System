@@ -761,6 +761,11 @@ const buildOrderPayloadItems = (items: CartItem[]) =>
       qty: Math.max(1, Math.trunc(toNumber(item.qty, 1))),
       unit_name: normalizeUnitName(item.unit_name),
       price_unit: round4(item.price_unit),
+      // A price that differs from the automatic one needs a reason (create_sales_order, F0-T9).
+      manual_discount_reason:
+        Math.abs(toNumber(item.price_unit, 0) - toNumber(item.auto_price_unit, 0)) > 0.0001
+          ? String(item.manual_discount_reason || "").trim() || "Ajuste manual"
+          : null,
     }));
 
 const saveCurrentSaleAsHoldLocal = (name: string) => {

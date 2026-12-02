@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { canManage } = useSessionRole()
 import { matchesTokensAndFuzzy } from '~/utils/productSearch'
 
 const HIGH_DIFF_THRESHOLD = 5
@@ -521,7 +522,7 @@ onMounted(async () => {
             {{ exportingSession ? 'Exportando...' : 'Exportar reporte' }}
           </button>
           <button
-            v-if="session"
+            v-if="session && canManage"
             class="ui-btn w-full sm:w-auto"
             :disabled="closingSession"
             @click="closeSession"
@@ -582,7 +583,7 @@ onMounted(async () => {
 
         <div class="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
           <button class="ui-btn-secondary w-full sm:w-auto" @click="resetAllDrafts">Reiniciar cambios</button>
-          <button class="ui-btn w-full sm:w-auto" :disabled="saving || !summary.changedRows || !session" @click="applySelectedAdjustments">
+          <button v-if="canManage" class="ui-btn w-full sm:w-auto" :disabled="saving || !summary.changedRows || !session" @click="applySelectedAdjustments">
             {{ saving ? 'Aplicando...' : `Aplicar ajustes (${summary.changedRows})` }}
           </button>
         </div>
@@ -766,6 +767,7 @@ onMounted(async () => {
           </div>
 
           <button
+            v-if="canManage"
             class="ui-btn-secondary w-full"
             :disabled="saving || !session || !hasRowChanges(product)"
             @click="applyAdjustment(product)"
@@ -890,6 +892,7 @@ onMounted(async () => {
               </td>
               <td>
                 <button
+                  v-if="canManage"
                   class="ui-btn-secondary px-3 py-2"
                   :disabled="saving || !session || !hasRowChanges(product)"
                   @click="applyAdjustment(product)"
@@ -915,6 +918,7 @@ onMounted(async () => {
         <div class="mt-2 grid grid-cols-2 gap-2">
           <button class="ui-btn-secondary w-full !py-2.5" @click="resetAllDrafts">Reiniciar</button>
           <button
+            v-if="canManage"
             class="ui-btn w-full !py-2.5"
             :disabled="saving || !summary.changedRows"
             @click="applySelectedAdjustments"

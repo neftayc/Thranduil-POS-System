@@ -9,6 +9,8 @@ type OrderItem = {
   qty: number
   unit_name: string
   price_unit: number
+  // Required by create_sales_order when price_unit differs from the server-resolved price (owner/manager only).
+  manual_discount_reason?: string | null
 }
 
 type Body = {
@@ -19,6 +21,7 @@ type Body = {
 }
 
 export default defineEventHandler(async (event) => {
+  // Any seller may hold an order at the automatic price; create_sales_order authorizes manual prices (S12).
   const accessToken = await requireAccessToken(event)
   const repo = makeSupabaseSalesRepository(accessToken)
 

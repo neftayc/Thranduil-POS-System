@@ -218,6 +218,12 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   2. `ADD COLUMN attributes jsonb NOT NULL DEFAULT '{}'`.
   3. Los productos actuales quedan como `stock_item`. Crear la composición del kit por negocio: producto kit, producto componente, cantidad base positiva y FKs del mismo negocio. Para la primera versión aceptar componentes `stock_item`; probar componentes duplicados, inválidos y de otro negocio.
 - **Terminado cuando:** las migraciones aplican limpias en CI, el esquema Drizzle está actualizado y `pnpm db:backup` se hizo antes de producción.
+- **Implementación (2026-12-02).**
+  - Migración `catalog_item_kind_attributes`: `products.item_kind` (`stock_item`, `service` o `kit`; los actuales quedan `stock_item`) y `products.attributes` (objeto JSON, vacío por defecto).
+  - `kit_components(tenant_id, kit_id, component_id, qty)`: cantidad en unidad base mayor que 0, sin componentes repetidos (PK) ni el kit como componente de sí mismo. Las FK compuestas con `products` impiden mezclar negocios. Borrar un kit borra su composición; un producto usado como componente no se puede borrar.
+  - Que el kit sea `item_kind = kit` y sus componentes `stock_item` lo valida el dominio (T6), no la base.
+  - Acceso solo del backend (`app_backend` con `tenant_guard`); `authenticated` no tiene permisos (D46).
+  - Test `tests/integration/kitComponents.test.ts`: productos existentes como `stock_item`, más los rechazos por duplicado, cantidad, autorreferencia, otro negocio y tipo inválido. El test de aislamiento cubre la tabla nueva sin cambios.
 
 ### F3-T3 — Datos de prueba del catálogo
 - **Archivos:** `supabase/seed.sql`.
@@ -373,6 +379,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |
 | 2026-12-02 | **Validación de inicio (F3-T1)**, §2.1: sin interruptor `ENGINE_CATALOG` (limpieza en la misma fase), kits con composición ahora y validación de venta en F6, referencias actualizadas. Estado: Validada. |
 | 2026-11-18 | Se fija el contrato de composición de kits y el vocabulario compartido con ventas e inventario. |
 | 2026-11-18 | Consolidación: el camino de las RPC antiguas con `auth.uid()` queda resuelto por D46 (el interruptor `db` usa el cliente de usuario); precio base en `product_prices` (D51); `min_stock` pasa a inventario por ubicación (D52); el cajero deja de editar productos (D45, adelantado en F0-T9). |

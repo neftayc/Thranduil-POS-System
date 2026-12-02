@@ -1,16 +1,11 @@
 // F0-T2: unmatched /api/* paths (e.g. the removed WhatsApp webhook) answer 404, not the SPA shell.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jiti = createJiti(import.meta.url, { alias: { h3: h3Stub } })
 
 test('el catch-all de /api responde 404', async () => {
-  const handler = await jiti.import('../server/api/[...].ts', { default: true })
+  const handler = (await import('../server/api/[...].ts')).default
   assert.throws(() => handler({ method: 'POST', path: '/api/webhook/send-message' }), { statusCode: 404 })
 })
 

@@ -54,7 +54,7 @@ const productUoms = ref<
 const customers = ref<any[]>([]);
 const customerGroups = ref<Array<{ code: string; label: string }>>([]);
 const paymentMethods = ref<Array<{ code: string; label: string }>>([]);
-const userRole = ref("");
+const session = useSessionStore();
 const query = ref("");
 const activeProductFilter = ref<ProductFilterKey>("todo");
 const cart = ref<CartItem[]>([]);
@@ -226,10 +226,7 @@ const checkoutMessageIsError = computed(() => {
   ].some((part) => text.includes(part));
 });
 
-const canUseManualDiscount = computed(() => {
-  const role = String(userRole.value || "").toLowerCase();
-  return role === "owner" || role === "manager";
-});
+const canUseManualDiscount = computed(() => session.can("sales.manual_discount"));
 
 const defaultPaymentMethods = () => [
   { code: "efectivo", label: "Efectivo" },
@@ -1049,18 +1046,8 @@ const handlePosHotkeys = (event: KeyboardEvent) => {
   }
 };
 
-const loadSessionRole = async () => {
-  try {
-    const { role } = await $fetch<{ role: string }>("/api/auth/me");
-    userRole.value = String(role || "cashier");
-  } catch {
-    userRole.value = "";
-  }
-};
-
 const loadData = async () => {
   message.value = "";
-  await loadSessionRole();
 
   let conversions: any[] = [];
   let paymentData: any[] = [];

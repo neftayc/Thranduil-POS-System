@@ -5,6 +5,7 @@ import type { ZodType } from 'zod'
 import { DomainError, ValidationError } from '../domain/errors'
 import { effectivePermissions, type Permission, type Role } from '../domain/permissions'
 import { DEFAULT_TENANT_ID } from '../domain/tenant'
+import { unitOfWork, type Tx } from '../infrastructure/unitOfWork'
 import { getUserRole, requireSession } from '../../../../../server/utils/auth'
 
 type ApiUser = NonNullable<H3Event['context']['user']>
@@ -18,8 +19,8 @@ export type ApiHandlerContext<B, Q> = {
   permissions: ReadonlySet<Permission>
   body: B
   query: Q
-  // uow: UnitOfWork — arrives with F1-T14 (app_backend role + Drizzle). Until then handlers keep using their
-  // current data access.
+  /** Transaction bound to this request's business and user (F1-T14). Connects only when `run` is called. */
+  uow: { run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> }
 }
 
 export type ApiHandlerOptions<B, Q> = {
@@ -86,7 +87,8 @@ export const defineApiHandler = <B = undefined, Q = undefined, R = unknown>(
       }
       const query = parse(options.query, getQuery(event), 'query')
       const body = options.body ? parse(options.body, await readBody(event), 'body') : (undefined as B)
-      return await fn({ event, user, role, tenantId, permissions, body, query })
+      const uow = { run: <T>(work: (tx: Tx) => Promise<T>) => unitOfWork.run({ tenantId, userId: user.id }, work) }
+      return await fn({ event, user, role, tenantId, permissions, body, query, uow })
     } catch (err) {
       throw toHttpError(err)
     }

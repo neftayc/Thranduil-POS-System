@@ -1,4 +1,6 @@
 export default defineNuxtConfig({
+  // D48: layers are registered explicitly (layers/modules/* and layers/verticals/* are grouping folders).
+  extends: ['./layers/core'],
   ssr: false,
   // Agent worktrees (with their own node_modules) and SQL/backups are not app code: don't watch them (EMFILE).
   ignore: ['.claude/**', 'supabase/**', 'integrations/**/.venv/**'],
@@ -12,8 +14,11 @@ export default defineNuxtConfig({
     appManifest: false
   },
   nitro: {
-    // These are application modules, not Nitro startup modules.
-    ignore: ['**/modules/**']
+    // Nitro scans each server/ directory (root and layers) for its own `modules/`. server/modules holds the
+    // application's hexagonal modules, not Nitro modules. The pattern is relative to each scanned server/ dir:
+    // 'server/modules/**' would not match (verified: 100 files still scanned), and '**/modules/**' would also hide
+    // nested folders named modules inside routes or layers.
+    ignore: ['modules/**']
   },
   modules: ['@nuxt/ui', '@vueuse/nuxt'],
   css: ['~/assets/css/main.css'],

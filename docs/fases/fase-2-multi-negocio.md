@@ -1,6 +1,6 @@
 # Fase 2 — Multi-negocio
 
-> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente al publicar: F2-T6 y la ventana (D21). · **Detalle:** completo (tablas, datos, RLS).
+> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente: F2-T6 y la ventana (D21) al publicar, ensayos en staging y CI obligatorio (§9). · **Detalle:** completo (tablas, datos, RLS).
 > Referencias de [`../arquitectura.md`](../arquitectura.md): §5.2, §6.3, §6.4, §7, §10 y D4, D7, D20, D21, D37, D42–D45.
 > Las referencias a `baseline.sql` apuntan a `supabase/migrations/20261116120000_baseline.sql` al 2026-11-18.
 
@@ -71,7 +71,7 @@ Inventario al 2026-12-02 (`main` en `295aaf6`). Cada fase tacha sus filas (`~~�
 | Cobertura de stock de listas (R7) | `server/api/school/{stock-analysis,all-lists-stock}.get.ts` | F7 |
 | Reposición por ventas (R5) | `server/api/reports/sales-restock.get.ts` | F7 |
 | Reposición escolar (R6) | `server/api/reports/school-restock.get.ts` | F7 |
-| Gestión de usuarios: lee y escribe `profiles.role` | `server/modules/admin/infra/supabaseAdminRepository.ts` | F2-T3 paso 5 (membresías); `auth.admin` queda como adaptador de plataforma |
+| ~~Gestión de usuarios: lee y escribe `profiles.role`~~ | `server/modules/admin/infra/supabaseAdminRepository.ts` | ~~F2-T3 paso 5~~: trabaja sobre las membresías y `profiles.role` ya no existe (T10). `auth.admin` queda como adaptador de plataforma (alta e invitación) |
 | Catálogo, stock e indexación de búsqueda del agente | `server/modules/agent/infra/supabaseAgentCatalog.ts` | F8 (agente) |
 | Catálogo del selector (`createClient` directo) | `server/modules/agent/infra/supabaseSelectorCatalog.ts` | F8 (agente) |
 
@@ -92,7 +92,7 @@ Inventario al 2026-12-02 (`main` en `295aaf6`). Cada fase tacha sus filas (`~~�
 | `require_uom_code`, `resolve_uom_code`, `resolve_product_uom_factor` | `baseline.sql:1366`, `:1650`, `:1417` | F6 (viven mientras quede una RPC que las use) |
 | `search_products_hybrid`, `product_search_pending`, `refresh_product_search_index`, `trg_{products,categories,synonyms}_search_index` | `baseline.sql:1712`, `:1078`, `:1248`, `:1776–1804` | Se quedan en SQL; F2-T4 las limita al negocio y F3 lo prueba (C14) |
 
-Se mantienen a propósito, porque no leen datos de un negocio por parámetro: las de plataforma de F2 (`membership_role`, `session_tenant`, `tenant_role`, `tenant_for_insert`, `custom_access_token_hook`), las de identidad (`user_role`, `is_owner`, `handle_new_user`) y `outbox_trigger_dispatch` (F1-T15, solo lee el vault y llama al despachador).
+Se mantienen a propósito, porque no leen datos de un negocio por parámetro: las de plataforma de F2 (`membership_role`, `session_tenant`, `tenant_role`, `tenant_for_insert`, `custom_access_token_hook`, y `user_id_by_email`, solo para service_role), las de identidad (`user_role`, `is_owner`, `handle_new_user`) y `outbox_trigger_dispatch` (F1-T15, solo lee el vault y llama al despachador).
 
 ## 2. Requisitos previos
 
@@ -295,6 +295,13 @@ platform_config (                          -- fila única; se elimina en la puer
   - El fixture E2E crea las membresías de sus usuarios.
   - `supabaseSellerAuth.ts` (agente): sin cambios. Los vendedores con una sola membresía reciben el negocio en el token automáticamente.
   - Pendiente para T4: probar el selector de extremo a extremo con dos negocios del seed.
+- **Implementación del paso 5: invitaciones y recuperación (2026-12-02).**
+  - Alta en `/users`: si el correo ya tiene cuenta (de otro negocio, o un reintento tras un fallo a medias) solo se crea o actualiza la membresía. Si no, se crea con la contraseña indicada o, sin contraseña, se envía una invitación por correo. La membresía es un upsert, así que repetir el alta completa la misma. `user_id_by_email()` (SECURITY DEFINER, solo service_role) busca la cuenta, porque la API de administración de Auth no busca por correo.
+  - Recuperación: «¿Olvidaste tu contraseña?» en `/login` llama a `POST /api/auth/recover`, que responde igual exista o no la cuenta.
+  - Los dos correos enlazan a `GET /api/auth/confirm?token_hash=…&type=…`: el servidor canjea el token (un solo uso, vence en una hora), deja la sesión en las cookies y lleva a `/cuenta/clave`, donde se crea la contraseña (`POST /api/auth/password`, ruta de cuenta). Un enlace usado, vencido o falso vuelve a `/login` con un aviso. `/cuenta/clave` funciona antes de elegir negocio.
+  - Plantillas en `supabase/templates/` y URL de la app en la lista de redirecciones de `config.toml`. **En producción** hay que configurar las mismas plantillas y la URL en el panel de Supabase, y el SMTP (D27) para que los correos salgan.
+  - E2E `account.spec.ts`: invitación leída del correo (Mailpit), contraseña creada, enlace reutilizado rechazado, recuperación e ingreso con la contraseña nueva. CI levanta Mailpit en el job E2E.
+  - Sin probar todavía: renovación que falla después de guardar la selección y suspensión con sesiones abiertas desde la interfaz (la base lo cubre en el test de aislamiento). Quedan en la puerta §1.2, con dos negocios.
 
 ---
 
@@ -505,23 +512,27 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 ## 9. Cierre de la fase (2026-12-02)
 
-**Hecho en desarrollo (un PR por tarea, integrados en orden):** T2, T3, T4 (con T1), T5, T8, T9 y T10. T7 va incluida en cada PR con migración. Lo que hizo cada tarea está en su bloque «Implementación».
+**Hecho en desarrollo (un PR por tarea):** T2, T3 (con invitaciones y recuperación), T4 (con T1), T5, T7, T8, T9 y T10, más `create_sale` validando al vendedor por membresía. Lo que hizo cada tarea está en su bloque «Implementación».
 
-**Estado verificado del conjunto (CI de `main`):**
+**Estado verificado (CI de `main` y local):**
 - **Calidad:** lint, typecheck, dependency-cruiser y build en verde.
-- **Base de datos:** las migraciones aplican limpio. Integración y aislamiento (16 casos, los dos caminos) corren en CI contra la base sembrada con dos negocios.
-- **E2E:** 11/11.
+- **Base de datos:** las migraciones aplican limpio. Integración y aislamiento (17 casos, los dos caminos) corren en CI contra la base sembrada con dos negocios; `UnitOfWork` solo ve el negocio que recibe (T7).
+- **Token:** uno emitido por Auth local trae `tenant_id`, `tenant_role` y `session_id`.
+- **E2E:** 12/12, incluidas invitación y recuperación.
+
+**Criterios de «Terminado» que no se cumplen:**
+- **T3 y T10:** piden ensayo en staging, que no existe mientras se trabaje solo en desarrollo.
+- **T6:** activar el hook en producción, con la ventana de mantenimiento (D21) y respaldo previo (D44). Requiere permiso del dueño.
+- **T8:** el job corre en CI, pero no es requisito del merge: `main` no tiene protección de rama. Activarla es decisión del dueño.
 
 **Correcciones al plan descubiertas al ejecutar:**
 - `current_tenant()` y `current_app_user()` deben ser SECURITY DEFINER: `app_backend` no tiene USAGE en `auth` (T5, lo detectó T8).
 - Las funciones que buscan por código o SKU (`upsert_product_catalog`, `resolve_*`, `customer_group_for_sale`) deben filtrar por negocio, o las FK compuestas rechazan la fila (T4).
 - `supabase migration new` espera el contenido por stdin: en scripts, `< /dev/null`.
 
-**Pendiente:**
-- Al publicar en producción, con permiso del dueño: F2-T6 (hook de token) y la ventana de mantenimiento (D21), con respaldo previo (D44).
-- Invitaciones y recuperación de cuenta: en la puerta del segundo negocio (§1.2).
+**Al publicar en producción:** T6 y la ventana; plantillas de correo, URL de redirección y SMTP (D27) en el panel de Supabase.
 
-**Siguiente:** la Fase 3 espera la indicación del dueño.
+**Siguiente:** Fase 3.
 
 ## 5. Cómo verificar
 
@@ -576,6 +587,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T3 paso 5** implementado: alta por invitación o con contraseña, recuperación de cuenta y enlaces canjeados en el servidor. Test de `UnitOfWork` por negocio (T7), fila de T9 tachada y cierre corregido con los criterios que no se cumplen. |
 | 2026-12-02 | `create_sale` valida el vendedor (`p_sold_by`) contra la membresía activa del negocio de la venta, no contra `profiles`. Caso nuevo en el test de aislamiento. El resto de la función sigue igual hasta la Fase 6. |
 | 2026-12-02 | **Cierre de la fase** (sección 9): terminada en desarrollo; F2-T6 y la ventana quedan para la publicación. |
 | 2026-12-02 | **F2-T10** implementada: se borra `profiles.role` y `handle_new_user` crea solo el perfil. |

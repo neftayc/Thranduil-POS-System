@@ -1,6 +1,6 @@
 import { createError } from 'h3'
 
-import type { AuthRepository, AuthUser, ProviderOutcome } from '../ports'
+import type { AuthRepository, AuthSession, AuthUser, EmailLinkType, ProviderOutcome } from '../ports'
 import {
   fetchWithTimeout,
   getSupabaseAnonClient,
@@ -37,6 +37,52 @@ const toUser = (user: { id: string; email?: string | null }): AuthUser => ({
 // Session checks run on every request: a slow or unreachable provider must turn into a quick 503,
 // not a page that waits for the gateway's own timeout.
 const AUTH_TIMEOUT_MS = 5_000
+
+// Direct call to Supabase Auth (GoTrue) with the anon key and, if given, the user's token.
+const callAuth = async (
+  path: string,
+  { method = 'POST', accessToken, body }: { method?: string; accessToken?: string; body: unknown }
+): Promise<ProviderOutcome<any>> => {
+  const { supabaseUrl, supabaseAnonKey } = getSupabasePublicConfig()
+  let response: Response
+  try {
+    response = await fetchWithTimeout(AUTH_TIMEOUT_MS)(`${supabaseUrl}/auth/v1${path}`, {
+      method,
+      headers: {
+        apikey: supabaseAnonKey,
+        'content-type': 'application/json',
+        ...(accessToken && { authorization: `Bearer ${accessToken}` })
+      },
+      body: JSON.stringify(body)
+    })
+  } catch (err) {
+    return unexpected(err)
+  }
+  const data: any = await response.json().catch(() => null)
+  if (!response.ok) {
+    return classify({
+      status: response.status,
+      code: data?.error_code || data?.code,
+      message: data?.msg || data?.error_description || data?.message || response.statusText
+    })
+  }
+  return { status: 'ok', value: data }
+}
+
+const toSession = (outcome: ProviderOutcome<any>): ProviderOutcome<{ session: AuthSession; user: AuthUser }> => {
+  if (outcome.status !== 'ok') return outcome
+  const body = outcome.value
+  if (!body?.access_token || !body?.refresh_token || !body?.user?.id) {
+    return { status: 'invalid', reason: 'Respuesta sin sesión' }
+  }
+  return {
+    status: 'ok',
+    value: {
+      session: { access_token: body.access_token, refresh_token: body.refresh_token, expires_in: body.expires_in },
+      user: toUser(body.user)
+    }
+  }
+}
 
 export const makeSupabaseAuthRepository = (): AuthRepository => {
   const supabase = getSupabaseAnonClient({ timeoutMs: AUTH_TIMEOUT_MS })
@@ -115,40 +161,21 @@ export const makeSupabaseAuthRepository = (): AuthRepository => {
     // One direct call to the token endpoint: auth-js' refreshSession retries transient errors with backoff
     // for up to ~30 s, which would hold every page while the provider is down.
     async refreshSession(refreshToken: string) {
-      const { supabaseUrl, supabaseAnonKey } = getSupabasePublicConfig()
-      let response: Response
-      try {
-        response = await fetchWithTimeout(AUTH_TIMEOUT_MS)(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
-          method: 'POST',
-          headers: { apikey: supabaseAnonKey, 'content-type': 'application/json' },
-          body: JSON.stringify({ refresh_token: refreshToken })
-        })
-      } catch (err) {
-        return unexpected(err)
-      }
+      return toSession(await callAuth('/token?grant_type=refresh_token', { body: { refresh_token: refreshToken } }))
+    },
 
-      const body: any = await response.json().catch(() => null)
-      if (!response.ok) {
-        return classify({
-          status: response.status,
-          code: body?.error_code || body?.code,
-          message: body?.msg || body?.error_description || body?.message || response.statusText
-        })
-      }
-      if (!body?.access_token || !body?.refresh_token || !body?.user?.id) {
-        return { status: 'invalid', reason: 'Renovación sin sesión' }
-      }
-      return {
-        status: 'ok',
-        value: {
-          session: {
-            access_token: body.access_token,
-            refresh_token: body.refresh_token,
-            expires_in: body.expires_in
-          },
-          user: toUser(body.user)
-        }
-      }
+    async requestRecovery(email: string, redirectTo: string) {
+      const outcome = await callAuth(`/recover?redirect_to=${encodeURIComponent(redirectTo)}`, { body: { email } })
+      return outcome.status === 'ok' ? { status: 'ok', value: null } : outcome
+    },
+
+    async verifyEmailLink(tokenHash: string, type: EmailLinkType) {
+      return toSession(await callAuth('/verify', { body: { token_hash: tokenHash, type } }))
+    },
+
+    async updatePassword(accessToken: string, password: string) {
+      const outcome = await callAuth('/user', { method: 'PUT', accessToken, body: { password } })
+      return outcome.status === 'ok' ? { status: 'ok', value: null } : outcome
     },
 
     async revokeSession(accessToken: string) {

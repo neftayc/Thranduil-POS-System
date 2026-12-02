@@ -43,40 +43,36 @@ export const makeSupabaseAdminRepository = (): AdminRepository => {
       return { users: result }
     },
 
-    async createUser(tenantId: string, input: CreateUserInput): Promise<{ id: string }> {
-      if (!input?.email || !input?.password) {
-        throw createError({ statusCode: 400, statusMessage: 'Datos incompletos' })
-      }
-
+    // Adds a person to the business (F2). An email that already has an account (another business, or a retry after a
+    // partial failure) only gets the membership. A new one is created with the given password or, without one,
+    // invited by email; the invitation link comes back to `redirectTo`.
+    async createUser(tenantId: string, input: CreateUserInput, redirectTo: string): Promise<{ id: string; invited: boolean }> {
+      const email = String(input?.email || '').trim()
+      if (!email) throw createError({ statusCode: 400, statusMessage: 'Correo obligatorio' })
       const role: UserRole = input.role && allowedRoles.has(input.role) ? input.role : 'cashier'
 
-      const { data: userData, error: createErrorUser } = await supabase.auth.admin.createUser({
-        email: input.email,
-        password: input.password,
-        email_confirm: true,
-        user_metadata: { full_name: input.full_name || null }
-      })
+      const { data: existingId, error: lookupError } = await supabase.rpc('user_id_by_email', { p_email: email })
+      if (lookupError) throw createError({ statusCode: 500, statusMessage: lookupError.message })
 
-      if (createErrorUser || !userData.user) {
-        throw createError({ statusCode: 500, statusMessage: createErrorUser?.message || 'Error creando usuario' })
-      }
-
-      const { error: profileUpdateError } = await supabase
-        .from('profiles')
-        .update({ full_name: input.full_name || null })
-        .eq('id', userData.user.id)
-      if (profileUpdateError) {
-        throw createError({ statusCode: 500, statusMessage: profileUpdateError.message })
+      let id = existingId as string | null
+      const invited = !id && !input.password
+      if (!id) {
+        const metadata = { full_name: input.full_name || null }
+        const { data, error } = input.password
+          ? await supabase.auth.admin.createUser({ email, password: input.password, email_confirm: true, user_metadata: metadata })
+          : await supabase.auth.admin.inviteUserByEmail(email, { data: metadata, redirectTo })
+        if (error || !data.user) {
+          throw createError({ statusCode: 500, statusMessage: error?.message || 'Error creando usuario' })
+        }
+        id = data.user.id
       }
 
       const { error: membershipError } = await supabase
         .from('memberships')
-        .insert({ tenant_id: tenantId, user_id: userData.user.id, role })
-      if (membershipError) {
-        throw createError({ statusCode: 500, statusMessage: membershipError.message })
-      }
+        .upsert({ tenant_id: tenantId, user_id: id, role, active: true }, { onConflict: 'tenant_id,user_id' })
+      if (membershipError) throw createError({ statusCode: 500, statusMessage: membershipError.message })
 
-      return { id: userData.user.id }
+      return { id, invited }
     },
 
     async updateRole(tenantId: string, input: UpdateRoleInput): Promise<{ ok: true }> {

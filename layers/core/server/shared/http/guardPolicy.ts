@@ -6,6 +6,9 @@
 export const PUBLIC_API_PATHS: readonly string[] = [
   '/api/auth/sign-in',
   '/api/auth/sign-out',
+  // Password recovery request and the landing of invitation/recovery links (F2): no session yet.
+  '/api/auth/recover',
+  '/api/auth/confirm',
   '/api/agent/context',
   '/api/agent/instructions',
   '/api/agent/identification',
@@ -17,7 +20,7 @@ export const PUBLIC_API_PATHS: readonly string[] = [
 
 // Account routes: they need a verified session but work before a business is selected (sign-in with several
 // memberships lands here to pick one).
-export const ACCOUNT_API_PATHS: readonly string[] = ['/api/auth/me', '/api/auth/tenant']
+export const ACCOUNT_API_PATHS: readonly string[] = ['/api/auth/me', '/api/auth/tenant', '/api/auth/password']
 
 export const isAccountApiPath = (path: string): boolean => ACCOUNT_API_PATHS.includes(normalizeApiPath(path))
 

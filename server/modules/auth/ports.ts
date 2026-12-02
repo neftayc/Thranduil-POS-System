@@ -36,6 +36,9 @@ export type ProviderOutcome<T> =
   | { status: 'unavailable'; reason: string }
   | { status: 'reused'; reason: string }
 
+// Links sent by email (F2): an invitation to a new account or a password recovery.
+export type EmailLinkType = 'invite' | 'recovery'
+
 export type ContextOutcome = { status: 'ok'; context: SessionContext } | { status: 'unavailable'; reason: string }
 
 export type AuthRepository = {
@@ -45,6 +48,11 @@ export type AuthRepository = {
   selectTenant(accessToken: string, selection: { sessionId: string; userId: string; tenantId: string }): Promise<ProviderOutcome<null>>
   getUser(accessToken: string): Promise<ProviderOutcome<AuthUser>>
   refreshSession(refreshToken: string): Promise<ProviderOutcome<{ session: AuthSession; user: AuthUser }>>
+  // Emails a recovery link that comes back to `redirectTo` with a token hash. Answers ok for unknown emails too.
+  requestRecovery(email: string, redirectTo: string): Promise<ProviderOutcome<null>>
+  // Exchanges an invitation or recovery link (single use, it expires) for a session.
+  verifyEmailLink(tokenHash: string, type: EmailLinkType): Promise<ProviderOutcome<{ session: AuthSession; user: AuthUser }>>
+  updatePassword(accessToken: string, password: string): Promise<ProviderOutcome<null>>
   // Revokes the refresh tokens of the session behind `accessToken` (this terminal only).
   revokeSession(accessToken: string): Promise<ProviderOutcome<null>>
 }

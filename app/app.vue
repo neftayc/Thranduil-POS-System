@@ -211,7 +211,7 @@ const userInitials = computed(() => {
 // Public pages without the app shell: login and seller identification for Claude.
 const PUBLIC_PAGES = new Set(["/login", "/vincular"]);
 // Full-screen pages without the shell: login, seller linking and the business selector.
-const isLoginPage = computed(() => PUBLIC_PAGES.has(route.path) || route.path === "/seleccionar-negocio");
+const isLoginPage = computed(() => PUBLIC_PAGES.has(route.path) || ["/seleccionar-negocio", "/cuenta/clave"].includes(route.path));
 const isSalesPage = computed(() => route.path === "/sales");
 const salesView = computed(() => {
   const raw = String(route.query.view || "")

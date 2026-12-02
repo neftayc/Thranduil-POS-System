@@ -472,6 +472,13 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
   6. `anon` no lee ninguna tabla de `public`.
   7. Toda tabla nueva sin `tenant_guard` hace fallar el test. Se detecta consultando el catálogo, así cubre las tablas futuras.
 - **Terminado:** el job corre en CI y es requisito del merge.
+- **Implementación (2026-12-02).**
+  - `tests/isolation/tenantIsolation.test.ts` (16 casos) sobre el seed de dos negocios, por los dos caminos: `authenticated` con claims y `app_backend` con `set_config`. Cada caso corre en una transacción que se revierte.
+  - Las tablas salen del catálogo (toda tabla con `tenant_id`), así que una tabla nueva queda cubierta sin tocar el test. Excepciones explícitas: las de plataforma y `outbox_events`.
+  - Cubre los puntos 1 a 7: sin lectura, actualización ni borrado de B desde A en cada tabla; inserción en B rechazada por RLS; FK cruzada rechazada como `postgres`; dos terminales de la misma persona con negocios distintos, token anterior, selección pendiente y suspensión de membresía o negocio; sin negocio, 0 filas; `anon` sin lectura; y `tenant_guard` RESTRICTIVE obligatoria.
+  - Para el camino backend, la transacción concede `app_backend` a `postgres` (se revierte con ella). `GRANT … TO current_user` provoca un fallo de segmentación en Postgres 17.6 local; se usa el nombre explícito.
+  - CI: el job «Migraciones aplican limpio» instala dependencias, fija una clave aleatoria a `app_backend` y ejecuta `pnpm test:integration` (integración y aislamiento) sobre la base sembrada. Hasta ahora esas pruebas se omitían en CI por falta de `DATABASE_URL`. Script nuevo: `pnpm test:isolation`.
+  - El test encontró un fallo real de T5: `app_backend` no podía evaluar `tenant_guard`.
 
 ---
 
@@ -544,6 +551,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T8** implementada: test de aislamiento por catálogo en los dos caminos y pruebas de base de datos en CI. |
 | 2026-12-02 | **F2-T5** implementada: `tenant_guard` restrictiva en cada tabla de negocio, permisivas por membresía, `profiles` por negocio y `anon` sin acceso a `public`. |
 | 2026-12-02 | **F2-T4** (con F2-T1) implementada: `tenant_id`, claves por negocio y FK compuestas en todas las tablas de negocio; búsquedas SECURITY DEFINER limitadas al negocio; seed de dos negocios. |
 | 2026-12-02 | **F2-T3** implementada: el rol sale de la membresía (`user_role()` por negocio, `session_context()`), selector y cambio de negocio por sesión, y usuarios por membresía. |

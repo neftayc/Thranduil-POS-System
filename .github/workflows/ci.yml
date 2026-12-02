@@ -29,6 +29,18 @@ jobs:
           supabase db reset --local
       - name: Revisar errores en funciones SQL
         run: supabase db lint --local --level error --fail-on error
+      # F2-T8: aislamiento entre negocios y demás pruebas de base sobre el seed de dos negocios.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pruebas de base de datos (integración y aislamiento)
+        run: |
+          PW=$(openssl rand -hex 16)
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -qc "alter role app_backend password '$PW'"
+          DATABASE_URL="postgresql://app_backend:$PW@127.0.0.1:54322/postgres" pnpm test:integration
 
   app:
     name: Build y tests

@@ -11,16 +11,6 @@ describe.skipIf(!process.env.DATABASE_URL)('kit_components', () => {
   const admin = postgres(adminUrl, { max: 1, prepare: false })
   afterAll(() => admin.end({ timeout: 5 }))
 
-  const inTx = (fn: (_tx: postgres.TransactionSql) => Promise<void>) =>
-    admin
-      .begin(async (tx) => {
-        await fn(tx)
-        throw new Error('rollback')
-      })
-      .catch((err: Error) => {
-        if (err.message !== 'rollback') throw err
-      })
-
   const product = async (tx: postgres.TransactionSql, tenant: string, sku: string) =>
     (await tx`select id from public.products where tenant_id = ${tenant} and sku = ${sku}`)[0]!.id as string
 
@@ -30,7 +20,7 @@ describe.skipIf(!process.env.DATABASE_URL)('kit_components', () => {
   })
 
   it('stores a kit, rejects duplicates, bad quantities, self-reference and components of another business', () =>
-    inTx(async (tx) => {
+    admin.begin(async (tx) => {
       const [kit, c1, c2, other] = [
         await product(tx, A, 'SEED-001'), await product(tx, A, 'SEED-002'), await product(tx, A, 'SEED-003'),
         await product(tx, B, 'SEED-001')
@@ -51,5 +41,6 @@ describe.skipIf(!process.env.DATABASE_URL)('kit_components', () => {
       await rejects([A, kit, other, 1], /kit_components_tenant_id_component_id_fkey/)
 
       await expect(tx`update public.products set item_kind = 'pack' where id = ${kit}`).rejects.toThrow(/item_kind_check/)
-    }))
+      throw new Error('rollback')
+    }).catch((err: Error) => expect(err.message).toBe('rollback')))
 })

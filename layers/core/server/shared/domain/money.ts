@@ -94,7 +94,7 @@ export class Money {
       const tax = new Money(line.value.times(r).div(r.plus(1)).round(MONEY_SCALE, Big.roundHalfUp), this.currency)
       return { net: line.minus(tax), tax, gross: line }
     }
-    const tax = line.times(r).round()
+    const tax = line.times(r.toString()).round()
     return { net: line, tax, gross: line.plus(tax) }
   }
 

@@ -273,6 +273,12 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
 | U4 | Factor de `docena` sin configurar | Error `no configurada` |
 
 - **Terminado cuando:** todos pasan con `ENGINE_CATALOG=db` en CI.
+- **Implementación (2026-12-02).** Sin interruptor (§2.1): los casos llaman a las rutas actuales y deben seguir en verde sin cambios después de T8.
+  - `tests/characterization/catalog/`: `catalogUpsert.test.ts` (C1–C14), `conversions.test.ts` (V1–V8 y U1–U4) y `harness.ts`. Las rutas se invocan con un evento falso (h3 está simulado en las pruebas, como en `writeRoutes`) y una sesión real del dueño del negocio A del seed. Al pasar a T8 solo cambian los imports del harness.
+  - Las rutas confirman sus cambios, así que cada archivo borra lo que creó: productos por id y categorías por nombre.
+  - C6 usa la categoría «Material de Arte», porque «Útiles escolares» ya está en el seed. U1–U4 consultan `resolve_product_uom_factor`, que sigue viva hasta la Fase 6.
+  - Comportamiento fijado tal cual, aunque no sea el deseable: una unidad desconocida o inactiva y un factor inválido responden **500** con el mensaje del SQL (no 400); «unidades» no se resuelve.
+  - CI: el job de migraciones levanta también Auth y la API REST, espera a que Auth responda y corre la caracterización con `pnpm test:integration`.
 
 ### F3-T5 — Dominio
 - **Archivos:** `layers/core/server/contexts/catalog/domain/{Product.ts, Sku.ts, UnitCatalog.ts, UnitConversion.ts, Category.ts, errors.ts}` + `*.test.ts`.
@@ -384,6 +390,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F3-T4** implementada: 19 casos de caracterización del catálogo contra las rutas actuales, también en CI. |
 | 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |
 | 2026-12-02 | **Validación de inicio (F3-T1)**, §2.1: sin interruptor `ENGINE_CATALOG` (limpieza en la misma fase), kits con composición ahora y validación de venta en F6, referencias actualizadas. Estado: Validada. |

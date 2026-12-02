@@ -213,6 +213,14 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   3. Mantener `--test-concurrency=1` como `fileParallelism: false`: los tests usan directorios temporales y almacenes de archivos.
   4. Crear `tests/unit/`, `tests/integration/`, `tests/characterization/` y `tests/isolation/` (sección 13 de la arquitectura).
 - **Terminado cuando:** `pnpm test` ejecuta las mismas 243 pruebas en verde.
+- **Implementación (2026-12-02).**
+  - Los 14 `tests/*.test.mjs` pasan de `node:test` a `vitest` (`test`, `t.after` → `t.onTestFinished`, `{ skip }` → `test.skipIf`). Se quitó `jiti` y los alias manuales de `h3`: Vitest importa TypeScript directo.
+  - `vitest.config.ts` con `projects` `unit` (`tests/unit/**/*.test.ts` y los tests actuales `tests/*.test.mjs`) e `integration` (`tests/integration/**/*.test.ts`); alias `h3` → `tests/stubs/h3.mjs`; `fileParallelism: false`; se excluyen `tests/e2e/**` (Playwright), `.claude/**` (worktrees) y `node_modules`. Tiempos de espera de 60 s por la carga en frío y el Postgres desechable.
+  - `oxc.tsconfig: false`: el `tsconfig.json` raíz solo referencia `.nuxt/*`, que no existe hasta `nuxt prepare`; sin esto Vitest falla en un clon limpio.
+  - Scripts `test`, `test:unit`, `test:integration`; `test:agent` queda como alias de `test`. El job `app` del CI ejecuta `pnpm test`.
+  - Se crearon `tests/unit/`, `tests/integration/`, `tests/characterization/` y `tests/isolation/` (con `.gitkeep`). Los tests actuales no se movieron a `tests/unit/` para no cambiar sus rutas relativas.
+  - Conteo: **327** antes (`node --test`) y **327** después (14 archivos), en verde dos veces seguidas.
+  - Desvíos: no se agregó `@nuxt/test-utils` (los tests no necesitan el entorno de Nuxt; se añade cuando haga falta). El documento decía 243 pruebas; el conteo vigente es 327.
 
 ### F1-T5 · ESLint + vue-tsc + dependency-cruiser en CI (D25)
 
@@ -262,6 +270,21 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `pnpm db:reset --empty` carga **solo** el seed.
   - `pnpm db:refresh` mantiene la copia de producción **solo en local**, nunca en CI ni en staging.
 - **Terminado cuando:** `supabase db reset` con el seed deja una base con la que se puede vender, comprar y contar desde la app.
+
+- **Implementación (2026-12-02).**
+  - `supabase/seed.sql` (todo sintético, sin clientes reales) crea:
+    - 3 usuarios en `auth.users` y `auth.identities` con roles dueño, encargado y cajero;
+    - unidades (unidad, docena, caja), métodos de pago (efectivo, yape, tarjeta) y grupos de cliente (minorista, mayorista);
+    - 30 productos en 7 categorías, con `upsert_product_catalog`;
+    - 10 conversiones y 9 precios de presentación, 4 reglas de mayoreo, 1 precio por grupo de cliente y 1 promoción (10 % en lápiz 2B);
+    - 2 proveedores, 2 clientes y 2 compras con `create_purchase`: 6 productos tienen lotes FIFO con dos costos distintos (por ejemplo SEED-001 a S/ 3.00 y S/ 3.40);
+    - 10 ventas con `create_sale` (cajero, encargado y dueño; cubren precio base, presentación, mayoreo, grupo de cliente y promoción) y 1 pedido abierto con `create_sales_order`;
+    - 1 conteo de inventario abierto con 2 ítems, y 1 institución con grado, sección y lista de 4 ítems.
+  - Las RPC se llaman suplantando al usuario (`request.jwt.claims` y `role authenticated`). UUID fijos para usuarios, proveedores, clientes y datos escolares.
+  - **Credenciales de prueba (ficticias, solo locales):** `dueno@seed.test`, `encargado@seed.test` y `cajero@seed.test`, todas con la clave `seed-clave-local-123` (también documentada en el comentario del seed).
+  - `scripts/db.sh`: `pnpm db:reset --empty` carga solo el seed; `pnpm db:reset` usa `--no-seed` y restaura la copia de producción.
+  - `scripts/e2e.sh` y el job `e2e` del CI reconstruyen con `supabase db reset --local --no-seed`, porque los fixtures de F1-T0 exigen `profiles` vacía y siembran sus propios datos. El job `migraciones` aplica el seed con `supabase db reset --local`.
+  - Verificación local: `db reset` con el seed sin errores y `db lint --level error` sin errores; las 3 cuentas inician sesión en `/auth/v1/token`; 30 productos, 10 ventas (S/ 359.45), 1 pedido abierto, 1 conteo y 1 lista; stock igual a compras − ventas en los 30 productos (1864 − 158 = 1706); `pnpm test:agent` 327/327; `scripts/e2e.sh` 6/6.
 
 ### F1-T7 · Entorno de staging (D43)
 
@@ -471,7 +494,9 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 | Fecha | Cambio |
 |---|---|
 | 2026-12-02 | **F1-T5** implementada: ESLint (bloqueante solo en `layers/`/`shared/`), `vue-tsc` estricto sobre `tsconfig.layers.json`, `dependency-cruiser` con las reglas de capas y los tres pasos en el job `app` de CI; `typecheck:all` informativo. El aviso `css.devSourcemap` viene de `@nuxt/vite-builder` 4.7.1. |
+| 2026-12-02 | **F1-T4** implementada: Vitest 5 con `projects` `unit` e `integration`, 327 pruebas antes y después; sin `jiti` ni `@nuxt/test-utils`; `test:agent` queda como alias de `test`. |
 | 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |
+| 2026-12-02 | **F1-T6** implementada: `supabase/seed.sql` con usuarios, catálogos, 30 productos, compras con lotes FIFO, 10 ventas, pedido, conteo y lista escolar; `db:reset --empty` carga el seed; E2E y CI usan `--no-seed`. |
 | 2026-12-01 | **F1-T2** implementada: Tailwind 4.3 + Nuxt UI 4.13 + VueUse, sin rediseño; capturas antes/después sin diferencias relevantes (máx. 2.5 % en `/pricing` por altura de campos). |
 | 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |
 | 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |

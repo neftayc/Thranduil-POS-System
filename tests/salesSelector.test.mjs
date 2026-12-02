@@ -1,13 +1,10 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 
 // Step 2, sales selector: deterministic parts (catalog text, guards, contract) with a mock model. Offline.
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const jiti = requireNuxt('jiti').createJiti(import.meta.url)
-const sel = await jiti.import('../server/modules/agent/app/salesSelector.ts')
-const { buildSelectorCatalog } = await jiti.import('../server/modules/agent/infra/supabaseSelectorCatalog.ts')
+const sel = await import('../server/modules/agent/app/salesSelector.ts')
+const { buildSelectorCatalog } = await import('../server/modules/agent/infra/supabaseSelectorCatalog.ts')
 
 const catalog = JSON.parse(readFileSync(new URL('./fixtures/selector-catalog.json', import.meta.url)))
 const golden = JSON.parse(readFileSync(new URL('./fixtures/golden-dictados.json', import.meta.url)))
@@ -164,8 +161,8 @@ test('ejemplo literal del dueño en el set (D11) y en el prompt la regla complet
 
 // ------------------------------------------------------------ wiring with process 2 (buildDraft + registrar)
 
-const { makeConsolidatedRegistrar } = await jiti.import('../server/modules/agent/app/registrar.ts')
-const { saleConsolidatedSchema } = await jiti.import('../server/modules/agent/contracts.ts')
+const { makeConsolidatedRegistrar } = await import('../server/modules/agent/app/registrar.ts')
+const { saleConsolidatedSchema } = await import('../server/modules/agent/contracts.ts')
 // Validation catalog from the snapshot (official price = the presentation price).
 const validationCatalog = {
   getProduct: async id => { const p = catalog.products.find(x => x.id === id); return p ? { id: p.id, name: p.name, sku: '', brand: p.brand, unit: p.unit, stock: p.stock } : null },
@@ -232,7 +229,7 @@ test('aclaración con otra cantidad: el registrador acepta la cantidad del selec
 
 // ------------------------------------------------------------ reviewer (second AI pass)
 
-const rev = await jiti.import('../server/modules/agent/app/salesReviewer.ts')
+const rev = await import('../server/modules/agent/app/salesReviewer.ts')
 const reviewer = issues => rev.makeSalesReviewer(async () => ({ output: { issues }, usage: { input_tokens: 5, cached_tokens: 2, output_tokens: 3, latency_ms: 7, model: 'mock' } }))
 const consolidatedOf = lines => sel.toConsolidated(output(lines), catalog)
 

@@ -1,16 +1,11 @@
 // F0-T1a (D64): verified POS session. Uses an in-memory identity provider; no network.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jiti = createJiti(import.meta.url, { alias: { h3: h3Stub } })
 
 const { resolveSession, signOutSession, makeRefreshCoalescer, isSessionFailure } =
-  await jiti.import('../server/modules/auth/app/session.ts')
-const { signIn } = await jiti.import('../server/modules/auth/app/signIn.ts')
+  await import('../server/modules/auth/app/session.ts')
+const { signIn } = await import('../server/modules/auth/app/signIn.ts')
 
 const b64 = obj => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = (payload) => `${b64({ alg: 'HS256' })}.${b64(payload)}.firma`
@@ -229,7 +224,7 @@ test('salir con el proveedor caído informa que no se confirmó la revocación',
 })
 
 // ---- HTTP glue (server/utils/auth.ts) over a fake h3 event ----
-const auth = await jiti.import('../server/utils/auth.ts')
+const auth = await import('../server/utils/auth.ts')
 
 const fakeEvent = (repo, cookies = {}) => ({
   cookies: { ...cookies },

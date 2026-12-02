@@ -68,7 +68,8 @@ Entornos: **local** (Docker, tu computadora) y **produccion** (Supabase + Vercel
 |---|---|
 | `pnpm db:start` / `pnpm db:stop` | Enciende / apaga Supabase local (los datos se conservan) |
 | `pnpm db:new nombre` | Crea una migracion nueva en `supabase/migrations/` |
-| `pnpm db:reset` | Reconstruye la base local desde las migraciones y carga la ultima copia de produccion |
+| `pnpm db:reset` | Reconstruye la base local desde las migraciones y carga la ultima copia de produccion (sin seed) |
+| `pnpm db:reset --empty` | Reconstruye la base local y carga solo los datos sinteticos de `supabase/seed.sql` |
 | `pnpm db:refresh` | Respalda produccion y trae esa copia fresca a local |
 | `pnpm db:backup` | Respalda produccion en `~/papeleria-backups/` |
 | `pnpm db:pending` | Muestra que migraciones le faltan a produccion (solo lectura) |

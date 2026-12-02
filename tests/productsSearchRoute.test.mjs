@@ -1,16 +1,11 @@
 // F0-T8 (S10): products/search needs a verified session and no longer uses the admin client.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 
 delete process.env.SUPABASE_URL
 delete process.env.NUXT_PUBLIC_SUPABASE_URL
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jiti = createJiti(import.meta.url, { alias: { h3: h3Stub } })
 
 const provider = {
   async getUser(token) {
@@ -31,14 +26,14 @@ const run = async (handler, token, q) => {
 }
 
 test('products/search: 401 sin sesión, incluso con una consulta corta', async () => {
-  const handler = await jiti.import('../server/api/products/search.get.ts', { default: true })
+  const handler = (await import('../server/api/products/search.get.ts')).default
   assert.equal((await run(handler, null, 'cuaderno')).statusCode, 401)
   assert.equal((await run(handler, null, 'x')).statusCode, 401)
   assert.equal((await run(handler, 'tok-falso', 'cuaderno')).statusCode, 401)
 })
 
 test('products/search: con sesión usa el cliente de usuario, no el admin', async () => {
-  const handler = await jiti.import('../server/api/products/search.get.ts', { default: true })
+  const handler = (await import('../server/api/products/search.get.ts')).default
   assert.deepEqual((await run(handler, 'tok-cashier', 'x')).value, [])
   const r = await run(handler, 'tok-cashier', 'cuaderno')
   assert.equal(r.message, 'Falta SUPABASE_URL') // reached getSupabaseUserClient

@@ -1091,7 +1091,9 @@ test('precio dictado bajo el costo: por confirmar + alerta; el costo solo lo ve 
   assert.deepEqual(codes(forCashier), ['price_modified'])
   assert.deepEqual(forCashier.result.price_alerts, [{ product_id: CUADERNO.id, name: CUADERNO.name, price_unit: 3, level: 'below_cost' }])
   assert.match(forCashier.message, /Alerta: precio bajo para .* \(S\/ 3\.00\)/)
-  assert.doesNotMatch(JSON.stringify(forCashier), /3\.5|costo/)
+  // Timestamps (e.g. review_expires_at "…T03:14:23.535Z") can contain "3.5": strip them so only real cost leaks match.
+  const cashierView = JSON.stringify(forCashier).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<fecha>')
+  assert.doesNotMatch(cashierView, /3\.5|costo|unit_cost/)
   // Cost of the presentation = avg cost × factor (docena: 12 × 3.5 = 42), owner view.
   const { catalog, state } = makeCatalog()
   withCost(state, 3.5)

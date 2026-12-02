@@ -45,7 +45,7 @@ const getNumberFormat = (key: string, locale: string, options: Intl.NumberFormat
   return formatter
 }
 
-/** `S/ 1,234.50`. Negative amounts keep the sign before the symbol (`-S/ 5.00`). Non-numeric input prints as 0. */
+/** `S/ 1,234.50` (no-break space after the symbol). Negative amounts keep the sign before the symbol (`-S/ 5.00`). Non-numeric input prints as 0. */
 export const formatMoney = (value: unknown, options: FormatMoneyOptions = {}): string => {
   const locale = options.locale ?? DEFAULT_LOCALE
   const currency = options.currency ?? DEFAULT_CURRENCY
@@ -56,8 +56,8 @@ export const formatMoney = (value: unknown, options: FormatMoneyOptions = {}): s
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   })
-  // Intl separates the symbol with a no-break space; normalise to a regular space for consistent text/copy.
-  return formatter.format(toNumber(value)).replace(/ /g, ' ')
+  // Keep a no-break space between symbol and amount (as Intl does) so `S/ 254.00` never wraps in narrow cards.
+  return formatter.format(toNumber(value)).replace(/\s/g, '\u00A0')
 }
 
 /** Plain number with grouping: up to 2 decimals by default (`1,234.5`). */

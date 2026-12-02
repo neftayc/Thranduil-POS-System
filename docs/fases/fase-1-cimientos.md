@@ -420,6 +420,9 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - No se tocaron `toFixed` de cálculo ni de payloads (`round2`, `roundMoney`, `Number(x.toFixed(n))`), cantidades ni porcentajes. `ExecutiveCompositionBar` conserva su prop `formatMoney` (recibe la función común).
   - **Cambios visibles:** (1) el símbolo siempre se separa con espacio normal (antes las páginas con `Intl` usaban espacio duro); (2) las pantallas con `S/ {{ x.toFixed(2) }}` ahora agrupan miles (`S/ 1,234.50` en lugar de `S/ 1234.50`) y los importes negativos salen `-S/ 5.00`; (3) `utiles` ya no muestra `NaN` si el valor es nulo (muestra `S/ 0.00`); (4) en el historial de ventas el precio unitario ahora lleva `S/` y separadores.
   - Pendiente de la integración: comparar capturas con Playwright.
+- **Integración (2026-12-02).** Con el espacio normal tras `S/`, las tarjetas estrechas de `/financial-summary` partían «S/ 254.00» en dos líneas. `formatMoney` vuelve a usar el espacio duro (U+00A0) que pone `Intl`.
+  - Capturas contra F1-T2 (misma base sembrada): productos 0.50 %, ventas 0.39 % y compras 0.15 %, que son las unificaciones esperadas (símbolo y miles en costos y precios). El resto, 0.00 %.
+  - La línea base E2E pasa 6/6 y las páginas 2/2.
 
 ### F1-T18 · Borrar código muerto (arquitectura §16)
 

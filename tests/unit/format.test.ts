@@ -4,33 +4,34 @@ import { formatDate, formatDateTime, formatMoney, formatNumber, toNumber } from 
 
 describe('formatMoney', () => {
   it('formats PEN with symbol, grouping and two decimals', () => {
-    expect(formatMoney(1234.5)).toBe('S/ 1,234.50')
-    expect(formatMoney(0)).toBe('S/ 0.00')
-    expect(formatMoney(1234567.891)).toBe('S/ 1,234,567.89')
+    expect(formatMoney(1234.5)).toBe('S/\u00A01,234.50')
+    expect(formatMoney(0)).toBe('S/\u00A00.00')
+    expect(formatMoney(1234567.891)).toBe('S/\u00A01,234,567.89')
   })
 
-  it('uses a regular space after the symbol', () => {
-    expect(formatMoney(1)).not.toContain(' ')
+  it('uses a no-break space after the symbol so the amount never wraps', () => {
+    expect(formatMoney(1)).toBe('S/\u00A01.00')
+    expect(formatMoney(1)).not.toMatch(/S\/ /)
   })
 
   it('keeps the sign for negatives', () => {
-    expect(formatMoney(-5)).toBe('-S/ 5.00')
+    expect(formatMoney(-5)).toBe('-S/\u00A05.00')
   })
 
   it('treats non-numeric input as zero', () => {
-    expect(formatMoney(null)).toBe('S/ 0.00')
-    expect(formatMoney(undefined)).toBe('S/ 0.00')
-    expect(formatMoney('abc')).toBe('S/ 0.00')
-    expect(formatMoney(Number.NaN)).toBe('S/ 0.00')
+    expect(formatMoney(null)).toBe('S/\u00A00.00')
+    expect(formatMoney(undefined)).toBe('S/\u00A00.00')
+    expect(formatMoney('abc')).toBe('S/\u00A00.00')
+    expect(formatMoney(Number.NaN)).toBe('S/\u00A00.00')
   })
 
   it('accepts numeric strings', () => {
-    expect(formatMoney('12.3')).toBe('S/ 12.30')
+    expect(formatMoney('12.3')).toBe('S/\u00A012.30')
   })
 
   it('supports a symbol-less variant and custom decimals', () => {
     expect(formatMoney(1234.5, { symbol: false })).toBe('1,234.50')
-    expect(formatMoney(1.23456, { decimals: 4 })).toBe('S/ 1.2346')
+    expect(formatMoney(1.23456, { decimals: 4 })).toBe('S/\u00A01.2346')
   })
 })
 

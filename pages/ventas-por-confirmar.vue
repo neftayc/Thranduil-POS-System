@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['reviewer'] })
+definePageMeta({ middleware: ['owner-or-manager'] })
 
 type Option = { product_id: string; name: string }
 type CaseLine = {

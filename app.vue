@@ -44,12 +44,6 @@ const navItems = computed<NavItem[]>(() => {
       group: "operacion",
     },
     {
-      to: "/stock-ai",
-      label: "Compra Escolar",
-      hint: "Reporte de compra urgente por stock",
-      group: "operacion",
-    },
-    {
       to: "/combos",
       label: "Combos",
       hint: "Planifica combos por stock",
@@ -88,6 +82,12 @@ const navItems = computed<NavItem[]>(() => {
   ];
 
   if (userRole.value === "owner" || userRole.value === "manager") {
+    base.push({
+      to: "/stock-ai",
+      label: "Compra Escolar",
+      hint: "Reporte de compra urgente por stock",
+      group: "operacion",
+    });
     base.push({
       to: "/ventas-por-confirmar",
       label: "Ventas por confirmar",

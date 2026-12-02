@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, getQuery } from 'h3'
 
-import { requireAccessToken } from '../../utils/auth'
+import { requireRole } from '../../utils/auth'
 import { getSupabaseAdminClient } from '../../utils/supabase'
 
 type Suggestion = {
@@ -109,7 +109,8 @@ const fetchAllRows = async <T>(
 }
 
 export default defineEventHandler(async (event) => {
-  await requireAccessToken(event)
+  // S4: purchases.register (§10.1) → owner or manager, before the admin client.
+  await requireRole(event, ['owner', 'manager'])
   const query = getQuery(event)
 
   const includeAdjustOutAsSales = String(query.include_adjust_out_as_sales || '1') !== '0'

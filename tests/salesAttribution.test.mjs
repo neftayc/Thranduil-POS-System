@@ -1,21 +1,17 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
 
 // Sale attribution (owner, 2026-11-16): sold_by = seller, approved_by = reviewer.
 // 1) The executor only sends p_sold_by / p_approved_by when present (the agent's direct sale is unchanged).
 // 2) The migration, run for real on a THROWAWAY local Postgres (never Supabase): create_sale keeps working
 //    with its 3 old parameters, validates the new ones, and the rollback restores the old signature.
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const jiti = createJiti(import.meta.url)
-const { makeSupabaseSaleExecutor } = await jiti.import('../server/modules/agent/infra/supabaseSaleExecutor.ts')
-const { SaleRejectedByPosError } = await jiti.import('../server/modules/agent/contracts.ts')
+const { makeSupabaseSaleExecutor } = await import('../server/modules/agent/infra/supabaseSaleExecutor.ts')
+const { SaleRejectedByPosError } = await import('../server/modules/agent/contracts.ts')
 
 const SELLER = '11111111-1111-4111-8111-111111111111'
 const OWNER = '22222222-2222-4222-8222-222222222222'
@@ -66,7 +62,7 @@ const PG_BIN = [process.env.PG_BIN, '/Library/PostgreSQL/16/bin', '/Library/Post
   .filter(Boolean)
   .find(dir => existsSync(join(dir, 'initdb')) && existsSync(join(dir, 'pg_ctl')) && spawnSync(join(dir, 'postgres'), ['-V']).status === 0)
 
-test('migración 20261116 en un Postgres local desechable: create_sale sigue igual sin parámetros nuevos', { skip: !PG_BIN && 'sin Postgres local' }, async () => {
+test.skipIf(!PG_BIN)('migración 20261116 en un Postgres local desechable: create_sale sigue igual sin parámetros nuevos', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'sales-attr-pg-'))
   const data = join(dir, 'data')
   const sock = dir

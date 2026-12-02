@@ -1,24 +1,20 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 // Review desk (POS «Ventas por confirmar»): the sales agent leaves a venta por confirmar; the reviewer resolves it.
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const jiti = createJiti(import.meta.url)
-const { makeSalesAgent } = await jiti.import('../server/modules/agent/app/salesAgent.ts')
-const { makeConsolidatedRegistrar } = await jiti.import('../server/modules/agent/app/registrar.ts')
-const { makeDraftValidator } = await jiti.import('../server/modules/agent/app/validateDraft.ts')
-const { makeFileAgentStore } = await jiti.import('../server/modules/agent/infra/fileAgentStore.ts')
-const { reservedFromOperations } = await jiti.import('../server/modules/agent/app/reservations.ts')
+const { makeSalesAgent } = await import('../server/modules/agent/app/salesAgent.ts')
+const { makeConsolidatedRegistrar } = await import('../server/modules/agent/app/registrar.ts')
+const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
+const { makeFileAgentStore } = await import('../server/modules/agent/infra/fileAgentStore.ts')
+const { reservedFromOperations } = await import('../server/modules/agent/app/reservations.ts')
 const {
   makeReviewDesk, ReviewConflictError, ReviewInvalidError, ReviewPendingError, ReviewNotFoundError
-} = await jiti.import('../server/modules/agent/app/reviewDesk.ts')
-const { SaleRejectedByPosError } = await jiti.import('../server/modules/agent/contracts.ts')
+} = await import('../server/modules/agent/app/reviewDesk.ts')
+const { SaleRejectedByPosError } = await import('../server/modules/agent/contracts.ts')
 
 const CUADERNO = { id: randomUUID(), name: 'Cuaderno A4 cuadriculado', sku: 'CUA-1', brand: 'A', unit: 'unidad', stock: 20, avg_cost: 3 }
 const LAPICERO = { id: randomUUID(), name: 'Lapicero azul', sku: 'LAP-1', brand: 'L', unit: 'unidad', stock: 50, avg_cost: 0.8 }

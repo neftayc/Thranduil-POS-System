@@ -42,8 +42,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm depcruise
+      # Informational: typechecks the whole project, whose legacy code still has errors (D25).
+      - run: pnpm typecheck:all
+        continue-on-error: true
       - run: pnpm build
-      - run: pnpm test:agent
+      - run: pnpm test
 
   e2e:
     name: Recorridos E2E (línea base)
@@ -61,6 +67,8 @@ jobs:
           cache: pnpm
       - name: Supabase local (solo lo que usa la app)
         run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor
+      - name: Base vacía (los fixtures E2E siembran sus propios datos)
+        run: supabase db reset --local --no-seed
       - name: Variables de la Supabase local
         run: |
           supabase status -o env > /tmp/sb.env

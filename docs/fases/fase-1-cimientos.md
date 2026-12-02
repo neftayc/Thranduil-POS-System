@@ -213,6 +213,14 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   3. Mantener `--test-concurrency=1` como `fileParallelism: false`: los tests usan directorios temporales y almacenes de archivos.
   4. Crear `tests/unit/`, `tests/integration/`, `tests/characterization/` y `tests/isolation/` (sección 13 de la arquitectura).
 - **Terminado cuando:** `pnpm test` ejecuta las mismas 243 pruebas en verde.
+- **Implementación (2026-12-02).**
+  - Los 14 `tests/*.test.mjs` pasan de `node:test` a `vitest` (`test`, `t.after` → `t.onTestFinished`, `{ skip }` → `test.skipIf`). Se quitó `jiti` y los alias manuales de `h3`: Vitest importa TypeScript directo.
+  - `vitest.config.ts` con `projects` `unit` (`tests/unit/**/*.test.ts` y los tests actuales `tests/*.test.mjs`) e `integration` (`tests/integration/**/*.test.ts`); alias `h3` → `tests/stubs/h3.mjs`; `fileParallelism: false`; se excluyen `tests/e2e/**` (Playwright), `.claude/**` (worktrees) y `node_modules`. Tiempos de espera de 60 s por la carga en frío y el Postgres desechable.
+  - `oxc.tsconfig: false`: el `tsconfig.json` raíz solo referencia `.nuxt/*`, que no existe hasta `nuxt prepare`; sin esto Vitest falla en un clon limpio.
+  - Scripts `test`, `test:unit`, `test:integration`; `test:agent` queda como alias de `test`. El job `app` del CI ejecuta `pnpm test`.
+  - Se crearon `tests/unit/`, `tests/integration/`, `tests/characterization/` y `tests/isolation/` (con `.gitkeep`). Los tests actuales no se movieron a `tests/unit/` para no cambiar sus rutas relativas.
+  - Conteo: **327** antes (`node --test`) y **327** después (14 archivos), en verde dos veces seguidas.
+  - Desvíos: no se agregó `@nuxt/test-utils` (los tests no necesitan el entorno de Nuxt; se añade cuando haga falta). El documento decía 243 pruebas; el conteo vigente es 327.
 
 ### F1-T5 · ESLint + vue-tsc + dependency-cruiser en CI (D25)
 
@@ -234,6 +242,15 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - **ESLint:** bloqueante en `layers/**` y `shared/**`; en el resto solo advierte.
 - **CI:** al job `app` de `ci.yml` (hoy: install, build, `test:agent`, `:44-46`) agregar `lint`, `typecheck` y `depcruise`, y cambiar `test:agent` por `test`.
 - **Terminado cuando:** un PR de prueba con `import` prohibido en `domain/` falla en CI.
+- **Implementación (2026-12-02).**
+  - Se añadieron `eslint`, `@nuxt/eslint-config` (la configuración plana, sin el módulo: no depende de `.nuxt/`), `typescript`, `vue-tsc` y `dependency-cruiser`. TypeScript queda en `~6.0`: `vue-tsc` y `typescript-eslint` aún no admiten la 7.
+  - Scripts: `lint`, `typecheck`, `typecheck:all` (`nuxi typecheck`, informativo) y `depcruise`. Se añadió `postinstall: nuxt prepare` porque `typecheck` extiende `.nuxt/tsconfig.server.json`.
+  - `eslint.config.mjs`: errores en `layers/**` y `shared/**` (`no-explicit-any`, variables sin uso, `import type`, `no-console`, `eqeqeq`); en el resto del repo, las reglas de error pasan a advertencia. Hoy: 0 errores y 1155 advertencias.
+  - `tsconfig.layers.json`: extiende el proyecto de servidor generado por Nuxt, con `strict` y `noUncheckedIndexedAccess`; excluye los `nuxt.config.ts` de las capas (usan el global `defineNuxtConfig`).
+  - `.dependency-cruiser.cjs`: cuatro reglas de la sección 4 (`domain-isolated`, `application-only-domain-and-ports`, `no-cross-context-internals`/`no-external-context-internals`, `core-not-to-modules-or-verticals`) y una de imports sin resolver. Se cruza `layers/` y `shared/`.
+  - CI, job `app`: `lint`, `typecheck` y `depcruise` bloquean y `typecheck:all` lleva `continue-on-error`, todos antes del paso de tests. El cambio de `test:agent` a `test` queda para F1-T4.
+  - **Prueba negativa.** Con un `domain/x.ts` temporal que importaba `server/utils/supabase.ts` y `h3`, `pnpm depcruise` falló con `domain-isolated` (y `application-only-domain-and-ports` y `no-cross-context-internals` para los otros casos probados); un `any` en `layers/` hizo fallar `pnpm lint`. Los archivos temporales se borraron.
+  - **Aviso `css.devSourcemap`.** Lo emite Vite 8 porque `@nuxt/vite-builder` 4.7.1 fija `css.devSourcemap` en su propia configuración (`dist/index.mjs:2178` y `:2477`). No hay opción de `nuxt.config.ts` que lo evite; se resuelve al actualizar Nuxt. Es inofensivo.
 
 ### F1-T6 · Datos sintéticos: `supabase/seed.sql` (D43)
 
@@ -253,6 +270,21 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `pnpm db:reset --empty` carga **solo** el seed.
   - `pnpm db:refresh` mantiene la copia de producción **solo en local**, nunca en CI ni en staging.
 - **Terminado cuando:** `supabase db reset` con el seed deja una base con la que se puede vender, comprar y contar desde la app.
+
+- **Implementación (2026-12-02).**
+  - `supabase/seed.sql` (todo sintético, sin clientes reales) crea:
+    - 3 usuarios en `auth.users` y `auth.identities` con roles dueño, encargado y cajero;
+    - unidades (unidad, docena, caja), métodos de pago (efectivo, yape, tarjeta) y grupos de cliente (minorista, mayorista);
+    - 30 productos en 7 categorías, con `upsert_product_catalog`;
+    - 10 conversiones y 9 precios de presentación, 4 reglas de mayoreo, 1 precio por grupo de cliente y 1 promoción (10 % en lápiz 2B);
+    - 2 proveedores, 2 clientes y 2 compras con `create_purchase`: 6 productos tienen lotes FIFO con dos costos distintos (por ejemplo SEED-001 a S/ 3.00 y S/ 3.40);
+    - 10 ventas con `create_sale` (cajero, encargado y dueño; cubren precio base, presentación, mayoreo, grupo de cliente y promoción) y 1 pedido abierto con `create_sales_order`;
+    - 1 conteo de inventario abierto con 2 ítems, y 1 institución con grado, sección y lista de 4 ítems.
+  - Las RPC se llaman suplantando al usuario (`request.jwt.claims` y `role authenticated`). UUID fijos para usuarios, proveedores, clientes y datos escolares.
+  - **Credenciales de prueba (ficticias, solo locales):** `dueno@seed.test`, `encargado@seed.test` y `cajero@seed.test`, todas con la clave `seed-clave-local-123` (también documentada en el comentario del seed).
+  - `scripts/db.sh`: `pnpm db:reset --empty` carga solo el seed; `pnpm db:reset` usa `--no-seed` y restaura la copia de producción.
+  - `scripts/e2e.sh` y el job `e2e` del CI reconstruyen con `supabase db reset --local --no-seed`, porque los fixtures de F1-T0 exigen `profiles` vacía y siembran sus propios datos. El job `migraciones` aplica el seed con `supabase db reset --local`.
+  - Verificación local: `db reset` con el seed sin errores y `db lint --level error` sin errores; las 3 cuentas inician sesión en `/auth/v1/token`; 30 productos, 10 ventas (S/ 359.45), 1 pedido abierto, 1 conteo y 1 lista; stock igual a compras − ventas en los 30 productos (1864 − 158 = 1706); `pnpm test:agent` 327/327; `scripts/e2e.sh` 6/6.
 
 ### F1-T7 · Entorno de staging (D43)
 
@@ -323,6 +355,13 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - serialización a cadena para `numeric`;
   - `Quantity` con hasta 3 decimales (metros, kilos).
 - **Terminado cuando:** los tests cubren `0.1 + 0.2`, el redondeo de IGV por línea frente a por total y las cantidades fraccionadas.
+- **Implementación (2026-12-02).**
+  - `Money` (`layers/core/server/shared/domain/money.ts`): inmutable, moneda `'PEN'` por defecto; mezclar monedas lanza `TypeError`. API: `of`, `fromNumeric` (cadena sin pasar por float), `zero`, `plus`, `minus`, `times(Quantity | factor)`, `negate`, `round()` (2 decimales, half-up), `lineAmount(qty)`, `lineTax(tasa, incluyeIgv)` → `{ net, tax, gross }`, `equals`/`lessThan`/`greaterThan`(`OrEqual`), `isZero`/`isNegative`/`isPositive`, `toNumericString()`.
+  - Totales (D56): `Money.sumRounded(líneas)` suma importes redondeados por línea; `Money.sumThenRound(líneas)` es el método histórico, solo para comparar.
+  - `Quantity` (`quantity.ts`): hasta 3 decimales (más lanza `RangeError`); sin negativos salvo `{ allowNegative: true }`; `of`, `zero`, `plus`, `minus`, `convert(factor)` (half-up a 3 decimales), comparaciones, `toNumericString()`.
+  - `shared/schemas/money.ts`: `moneySchema` y `quantitySchema` (zod; aceptan cadena o número y devuelven `Money`/`Quantity`).
+  - Dependencias: `big.js`, `@types/big.js`; `vitest` como devDependency provisional hasta unirse con T4. 23 pruebas en `tests/unit/shared/`.
+  - Desvío: la rama base no contenía `layers/` ni `shared/` (T1–T3 no integradas); se crearon las carpetas necesarias.
 
 ### F1-T13 · Guard global + `defineApiHandler` + permisos
 
@@ -472,7 +511,11 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 | Fecha | Cambio |
 |---|---|
 | 2026-12-02 | **F1-T17** implementada: formato común (`format.ts`, `num.ts`); 9 copias de `toNumber` en el servidor y las copias de dinero del cliente reemplazadas. Conteos corregidos: 9 en el servidor, 11 archivos con copia local en el cliente. |
+| 2026-12-02 | **F1-T12** implementada: `Money` y `Quantity` sobre big.js, esquemas zod y 23 pruebas; IGV por línea (D56) frente al método histórico. |
+| 2026-12-02 | **F1-T5** implementada: ESLint (bloqueante solo en `layers/`/`shared/`), `vue-tsc` estricto sobre `tsconfig.layers.json`, `dependency-cruiser` con las reglas de capas y los tres pasos en el job `app` de CI; `typecheck:all` informativo. El aviso `css.devSourcemap` viene de `@nuxt/vite-builder` 4.7.1. |
+| 2026-12-02 | **F1-T4** implementada: Vitest 5 con `projects` `unit` e `integration`, 327 pruebas antes y después; sin `jiti` ni `@nuxt/test-utils`; `test:agent` queda como alias de `test`. |
 | 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |
+| 2026-12-02 | **F1-T6** implementada: `supabase/seed.sql` con usuarios, catálogos, 30 productos, compras con lotes FIFO, 10 ventas, pedido, conteo y lista escolar; `db:reset --empty` carga el seed; E2E y CI usan `--no-seed`. |
 | 2026-12-01 | **F1-T2** implementada: Tailwind 4.3 + Nuxt UI 4.13 + VueUse, sin rediseño; capturas antes/después sin diferencias relevantes (máx. 2.5 % en `/pricing` por altura de campos). |
 | 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |
 | 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |

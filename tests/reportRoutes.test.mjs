@@ -1,17 +1,12 @@
 // F0-T6 (S4): owner-only reports and the restock reports are authorized on the server.
 // SUPABASE_URL is unset, so a request that passes authorization fails later (500 «Falta SUPABASE_URL» or a 400
 // from query validation); what matters is that 401/403 only happen where they should.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 
 delete process.env.SUPABASE_URL
 delete process.env.NUXT_PUBLIC_SUPABASE_URL
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jiti = createJiti(import.meta.url, { alias: { h3: h3Stub } })
 
 const ROLES = { 'tok-owner': 'owner', 'tok-manager': 'manager', 'tok-cashier': 'cashier' }
 const provider = {
@@ -53,7 +48,7 @@ const CASES = {
 
 for (const [file, roles] of Object.entries(CASES)) {
   test(`${file}: solo ${roles.join(' y ')}`, async () => {
-    const handler = await jiti.import(`../server/api/reports/${file}`, { default: true })
+    const handler = (await import(`../server/api/reports/${file}`)).default
     assert.equal(await status(handler, null), 401, 'sin sesión')
     for (const [token, role] of Object.entries(ROLES)) {
       const s = await status(handler, token)

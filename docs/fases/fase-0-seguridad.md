@@ -1,6 +1,6 @@
 # Fase 0 — Seguridad urgente
 
-> Estado: **En curso** (validada el 2026-11-23 contra `main` en `f01aadf`) · Detalle: completo (archivo por archivo).
+> Estado: **Terminada en desarrollo** (2026-12-01) · Publicación en producción pendiente por decisión del dueño · Validada el 2026-11-23 contra `main` en `f01aadf`.
 
 ## 1. Objetivo y alcance
 
@@ -367,6 +367,23 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   3. Con respaldo verificado, `pnpm db:release` aplica migraciones y actualiza `main`. Publicar el commit aprobado con `pnpm dlx vercel --prod` y confirmar el despliegue que atiende el dominio.
   4. Repetir el paso 1 contra producción.
 - **Terminado cuando:** las pruebas anteriores se cumplen en producción y queda anotado el resultado en «Registro de cambios».
+- **Resultado en desarrollo (2026-12-01).**
+  - **Paso 1, barrido sin cookie:** queda como `pnpm security:sweep` (`scripts/security/sweep-api.sh [url]`), que sale con error si alguna ruta fuera de la lista responde algo distinto de 401 o 404. En local, las 89 rutas responden 401 o 404 salvo las previstas: `auth/sign-in` (400), `auth/sign-out` (200), `agent/identification/lookup` (400) y `agent/identification/approve` (400). `agent/context`, `agent/instructions` y `agent/identification` responden 401.
+  - **Paso 2, matriz de roles** con dueño, encargado y cajero de prueba y `curl -c/-b`, consolidada:
+    - T1: el cajero lee `school/*` (200) y recibe 403 al escribir;
+    - T6: los reportes de dueño responden 403 al encargado, y los de reposición le responden 200;
+    - T9: compras, catálogo, conteos y proveedores responden 403 al cajero;
+    - T8: `products/search` responde 401 sin sesión y 200 con ella;
+    - T5: el UPDATE del propio rol falla con «permission denied»;
+    - `admin/update-role` solo lo acepta el dueño.
+  - **Pasos 3 y 4, publicación:** **pendientes**. El 2026-12-01 el dueño decidió seguir solo en desarrollo. Al publicar, en este orden:
+    1. desactivar el webhook en Meta (P4);
+    2. `pnpm db:backup` y verificar el respaldo (D44, P3);
+    3. `pnpm db:release` (migraciones de T5, T7 y T9);
+    4. `pnpm dlx vercel --prod` y comprobar la versión servida;
+    5. en Supabase, desactivar «Allow new users to sign up» y dejar activo el proveedor Email (T4);
+    6. borrar `WHATSAPP_*` en Vercel (T2);
+    7. `pnpm security:sweep https://<dominio>`.
 
 ## 5. Cómo verificar
 
@@ -412,6 +429,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T10 en desarrollo** y cierre de la fase en desarrollo: barrido (`pnpm security:sweep`) y matriz de roles en verde en local. La publicación (pasos 3 y 4) queda pendiente por decisión del dueño. Tareas fusionadas: #3 a #12. |
 | 2026-12-01 | **F0-T9** implementada: `requireRole` en 11 rutas, migración `20261202025505_permisos_en_funciones` e interfaz por rol. `supplier-quotes.vue` redirige a `/stock-ai`, que ya está restringida. |
 | 2026-12-01 | **F0-T7** implementada: migración `20261202024517_endurecer_tablas_legadas` y rollback. Las líneas citadas del baseline coinciden. |
 | 2026-12-01 | **F0-T6** implementada. Se ocultó el menú en lugar de aceptar el 403, y el middleware `reviewer` pasó a llamarse `owner-or-manager`. |

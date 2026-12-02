@@ -20,7 +20,8 @@
     "db:backup": "bash scripts/db.sh backup",
     "db:check": "bash scripts/db.sh check",
     "db:pending": "bash scripts/db.sh pending",
-    "db:release": "bash scripts/db.sh release"
+    "db:release": "bash scripts/db.sh release",
+    "security:sweep": "bash scripts/security/sweep-api.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

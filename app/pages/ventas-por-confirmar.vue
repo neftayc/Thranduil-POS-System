@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner-or-manager'] })
+definePageMeta({ middleware: ['owner-or-manager'], permission: 'sales.approve' })
 
 type Option = { product_id: string; name: string }
 type CaseLine = {

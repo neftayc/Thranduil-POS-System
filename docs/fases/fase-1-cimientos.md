@@ -452,6 +452,17 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `/api/auth/me` (`server/api/auth/me.get.ts`) agrega `permissions` a la respuesta.
   - El menú de `app.vue` se filtra por permisos. Así se resuelve el ítem «Compra Escolar» visible para cajeros (Fase 0, F0-T6).
 - **Terminado cuando:** se navega por la app con una sola llamada a `/api/auth/me` por carga, y el menú cambia según el rol.
+- **Implementación (2026-12-02).**
+  - Nuevos: `stores/session.ts` (`user`, `role`, `permissions`, `tenantId`, `load()`, `can()`, `reset()`), `stores/modules.ts` (vacío hasta la Fase 8: `enabled` e `isEnabled`) y `tests/unit/sessionStore.test.ts` (15 casos con `$fetch` simulado). Dependencias: `pinia`, `@pinia/nuxt` y `vue` (el store importa `vue`; pnpm no lo resuelve sin declararlo). Módulo registrado en `nuxt.config.ts`.
+  - `/api/auth/me` devuelve `permissions` (de `effectivePermissions(role)`, sin concesiones por usuario, D57) y `tenantId` (`DEFAULT_TENANT_ID` hasta la Fase 2).
+  - `load()` hace una sola petición aunque haya llamadas concurrentes y no vuelve a pedir tras un éxito. Los fallos no se guardan: 401/403 → login; 503 o red → `error.vue` con «Reintentar», que vuelve a pedir. `reset()` se llama al salir y al entrar a `/login` (así un login posterior no reutiliza la sesión anterior).
+  - Los middlewares usan `checkAccess(permiso)` (`app/utils/sessionGuard.ts`). `owner` y `owner-or-manager` leen el permiso de `definePageMeta({ permission })` y, si falta, usan `settings.manage` y `purchases.register` respectivamente. Sin el permiso redirigen a `/`, como antes.
+  - Permiso por página: `maintenance` → `settings.manage`; `pricing` → `pricing.edit`; `product-profitability`, `executive-profitability` y `financial-summary` → `reports.costs`; `users` → `users.manage`; `stock-ai` → `purchases.register`; `ventas-por-confirmar` → `sales.approve`.
+  - Permiso por ítem de menú (sin cambiar lo que ve cada rol): Caja y TPV `sales.register`; Útiles, Combos, Compras, Productos y Proveedores `products.view`; Inventario `inventory.count`; Clientes `customers.edit`; Dashboard sin permiso; Compra Escolar `purchases.register`; Ventas por confirmar `sales.approve`; Rentabilidad, Resumen financiero y Reporte ejecutivo `reports.costs`; Reglas de venta `pricing.edit`; Listas Escolares y Mantenimiento `settings.manage`; Usuarios `users.manage`. Compras y Proveedores siguen visibles para el cajero (solo lectura) y por eso piden `products.view` y no `purchases.register` ni `suppliers.edit`.
+  - `useSessionRole` se apoya en el store (`canManage` = `can('products.edit')`, owner y manager) y ya no llama a la API. `sales.vue` deja de pedir `/api/auth/me` y usa `can('sales.manual_discount')`; `app.vue` lee usuario y rol del store y el botón Salir llama a `session.reset()`.
+  - Tipos: el store declara `$fetch` en el módulo porque `pnpm typecheck` usa el proyecto servidor de Nuxt, que no trae los auto-imports de la app; así el store queda bajo el chequeo estricto sin incluir el proyecto app. Los middlewares y las páginas siguen en `typecheck:all` (informativo).
+  - Observado, fuera de alcance: `/school-lists` no tiene middleware (solo el menú la oculta al encargado); queda para la matriz de rutas de la Fase 2.
+  - Pendiente de la integración: comprobar con Playwright una sola llamada a `/api/auth/me` por carga y el menú por rol.
 
 ### F1-T17 · Formato común
 
@@ -520,6 +531,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T16** implementada: stores Pinia de sesión y módulos; los middlewares cargan la sesión una vez y deciden con `can(permiso)`; `/api/auth/me` devuelve `permissions` y `tenantId`; el menú se filtra por permisos. Se añade `vue` como dependencia directa. |
 | 2026-12-02 | **F1-T13** implementada: guard global con lista blanca exacta, `defineApiHandler`, matriz de permisos y errores de dominio. Las rutas `/api` desconocidas responden 401 sin sesión. |
 | 2026-12-02 | **F1-T17** implementada: formato común (`format.ts`, `num.ts`); 9 copias de `toNumber` en el servidor y las copias de dinero del cliente reemplazadas. Conteos corregidos: 9 en el servidor, 11 archivos con copia local en el cliente. |
 | 2026-12-02 | **F1-T12** implementada: `Money` y `Quantity` sobre big.js, esquemas zod y 23 pruebas; IGV por línea (D56) frente al método histórico. |

@@ -209,6 +209,19 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   rollback;
   ```
   Además, desde `/users` el dueño sigue cambiando roles.
+- **Implementación.**
+  - Migración `20261202022750_bloquear_cambio_de_rol.sql`: borra `profiles_update_own` y revoca `INSERT`, `UPDATE`, `DELETE` y `TRUNCATE` a `anon` y `authenticated`. Se añadió `TRUNCATE`, que también venía del `GRANT ALL`.
+  - Rollback: `supabase/rollbacks/20261202022750_bloquear_cambio_de_rol_down.sql`, marcado como no recomendado.
+  - `profiles_update_owner` se conserva: sin el privilegio `UPDATE` ya no tiene efecto, y desaparece con las membresías de F2.
+  - Siguen escribiendo `handle_new_user` (`SECURITY DEFINER`), el cliente admin de `/users` y el `ON DELETE CASCADE` desde `auth.users`.
+  - Verificación local (2026-12-01), aplicada con `supabase migration up --local`:
+    - como `authenticated`, el UPDATE del propio rol, el INSERT y el DELETE fallan con «permission denied», también para el dueño; el SELECT sigue funcionando;
+    - por REST, con el JWT real del cajero, `PATCH /rest/v1/profiles` responde 403 (42501);
+    - el dueño cambia roles con `/api/admin/update-role` y crea usuarios; el trigger crea el perfil;
+    - `supabase db lint` no encuentra errores;
+    - el rollback reabre la escritura y la migración se puede reaplicar.
+  - La reconstrucción completa desde cero (`db reset`) la ejecuta el CI.
+  - **Pendiente al publicar:** respaldo verificado (D44, P3) y después `pnpm db:release`.
 
 ### F0-T6 · Reportes de solo-dueño protegidos en el servidor (S4)
 
@@ -353,6 +366,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T5** implementada: migración `20261202022750_bloquear_cambio_de_rol` y rollback. Se revoca también `TRUNCATE`. Las líneas citadas del baseline (`:4015`, `:5594-5595`) coinciden. |
 | 2026-12-01 | **F0-T4** implementada. Se corrige la tarea: `[auth.email] enable_signup` debe quedar en `true`, porque desactiva el proveedor de correo y bloquea el login. |
 | 2026-12-01 | **F0-T3** implementada: `utiles/analyze-image` y `utiles/match` solo aceptan sesión verificada. Las líneas citadas (`:5-17`) coinciden. |
 | 2026-12-01 | **F0-T2** implementada. Se agrega `server/api/[...].ts` (404 en las rutas `/api` desconocidas) porque la SPA respondía 200 en cualquier ruta. La llamada de `sales.vue` estaba en la línea 1564. |

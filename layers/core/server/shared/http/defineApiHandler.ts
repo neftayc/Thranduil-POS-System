@@ -3,11 +3,10 @@ import { createError, defineEventHandler, getQuery, readBody } from 'h3'
 import type { ZodType } from 'zod'
 
 import { DomainError, ValidationError } from '../domain/errors'
-import { effectivePermissions, type Permission, type Role } from '../domain/permissions'
-import { DEFAULT_TENANT_ID } from '../domain/tenant'
+import { effectivePermissions, isPermission, type Permission, type Role } from '../domain/permissions'
 import { dispatchAfterCommit, hasPublished } from '../infrastructure/outbox'
 import { unitOfWork, type Tx } from '../infrastructure/unitOfWork'
-import { getUserRole, requireSession } from '../../../../../server/utils/auth'
+import { getSessionContext, getUserRole, requireSession } from '../../../../../server/utils/auth'
 
 type ApiUser = NonNullable<H3Event['context']['user']>
 
@@ -30,19 +29,14 @@ export type ApiHandlerOptions<B, Q> = {
   query?: ZodType<Q>
 }
 
-// Per-user grants (D57). There is no table yet, so everybody has none.
-const loadGrants = async (_userId: string): Promise<readonly Permission[]> => []
-
 // Uses the identity the global guard already put in event.context; if the guard did not run (it is switched off
-// with GUARD_ENFORCE=false, or the route is on its allow-list) it verifies the session itself.
+// with GUARD_ENFORCE=false, or the route is on its allow-list) it verifies the session itself. Role, business and
+// per-user grants (D57) come from the session context, read once per request.
 const resolveIdentity = async (event: H3Event) => {
-  if (!event.context.user || !event.context.role) {
-    const { user } = await requireSession(event)
-    event.context.user = user
-    event.context.role = await getUserRole(event)
-  }
-  event.context.tenantId ||= DEFAULT_TENANT_ID
-  return { user: event.context.user!, role: event.context.role as Role, tenantId: event.context.tenantId }
+  const { user } = await requireSession(event)
+  const role = (await getUserRole(event)) as Role
+  const { tenantId, permissions } = await getSessionContext(event)
+  return { user, role, tenantId: tenantId!, grants: permissions.filter(isPermission) }
 }
 
 const parse = <T>(schema: ZodType<T> | undefined, value: unknown, what: string): T => {
@@ -81,8 +75,8 @@ export const defineApiHandler = <B = undefined, Q = undefined, R = unknown>(
 ) =>
   defineEventHandler(async (event) => {
     try {
-      const { user, role, tenantId } = await resolveIdentity(event)
-      const permissions = effectivePermissions(role, await loadGrants(user.id))
+      const { user, role, tenantId, grants } = await resolveIdentity(event)
+      const permissions = effectivePermissions(role, grants)
       if (!permissions.has(options.permission)) {
         throw createError({ statusCode: 403, statusMessage: 'Acceso denegado' })
       }

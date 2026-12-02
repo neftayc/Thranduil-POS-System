@@ -8,18 +8,22 @@ import type { Permission } from '../../server/shared/domain/permissions'
 
 // Nuxt's global `$fetch` (ofetch). Declared here because the strict typecheck runs on the server project, which
 // does not include the app auto-import types; tests stub it with vi.stubGlobal.
-declare const $fetch: <T>(url: string, options?: { retry?: number }) => Promise<T>
+declare const $fetch: <T>(url: string, options?: { retry?: number; method?: 'POST'; body?: unknown }) => Promise<T>
 
 export type SessionLoadResult =
   | { status: 'ok' }
   | { status: 'login' } // 401/403: no session or no role
+  | { status: 'select' } // signed in with several businesses and none selected yet
   | { status: 'unavailable' } // 503, network: the session may still be valid
+
+export type TenantOption = { id: string; name: string; role: string }
 
 type MeResponse = {
   user: { id: string; email: string | null }
-  role: string
+  role: string | null
   permissions: Permission[]
-  tenantId: string
+  tenantId: string | null
+  tenants: TenantOption[]
 }
 
 export const useSessionStore = defineStore('session', () => {
@@ -27,20 +31,25 @@ export const useSessionStore = defineStore('session', () => {
   const role = ref('')
   const permissions = ref<readonly string[]>([])
   const tenantId = ref('')
+  const tenants = ref<TenantOption[]>([])
   const loaded = ref(false)
 
   // Concurrent callers (several middlewares, app shell, pages) share one request.
   let inflight: Promise<SessionLoadResult> | null = null
 
+  const apply = (me: MeResponse): SessionLoadResult => {
+    user.value = me.user
+    role.value = me.role ?? ''
+    permissions.value = me.permissions ?? []
+    tenantId.value = me.tenantId ?? ''
+    tenants.value = me.tenants ?? []
+    loaded.value = true
+    return tenantId.value ? { status: 'ok' } : { status: 'select' }
+  }
+
   const fetchMe = async (): Promise<SessionLoadResult> => {
     try {
-      const me = await $fetch<MeResponse>('/api/auth/me', { retry: 0 })
-      user.value = me.user
-      role.value = me.role
-      permissions.value = me.permissions ?? []
-      tenantId.value = me.tenantId ?? ''
-      loaded.value = true
-      return { status: 'ok' }
+      return apply(await $fetch<MeResponse>('/api/auth/me', { retry: 0 }))
     } catch (err: unknown) {
       const e = err as { statusCode?: number; response?: { status?: number } } | null
       const status = Number(e?.statusCode || e?.response?.status || 0)
@@ -50,12 +59,16 @@ export const useSessionStore = defineStore('session', () => {
 
   // Failures are not cached: the next call asks again (e.g. «Reintentar» after a 503).
   const load = (): Promise<SessionLoadResult> => {
-    if (loaded.value) return Promise.resolve({ status: 'ok' })
+    if (loaded.value) return Promise.resolve(tenantId.value ? { status: 'ok' } : { status: 'select' })
     inflight ??= fetchMe().finally(() => {
       inflight = null
     })
     return inflight
   }
+
+  // Selects the business of this terminal's session; the server renews the token and answers like /api/auth/me.
+  const selectTenant = async (id: string) =>
+    apply(await $fetch<MeResponse>('/api/auth/tenant', { method: 'POST', body: { tenantId: id } }))
 
   const can = (permission: Permission): boolean => permissions.value.includes(permission)
 
@@ -65,11 +78,12 @@ export const useSessionStore = defineStore('session', () => {
     role.value = ''
     permissions.value = []
     tenantId.value = ''
+    tenants.value = []
     loaded.value = false
     inflight = null
   }
 
   const isLoaded = computed(() => loaded.value)
 
-  return { user, role, permissions, tenantId, isLoaded, load, can, reset }
+  return { user, role, permissions, tenantId, tenants, isLoaded, load, selectTenant, can, reset }
 })

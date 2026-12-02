@@ -285,6 +285,16 @@ platform_config (                          -- fila única; se elimina en la puer
   4. Exponer en Nitro la consulta de membresías propias y el cambio de negocio. Ambos requieren identidad verificada y deben funcionar antes de seleccionar negocio. En el cambio, verificar pertenencia y estado en el servidor. Devolver el contexto renovado al frontend.
   5. Administrar usuarios desde las membresías del negocio. La invitación vincula una cuenta existente o crea una pendiente de aceptación. Un reintento tras un fallo parcial completa la misma invitación. Los enlaces de invitación y recuperación vuelven por un callback permitido y se canjean en el servidor. Probar enlaces usados o vencidos, renovación que falla después de guardar la selección y suspensión con sesiones abiertas. Al reintentar el cambio emitir el contexto vigente.
 - **Terminado:** ensayar en staging el periodo con el hook apagado y el modo por membresías activo después de la ventana. El dueño conserva su acceso en ambos estados.
+- **Implementación (2026-12-02).** Sin modo de negocio único en la aplicación (sección 3): el servidor usa siempre las membresías.
+  - Migración `20261202121939_membership_roles`: `user_role()` devuelve `tenant_role()`, así que `is_owner()` y las RPC que ya la llaman quedan por negocio sin tocarlas. `session_context()` devuelve en una sola llamada el negocio seleccionado, el rol vigente, las concesiones (D57) y los negocios de la persona.
+  - Servidor: `getSessionContext` (una lectura por petición) reemplaza la lectura del rol; `getUserRole` responde 403 `tenant_required` si falta elegir negocio. El guard fija `tenantId` desde ese contexto y deja pasar sin negocio solo `/api/auth/me` y `/api/auth/tenant`. `defineApiHandler` toma de ahí el negocio y las concesiones. `DEFAULT_TENANT_ID` ya no se usa en la petición.
+  - `POST /api/auth/tenant` guarda la selección de la sesión por PostgREST (la política exige membresía activa), renueva el token y devuelve el contexto nuevo. `/api/auth/me` añade `tenants` y devuelve `tenantId` y `role` nulos mientras no haya selección.
+  - El inicio de sesión rechaza (403 y revocación) a quien no tiene ninguna membresía activa. Con varias entra al selector.
+  - Usuarios (`/users`): listar, crear y cambiar rol trabajan sobre las membresías del negocio actual; el perfil solo guarda el nombre.
+  - Frontend: estado `select` en el store y en el middleware global, página `/seleccionar-negocio` y «Cambiar negocio» en el menú de cuenta cuando hay más de un negocio. Al cambiar se recarga la aplicación para no arrastrar carritos ni pantallas del negocio anterior.
+  - El fixture E2E crea las membresías de sus usuarios.
+  - `supabaseSellerAuth.ts` (agente): sin cambios. Los vendedores con una sola membresía reciben el negocio en el token automáticamente.
+  - Pendiente para T4: probar el selector de extremo a extremo con dos negocios del seed.
 
 ---
 
@@ -512,6 +522,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F2-T3** implementada: el rol sale de la membresía (`user_role()` por negocio, `session_context()`), selector y cambio de negocio por sesión, y usuarios por membresía. |
 | 2026-12-02 | **F2-T2** implementada: tablas y funciones de plataforma, hook de token y negocio #1. La selección es por sesión, con selección automática si hay una sola membresía. |
 | 2026-12-02 | **F2-T9:** inventario de lo que debe desaparecer antes del segundo negocio en [§1.2](#lo-que-debe-desaparecer-f2-t9): 7 grupos de archivos service-role (incluido `supabaseSelectorCatalog.ts`, con `createClient` directo) y 23 funciones `SECURITY DEFINER` de negocio, con la fase que retira cada una. |
 | 2026-12-02 | **Validación de inicio** (sección 3): sin código de transición; invitaciones y recuperación pasan a la puerta §1.2; T1 se integra en T4 y T7 en cada migración; referencias actualizadas tras F1-T18. Estado: Validada. |

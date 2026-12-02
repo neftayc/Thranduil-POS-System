@@ -9,23 +9,30 @@ export const makeSupabaseAdminRepository = (): AdminRepository => {
   const supabase = getSupabaseAdminClient()
 
   return {
-    async listUsers(): Promise<{ users: UserRow[] }> {
+    async listUsers(tenantId: string): Promise<{ users: UserRow[] }> {
+      const { data: members, error: membersError } = await supabase
+        .from('memberships')
+        .select('user_id, role')
+        .eq('tenant_id', tenantId)
+      if (membersError) throw createError({ statusCode: 500, statusMessage: membersError.message })
+
+      const ids = (members || []).map((m) => m.user_id)
+      const { data: profiles, error: profileError } = ids.length
+        ? await supabase.from('profiles').select('id, full_name').in('id', ids)
+        : { data: [], error: null }
+      if (profileError) throw createError({ statusCode: 500, statusMessage: profileError.message })
+
+      const names = new Map((profiles || []).map((p) => [p.id, p.full_name]))
+      const profileMap = new Map<string, Profile>(
+        (members || []).map((m) => [m.user_id, { id: m.user_id, full_name: names.get(m.user_id) ?? null, role: m.role }])
+      )
+
       const { data: usersData, error: usersError } = await supabase.auth.admin.listUsers({ page: 1, perPage: 200 })
       if (usersError) {
         throw createError({ statusCode: 500, statusMessage: usersError.message })
       }
 
-      const ids = usersData.users.map((u) => u.id)
-      const { data: profilesData, error: profileError } = ids.length
-        ? await supabase.from('profiles').select('id, full_name, role').in('id', ids)
-        : ({ data: [] as any[], error: null } as any)
-
-      if (profileError) throw createError({ statusCode: 500, statusMessage: profileError.message })
-
-      const profileMap = new Map<string, Profile>()
-      ;(profilesData || []).forEach((p: any) => profileMap.set(p.id, p as Profile))
-
-      const result: UserRow[] = usersData.users.map((u) => ({
+      const result: UserRow[] = usersData.users.filter((u) => profileMap.has(u.id)).map((u) => ({
         id: u.id,
         email: u.email,
         created_at: u.created_at,
@@ -36,7 +43,7 @@ export const makeSupabaseAdminRepository = (): AdminRepository => {
       return { users: result }
     },
 
-    async createUser(input: CreateUserInput): Promise<{ id: string }> {
+    async createUser(tenantId: string, input: CreateUserInput): Promise<{ id: string }> {
       if (!input?.email || !input?.password) {
         throw createError({ statusCode: 400, statusMessage: 'Datos incompletos' })
       }
@@ -56,17 +63,23 @@ export const makeSupabaseAdminRepository = (): AdminRepository => {
 
       const { error: profileUpdateError } = await supabase
         .from('profiles')
-        .update({ full_name: input.full_name || null, role })
+        .update({ full_name: input.full_name || null })
         .eq('id', userData.user.id)
-
       if (profileUpdateError) {
         throw createError({ statusCode: 500, statusMessage: profileUpdateError.message })
+      }
+
+      const { error: membershipError } = await supabase
+        .from('memberships')
+        .insert({ tenant_id: tenantId, user_id: userData.user.id, role })
+      if (membershipError) {
+        throw createError({ statusCode: 500, statusMessage: membershipError.message })
       }
 
       return { id: userData.user.id }
     },
 
-    async updateRole(input: UpdateRoleInput): Promise<{ ok: true }> {
+    async updateRole(tenantId: string, input: UpdateRoleInput): Promise<{ ok: true }> {
       if (!input?.user_id || !input?.role || !allowedRoles.has(input.role)) {
         throw createError({ statusCode: 400, statusMessage: 'Datos inválidos' })
       }
@@ -75,9 +88,17 @@ export const makeSupabaseAdminRepository = (): AdminRepository => {
         throw createError({ statusCode: 400, statusMessage: 'No puedes quitar tu rol de owner' })
       }
 
-      const { error: updateError } = await supabase.from('profiles').update({ role: input.role }).eq('id', input.user_id)
+      const { data: updated, error: updateError } = await supabase
+        .from('memberships')
+        .update({ role: input.role })
+        .eq('tenant_id', tenantId)
+        .eq('user_id', input.user_id)
+        .select('user_id')
       if (updateError) {
         throw createError({ statusCode: 500, statusMessage: updateError.message })
+      }
+      if (!updated?.length) {
+        throw createError({ statusCode: 404, statusMessage: 'Usuario no encontrado en este negocio' })
       }
 
       return { ok: true as const }

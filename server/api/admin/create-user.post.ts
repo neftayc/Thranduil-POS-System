@@ -13,5 +13,5 @@ export default defineEventHandler(async (event) => {
   await requireOwner(event)
   const repo = makeSupabaseAdminRepository()
   const body = (await readBody(event)) as Body
-  return await createUser(repo, body)
+  return await createUser(repo, event.context.tenantId!, body)
 })

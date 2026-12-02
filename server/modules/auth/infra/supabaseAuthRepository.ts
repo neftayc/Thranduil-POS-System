@@ -66,16 +66,38 @@ export const makeSupabaseAuthRepository = (): AuthRepository => {
       }
     },
 
-    async resolveRole(accessToken: string) {
+    async resolveContext(accessToken: string) {
       try {
         const supabaseUser = getSupabaseUserClient(accessToken, { timeoutMs: AUTH_TIMEOUT_MS })
-        const { data, error } = await supabaseUser.rpc('user_role')
-        if (error) {
-          return { status: 'unavailable', reason: error.message }
+        const { data, error } = await supabaseUser.rpc('session_context')
+        if (error || !data) return { status: 'unavailable', reason: error?.message || 'Sin contexto de sesión' }
+        return {
+          status: 'ok',
+          context: {
+            tenantId: data.tenant_id ?? null,
+            role: data.role ?? null,
+            permissions: data.permissions ?? [],
+            tenants: data.tenants ?? []
+          }
         }
-        return typeof data === 'string' && data ? { status: 'ok', role: data } : { status: 'missing' }
       } catch (err: any) {
-        return { status: 'unavailable', reason: String(err?.message || 'Error al consultar el rol') }
+        return { status: 'unavailable', reason: String(err?.message || 'Error al consultar la sesión') }
+      }
+    },
+
+    async selectTenant(accessToken, { sessionId, userId, tenantId }) {
+      try {
+        const supabaseUser = getSupabaseUserClient(accessToken, { timeoutMs: AUTH_TIMEOUT_MS })
+        const { error } = await supabaseUser
+          .from('session_tenants')
+          .upsert({ session_id: sessionId, user_id: userId, tenant_id: tenantId }, { onConflict: 'session_id' })
+        if (!error) return { status: 'ok', value: null }
+        // 42501 (RLS) / 23503 (FK): no active membership in that business.
+        return ['42501', '23503'].includes(String(error.code))
+          ? { status: 'invalid', reason: error.message }
+          : { status: 'unavailable', reason: error.message }
+      } catch (err) {
+        return unexpected<null>(err)
       }
     },
 

@@ -27,9 +27,10 @@ export type UpdateRoleInput = {
   role: UserRole
 }
 
+// Users of one business: its memberships (F2). The role is the membership's, not the profile's.
 export type AdminRepository = {
-  listUsers(): Promise<{ users: UserRow[] }>
-  createUser(input: CreateUserInput): Promise<{ id: string }>
-  updateRole(input: UpdateRoleInput): Promise<{ ok: true }>
+  listUsers(tenantId: string): Promise<{ users: UserRow[] }>
+  createUser(tenantId: string, input: CreateUserInput): Promise<{ id: string }>
+  updateRole(tenantId: string, input: UpdateRoleInput): Promise<{ ok: true }>
 }
 

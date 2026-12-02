@@ -425,6 +425,14 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - **Terminado cuando:**
   - un test de integración ejecuta una transacción que escribe dos filas y falla a la mitad, y no queda ninguna;
   - con una política restrictiva de prueba, `app_backend` carece de `BYPASSRLS`, no es dueño de la tabla y no puede leer la fila excluida. Comprobar el resultado de la consulta bajo ese rol.
+- **Implementación (2026-12-02).**
+  - Migración `20261202042312_crear_rol_app_backend` (rollback en `supabase/rollbacks/`): rol `LOGIN NOBYPASSRLS NOINHERIT` sin contraseña; DML sobre las tablas y SELECT sobre la vista `product_catalog`; USAGE y SELECT sobre secuencias; EXECUTE sobre las funciones; política temporal `app_backend_all` (`USING true`) en las 39 tablas con RLS que recibe. Quedan fuera `stg_*`, `import_batches` y `whatsapp_sessions` (sin permisos; se borran en F1-T18).
+  - Tablas futuras: `ALTER DEFAULT PRIVILEGES FOR ROLE postgres` concede DML, secuencias y funciones, pero **la política no se crea sola**: cada migración que cree una tabla con RLS debe añadir su política `app_backend_all` (o la de `tenant_id` desde la Fase 2).
+  - Contraseña por entorno (nunca en Git ni en la migración): `ALTER ROLE app_backend PASSWORD '…';` ejecutado a mano con el usuario `postgres`. Local: `psql postgresql://postgres:postgres@127.0.0.1:54322/postgres` y poner la clave en el `.env` ignorado (`DATABASE_URL=postgresql://app_backend:<clave>@127.0.0.1:54322/postgres`). Staging y producción: SQL editor o `psql` con la clave de administración y la `DATABASE_URL` solo en Vercel, con el pooler en modo transacción (puerto 6543) y usuario `app_backend.<project-ref>`. Se rota repitiendo el `ALTER ROLE` y actualizando Vercel.
+  - `drizzle-orm`, `postgres` y `drizzle-kit` (dev). `pnpm db:schema` ejecuta `drizzle-kit pull` y `scripts/db-schema-finish.sh`, que escribe `db/schema.ts` con cabecera de «generado» y apunta las FK a `auth.users` a `authUsers` de `drizzle-orm/supabase` (drizzle-kit no emite el esquema `auth`). `schema.ts` queda excluido de ESLint y no se edita a mano. `drizzle.config.ts` solo sirve para ese comando (D37: sin migraciones de Drizzle).
+  - `db/client.ts`: postgres.js creado una vez por instancia y de forma perezosa, `prepare: false`, `max: 1`, TLS salvo hosts locales. `unitOfWork.ts`: `createUnitOfWork(getDb).run(ctx, fn)` con `set_config` local a la transacción. `defineApiHandler` expone `uow.run(fn)` ya ligado al negocio y al usuario de la petición (no conecta hasta que se usa); ninguna ruta existente se migra.
+  - Pruebas (se omiten sin `DATABASE_URL`): `tests/integration/unitOfWork.test.ts` (4) y `tests/isolation/appBackendRls.test.ts` (6), con tabla y política de prueba creadas y borradas por la propia prueba. `vitest.config.ts` incluye `tests/isolation` en el proyecto `integration`. Correr con `DATABASE_URL` del `.env` local: `set -a; . ./.env; set +a; pnpm test`.
+  - Pendiente: medir esperas y conexiones con peticiones concurrentes en staging antes de subir `max`.
 
 ### F1-T15 · Outbox + despacho con `pg_cron` (D23)
 
@@ -520,6 +528,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T14** implementada: rol `app_backend` (sin bypass, política temporal `app_backend_all`), Drizzle + postgres.js, `UnitOfWork` y `uow` en `defineApiHandler`; pruebas de atomicidad y de aislamiento RLS. |
 | 2026-12-02 | **F1-T13** implementada: guard global con lista blanca exacta, `defineApiHandler`, matriz de permisos y errores de dominio. Las rutas `/api` desconocidas responden 401 sin sesión. |
 | 2026-12-02 | **F1-T17** implementada: formato común (`format.ts`, `num.ts`); 9 copias de `toNumber` en el servidor y las copias de dinero del cliente reemplazadas. Conteos corregidos: 9 en el servidor, 11 archivos con copia local en el cliente. |
 | 2026-12-02 | **F1-T12** implementada: `Money` y `Quantity` sobre big.js, esquemas zod y 23 pruebas; IGV por línea (D56) frente al método histórico. |

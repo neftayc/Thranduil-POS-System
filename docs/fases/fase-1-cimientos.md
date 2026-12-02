@@ -1,6 +1,6 @@
 # Fase 1 — Cimientos
 
-> Estado: **Validada** (2026-12-01, contra `main` tras la Fase 0) · Detalle: completo (archivo por archivo) · Se trabaja solo en desarrollo.
+> Estado: **Terminada en desarrollo** (2026-12-02) · Validada el 2026-12-01 · Aplazadas por decisión del dueño: T7, T9, T10 y las verificaciones que requieren staging o Vercel.
 
 ## 1. Objetivo y alcance
 
@@ -453,6 +453,17 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - Persistir entregas por `(event_id, subscriber_id)` con unicidad, intentos, último error y acuse. Reclamar entregas de forma atómica con recuperación de trabajos interrumpidos. Probar dos suscriptores, caída después del primer efecto y reintento sin duplicarlo. Alertar por pendientes cuya antigüedad supere el umbral operativo acordado.
   - Si el preview de Vercel tiene protección de despliegue, usar el token de bypass en staging.
 - **Terminado cuando:** un evento confirmado llega a cada suscriptor y, ante reintentos, cada uno aplica sus efectos una sola vez. Un fallo de un suscriptor permite reintentar su entrega sin duplicar las demás. Una transacción revertida no publica eventos.
+- **Implementación (2026-12-02).**
+  - Migración `20261202043503_outbox` (rollback en `supabase/rollbacks/`): `outbox_events` (con índice parcial de no despachados), `outbox_deliveries`, `outbox_pending_alert(umbral)` y `outbox_trigger_dispatch()`. Ambas tablas con RLS y la política temporal `app_backend_all`. `tenant_id` sin FK hasta la Fase 2.
+  - Entregas: una fila por `(event_id, subscriber_id)` (clave primaria), con `attempts`, `last_error`, `claimed_at`, `next_attempt_at` y `acked_at`. El publicador crea las filas en la misma transacción que el evento, según los suscriptores registrados para ese tipo; un evento sin suscriptores nace despachado. `dispatched_at` del evento se marca al acusar la última entrega.
+  - Reclamo: `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED)`; un reclamo caduca a los 300 s y otro despachador lo retoma. Cada suscriptor corre en su propia transacción que escribe el efecto y el acuse juntos: si falla, el efecto se revierte; si otro ya acusó, se revierte también. Los efectos fuera de Postgres deben ser idempotentes con `event.id`. Fallo: `last_error` y reintento con retroceso 30 s, 60 s, 2 min… hasta 1 h; no hay descarte, lo atascado salta en la alerta.
+  - `outbox.ts`: `EventPublisher.publish(tx, …)`, registro de suscriptores (vacío en producción), `createOutboxDispatcher`, `dispatchPending`, `outboxPendingAlert` y `isValidDispatchSecret` (SHA-256 + `timingSafeEqual`). `defineApiHandler`: si `uow.run` publicó eventos con suscriptores, llama a `event.waitUntil(dispatchPending())` tras el commit.
+  - `/api/internal/outbox/dispatch`: 401 sin `x-outbox-secret` o con uno incorrecto (también si `OUTBOX_DISPATCH_SECRET` no está definido). Añadida de forma explícita a `PUBLIC_API_PATHS`; `scripts/security/sweep-api.sh` ahora recorre también `layers/*/server/api` y la cuenta como permitida (90 rutas, 0 abiertas).
+  - Secretos por entorno (nunca en Git): `OUTBOX_DISPATCH_SECRET` en `.env` local o Vercel, y el mismo valor y la URL en `supabase_vault`: `select vault.create_secret('<url>/api/internal/outbox/dispatch', 'outbox_dispatch_url'); select vault.create_secret('<secreto>', 'outbox_dispatch_secret');` (rotar con `vault.update_secret`). Local: URL `http://host.docker.internal:3200/api/internal/outbox/dispatch`. Mientras falte alguno, el job no hace nada. Probado de extremo a extremo en local (`pg_net` → ruta, 200).
+  - `pg_cron` y `pg_net` están disponibles en la Supabase local; la migración los crea y programa `outbox-dispatch` cada minuto. Si el entorno no los tiene, la migración omite el job con un aviso (créalo a mano al habilitarlas).
+  - Alerta: `select * from outbox_pending_alert('5 minutes')` (o `outboxPendingAlert()`) devuelve `late_count`, `oldest_age` y `pending_count`. Umbral propuesto: **5 minutos** (cinco barridos perdidos); cualquier `late_count > 0` debe avisar. Conectarla a Sentry o a un monitor queda para staging.
+  - Pruebas: `tests/integration/outbox.test.ts` (9, se omite sin `DATABASE_URL`: dos suscriptores, fallo tras el efecto del primero, reintento sin duplicar, recuperación por caducidad, rollback sin eventos, dos despachadores concurrentes, alerta, job programado) y `tests/unit/outboxSecret.test.ts` (3).
+  - Para staging: crear los secretos en el Vault, confirmar que `pg_cron`/`pg_net` están habilitadas, el token de bypass de protección de despliegue en el preview de Vercel (cabecera `x-vercel-protection-bypass` en la URL o el cuerpo del job) y cablear la alerta. No se publicó nada en staging ni producción.
 
 ### F1-T16 · Pinia: sesión y módulos
 
@@ -509,6 +520,45 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - Proteger con el recorrido F1-T0 el reporte `/api/reports/executive-profitability`, su caso de uso y sus componentes `ExecutiveCompositionBar` y `ExecutiveTrendChart`.
 - **Se conservan:** `match_products`, `image_cache`, `match_cache`, `analyzeImageCore` y `matchProductsCore`. Los usa `pages/utiles.vue` (lectura de listas por foto) y se reemplazan en la Fase 8.
 - **Terminado cuando:** el build, los tests y Playwright pasan, y `pnpm db:reset` aplica limpio.
+- **Implementación (2026-12-02).**
+  - Se borraron `result.json` y `data/` (23 archivos), que nada usaba según `grep` sobre `app`, `server`, `layers`, `scripts` y `tests`. `scripts/repair-uom-fifo.mjs` ya no existía.
+  - La migración `20261202044517_borrar_tablas_legadas` borra 8 tablas y el trigger de WhatsApp con su función:
+    - las cuatro tablas que pedía la tarea: `stg_productos_import`, `stg_compras_tania_import`, `stg_compras_ayrampo_import` e `import_batches`;
+    - las tres `stg_*hoja2*` de F0-T7b;
+    - `whatsapp_sessions`.
+  - Antes de borrar se comprobó que ninguna FK, vista ni función las usa. El rollback recrea la estructura vacía; los datos solo se recuperan desde el respaldo D44.
+  - El filtro de esas tablas en `drizzle.config.ts` ya no hace falta.
+  - Verificación local:
+    - el rollback recrea las 8 tablas sin acceso para `anon`, y la migración reaplicada las borra;
+    - `supabase db reset --local` aplica limpio con el seed, y `db lint` no da errores;
+    - con `DATABASE_URL`: lint 0 errores, typecheck, depcruise y 470 pruebas;
+    - build y E2E 11/11, incluido el reporte ejecutivo;
+    - `security:sweep`: 90 rutas, 0 abiertas.
+
+## 9. Cierre de la fase (2026-12-02)
+
+**Hecho en desarrollo (ramas integradas en orden por PR):** T0, T1, T2, T3, T4, T5, T6, T11, T12, T13, T14, T15, T16, T17 y T18. Lo que cada tarea hizo está en su bloque «Implementación».
+
+**Estado verificado del conjunto** (rama de T18, que integra todas):
+- **Calidad:** lint con 0 errores; typecheck estricto en `layers/` y `shared/`; dependency-cruiser sin violaciones.
+- **Pruebas:** 470 en Vitest con base local.
+- **E2E:** 11/11 (línea base, páginas, y sesión y menú por rol).
+- **Seguridad:** `security:sweep`, 0 rutas abiertas.
+
+**Correcciones al plan descubiertas al ejecutar:**
+- `nitro.ignore` debe ser `['modules/**']`, no `['server/modules/**']` (T3).
+- El formato de dinero necesita el espacio duro (T17).
+- `h3`, `vue` y `@types/node` deben ser dependencias directas para las reglas de capas y el typecheck (T13, T16).
+- Los worktrees de agentes viven en `.claude/worktrees/` y todas las herramientas los excluyen.
+
+**Pendiente, por la decisión de trabajar solo en desarrollo:**
+- T7 (staging), T9 (Sentry) y T10 (Renovate).
+- Preview de Vercel con Node 26 (T1).
+- Medir el pooler con concurrencia en staging (T14).
+- Secretos del outbox en el Vault de cada entorno, el bypass del preview y conectar la alerta a un monitor (T15).
+- Publicar las migraciones de F0 y F1 con respaldo previo (D44).
+
+**Siguiente:** la Fase 2 (multi-negocio) espera la indicación del dueño antes de empezar su validación.
 
 ## 5. Cómo verificar
 
@@ -545,6 +595,8 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T18** implementada y **Fase 1 terminada en desarrollo** (sección 9). Se borran 8 tablas legadas, `data/` y `result.json`. |
+| 2026-12-02 | **F1-T15** implementada: outbox transaccional con entregas por suscriptor, despachador con reclamo atómico, ruta `/api/internal/outbox/dispatch` con secreto, job `pg_cron` cada minuto y alerta de pendientes. |
 | 2026-12-02 | **F1-T11** implementada: `AGENTS.md` ampliado (capas, idioma, estructura, comandos, D37/D38/D44) y `docs/plantillas/` con seis plantillas; probadas con un caso de uso de ejemplo (`pingTenant`) que pasó lint, typecheck, depcruise, test y build sin correcciones de forma y se eliminó después. |
 | 2026-12-02 | **F1-T14** implementada: rol `app_backend` (sin bypass, política temporal `app_backend_all`), Drizzle + postgres.js, `UnitOfWork` y `uow` en `defineApiHandler`; pruebas de atomicidad y de aislamiento RLS. |
 | 2026-12-02 | **F1-T16** implementada: stores Pinia de sesión y módulos; los middlewares cargan la sesión una vez y deciden con `can(permiso)`; `/api/auth/me` devuelve `permissions` y `tenantId`; el menú se filtra por permisos. Se añade `vue` como dependencia directa. |

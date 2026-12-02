@@ -243,6 +243,16 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
   - con la cookie de un cajero, las 5 rutas responden 403;
   - con la de un encargado, `sales-restock` y `school-restock` responden 200;
   - con la del dueño, todas responden 200.
+- **Implementación.**
+  - Los tres reportes de dueño usan el `accessToken` que devuelve `requireOwner(event)`.
+  - `sales-restock` y `school-restock` llaman a `requireRole(event, ['owner', 'manager'])` antes del cliente admin.
+  - «Compra Escolar» pasa al bloque de menú de dueño y encargado en `app.vue`. `/stock-ai` usa el middleware `owner-or-manager`, que es el antiguo `reviewer` renombrado, también usado por `/ventas-por-confirmar`.
+  - Pruebas: `tests/reportRoutes.test.mjs`.
+  - Verificación local (2026-12-01) con `curl`:
+    - sin sesión, las 5 rutas responden 401;
+    - el cajero recibe 403 en las 5;
+    - el encargado recibe 403 en los 3 reportes de dueño y 200 en los 2 de reposición;
+    - el dueño recibe 200 en las 5.
 
 ### F0-T7 · Tablas legadas y cachés de IA (S6, S7)
 
@@ -366,6 +376,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T6** implementada. Se ocultó el menú en lugar de aceptar el 403, y el middleware `reviewer` pasó a llamarse `owner-or-manager`. |
 | 2026-12-01 | **F0-T5** implementada: migración `20261202022750_bloquear_cambio_de_rol` y rollback. Se revoca también `TRUNCATE`. Las líneas citadas del baseline (`:4015`, `:5594-5595`) coinciden. |
 | 2026-12-01 | **F0-T4** implementada. Se corrige la tarea: `[auth.email] enable_signup` debe quedar en `true`, porque desactiva el proveedor de correo y bloquea el login. |
 | 2026-12-01 | **F0-T3** implementada: `utiles/analyze-image` y `utiles/match` solo aceptan sesión verificada. Las líneas citadas (`:5-17`) coinciden. |

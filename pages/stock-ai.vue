@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Compra Escolar: owner or manager (purchases.register, §10.1); the APIs enforce it too.
+definePageMeta({ middleware: ["owner-or-manager"] });
 type PriorityLevel = 'critica' | 'alta' | 'media' | 'baja'
 
 type RestockRecommendation = {

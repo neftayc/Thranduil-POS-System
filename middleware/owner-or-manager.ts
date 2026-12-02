@@ -1,4 +1,4 @@
-// Owner or manager (ventas por confirmar del agente de voz).
+// Owner or manager: ventas por confirmar, Compra Escolar.
 export default defineNuxtRouteMiddleware(async () => {
   const session = await checkSession()
   if (session.status === 'login') return navigateTo('/login')

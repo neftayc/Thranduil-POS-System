@@ -42,6 +42,6 @@ test('el registro público está cerrado (ruta, caso de uso y config de Supabase
   assert.match(section('auth'), /^enable_signup = false$/m, '[auth]')
   // [auth.email] enable_signup toggles the whole email provider in the CLI: it must stay true or login breaks.
   assert.match(section('auth.email'), /^enable_signup = true$/m, '[auth.email]')
-  const login = await readFile(new URL('../pages/login.vue', import.meta.url), 'utf8')
+  const login = await readFile(new URL('../app/pages/login.vue', import.meta.url), 'utf8')
   assert.doesNotMatch(login, /sign-up|Crear cuenta/)
 })

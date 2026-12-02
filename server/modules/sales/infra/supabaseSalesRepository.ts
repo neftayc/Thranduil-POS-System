@@ -116,7 +116,11 @@ export const makeSupabaseSalesRepository = (accessToken: string): SalesRepositor
         p_notes: input?.notes || null
       })
 
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
+      if (error) {
+        // F0-T9: manual price without permission (42501) or without a reason (22023).
+        const statusCode = error.code === '42501' ? 403 : error.code === '22023' ? 400 : 500
+        throw createError({ statusCode, statusMessage: error.message })
+      }
       return { ok: true as const, orderId: data || null }
     },
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { canManage } = useSessionRole();
 import * as XLSX from "xlsx";
 import { matchesTokensAndFuzzy } from "~/utils/productSearch";
 
@@ -867,6 +868,7 @@ onMounted(loadProducts);
 
         <div class="flex items-center gap-3 w-full lg:w-auto">
           <button
+            v-if="canManage"
             class="ui-btn-secondary flex-1 lg:flex-none justify-center"
             @click="openImportModal"
           >
@@ -886,6 +888,7 @@ onMounted(loadProducts);
             Importar
           </button>
           <button
+            v-if="canManage"
             class="ui-btn flex-1 lg:flex-none justify-center bg-indigo-600 hover:bg-indigo-700 text-white"
             @click="openCreateForm"
           >
@@ -1172,9 +1175,9 @@ onMounted(loadProducts);
                     type="number"
                     min="0"
                     step="0.01"
-                    :disabled="inlinePriceSavingId === product.id"
-                    @blur="saveInlineBasePrice(product)"
-                    @keydown.enter.prevent="saveInlineBasePrice(product)"
+                    :disabled="!canManage || inlinePriceSavingId === product.id"
+                    @blur="canManage && saveInlineBasePrice(product)"
+                    @keydown.enter.prevent="canManage && saveInlineBasePrice(product)"
                   />
                 </div>
                 <p
@@ -1236,6 +1239,7 @@ onMounted(loadProducts);
               </td>
               <td>
                 <button
+                  v-if="canManage"
                   class="ui-btn-secondary px-3 py-2"
                   @click="editProduct(product)"
                 >

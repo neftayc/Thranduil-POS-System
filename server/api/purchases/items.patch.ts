@@ -2,7 +2,7 @@ import { createError, defineEventHandler, readBody } from 'h3'
 
 import { updatePurchaseItems } from '../../modules/purchases/app/updateItems'
 import { makeSupabasePurchasesRepository } from '../../modules/purchases/infra/supabasePurchasesRepository'
-import { requireAccessToken } from '../../utils/auth'
+import { requireRole } from '../../utils/auth'
 
 type BodyItem = {
   id: string
@@ -17,7 +17,8 @@ type Body = {
 }
 
 export default defineEventHandler(async (event) => {
-  const accessToken = await requireAccessToken(event)
+  // S12: purchases.register (§10.1) → owner or manager.
+  const { accessToken } = await requireRole(event, ['owner', 'manager'])
   const repo = makeSupabasePurchasesRepository(accessToken)
   const body = (await readBody(event)) as Body
 

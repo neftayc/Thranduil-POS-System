@@ -1,6 +1,6 @@
 import { defineEventHandler, readBody, createError } from 'h3'
 
-import { requireAccessToken } from '../../utils/auth'
+import { requireRole } from '../../utils/auth'
 import { saveSupplier } from '../../modules/suppliers/app/saveSupplier'
 import { makeSupabaseSuppliersRepository } from '../../modules/suppliers/infra/supabaseSuppliersRepository'
 
@@ -14,7 +14,8 @@ type Body = {
 }
 
 export default defineEventHandler(async (event) => {
-  const accessToken = await requireAccessToken(event)
+  // S12: suppliers.edit (§10.1) → owner or manager.
+  const { accessToken } = await requireRole(event, ['owner', 'manager'])
   const repo = makeSupabaseSuppliersRepository(accessToken)
 
   const body = (await readBody(event)) as Body

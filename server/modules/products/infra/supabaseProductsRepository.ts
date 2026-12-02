@@ -250,7 +250,7 @@ export const makeSupabaseProductsRepository = (accessToken: string): ProductsRep
       }
 
       const { data, error } = await supabase.rpc('upsert_product_catalog', payload)
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
+      if (error) throw createError({ statusCode: error.code === '42501' ? 403 : 500, statusMessage: error.message })
 
       return { id: String(data) }
     },
@@ -266,7 +266,7 @@ export const makeSupabaseProductsRepository = (accessToken: string): ProductsRep
         p_items: (input as any)?.p_items ?? []
       })
 
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
+      if (error) throw createError({ statusCode: error.code === '42501' ? 403 : 500, statusMessage: error.message })
       return { ok: true as const }
     },
 

@@ -1,6 +1,6 @@
 import { defineEventHandler, readBody, createError } from 'h3'
 
-import { getUserIdFromAccessToken, requireAccessToken } from '../../utils/auth'
+import { getUserIdFromAccessToken, requireRole } from '../../utils/auth'
 import { closeInventorySession } from '../../modules/inventory/app/closeSession'
 import { makeSupabaseInventoryRepository } from '../../modules/inventory/infra/supabaseInventoryRepository'
 
@@ -10,7 +10,8 @@ type Body = {
 }
 
 export default defineEventHandler(async (event) => {
-  const accessToken = await requireAccessToken(event)
+  // S12: inventory.apply (§10.1) → owner or manager.
+  const { accessToken } = await requireRole(event, ['owner', 'manager'])
   const userId = await getUserIdFromAccessToken(event)
   const repo = makeSupabaseInventoryRepository(accessToken)
 

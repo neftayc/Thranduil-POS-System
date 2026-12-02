@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, getRouterParam } from 'h3'
 
-import { requireAccessToken } from '../../../../../utils/auth'
+import { requireRole } from '../../../../../utils/auth'
 import { getSupabaseUserClient } from '../../../../../utils/supabase'
 
 const toNumber = (value: unknown) => {
@@ -14,7 +14,8 @@ const normalizeUnit = (value: unknown) =>
     .toLowerCase() || 'unidad'
 
 export default defineEventHandler(async (event) => {
-  const accessToken = await requireAccessToken(event)
+  // S12: suppliers.edit / purchases.register (§10.1) → owner or manager.
+  const { accessToken } = await requireRole(event, ['owner', 'manager'])
   const supabase = getSupabaseUserClient(accessToken)
 
   const quoteId = String(getRouterParam(event, 'id') || '').trim()

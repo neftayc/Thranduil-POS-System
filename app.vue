@@ -284,7 +284,16 @@ const loadSession = async () => {
 
 const signOut = async () => {
   accountMenuOpen.value = false;
-  await $fetch("/api/auth/sign-out", { method: "POST" });
+  // The server clears the cookies even if Supabase does not confirm the revocation.
+  try {
+    const res = await $fetch<{ revoked?: boolean }>("/api/auth/sign-out", { method: "POST" });
+    if (res?.revoked === false) {
+      window.alert("Cerraste sesión en este equipo, pero no se pudo confirmar el cierre en el servidor.");
+    }
+  } catch {
+    window.alert("No se pudo contactar al servidor. Vuelve a intentar cerrar sesión.");
+    return;
+  }
   await navigateTo("/login");
 };
 

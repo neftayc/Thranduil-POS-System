@@ -4,9 +4,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
 
-  try {
-    await $fetch('/api/auth/me')
-  } catch {
-    return navigateTo('/login')
-  }
+  const session = await checkSession()
+  if (session.status === 'login') return navigateTo('/login')
+  if (session.status === 'unavailable') return abortNavigation(sessionUnavailableError())
 })

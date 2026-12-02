@@ -15,14 +15,16 @@ export const signIn = async (
 
   const { session, user } = await repo.signIn(email, password)
 
-  let role = 'cashier'
-  try {
-    const resolved = await repo.resolveRole(session.access_token)
-    if (resolved) role = resolved
-  } catch {
-    // Ignore role load errors during sign-in.
+  // No default role: without a confirmed role the session is not handed to the browser.
+  const role = await repo.resolveRole(session.access_token)
+  if (role.status === 'ok') {
+    return { session, user, role: role.role }
   }
 
-  return { session, user, role }
-}
+  await repo.revokeSession(session.access_token).catch(() => null)
 
+  if (role.status === 'missing') {
+    throw createError({ statusCode: 403, statusMessage: 'Usuario sin rol asignado' })
+  }
+  throw createError({ statusCode: 503, statusMessage: 'No se pudo comprobar el rol. Intenta de nuevo.' })
+}

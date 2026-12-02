@@ -6,10 +6,12 @@
     "dev": "nuxt dev --host",
     "build": "nuxt build",
     "preview": "nuxt preview",
-    "test": "vitest run",
-    "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration --passWithNoTests",
-    "test:agent": "pnpm test",
+    "postinstall": "nuxt prepare",
+    "lint": "eslint .",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.layers.json",
+    "typecheck:all": "nuxi typecheck",
+    "depcruise": "depcruise layers shared --config .dependency-cruiser.cjs",
+    "test:agent": "node --test --test-concurrency=1 tests/agent.test.mjs tests/sellerSessions.test.mjs tests/productSearch.test.mjs tests/contextSelection.test.mjs tests/salesSelector.test.mjs tests/reviewDesk.test.mjs tests/salesAttribution.test.mjs tests/authSession.test.mjs tests/schoolRoutes.test.mjs tests/apiNotFound.test.mjs tests/utilesRoutes.test.mjs tests/reportRoutes.test.mjs tests/productsSearchRoute.test.mjs tests/writeRoutes.test.mjs",
     "eval:search": "node scripts/eval/hybrid-search.mjs",
     "bench:selector": "node scripts/selector-benchmark.mjs",
     "snapshot:selector": "node scripts/selector-catalog-snapshot.mjs",
@@ -25,7 +27,10 @@
     "db:pending": "bash scripts/db.sh pending",
     "db:release": "bash scripts/db.sh release",
     "security:sweep": "bash scripts/security/sweep-api.sh",
-    "e2e": "bash scripts/e2e.sh"
+    "e2e": "bash scripts/e2e.sh",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration --passWithNoTests"
   },
   "dependencies": {
     "@nuxt/ui": "^4.13.1",
@@ -41,10 +46,15 @@
     "node": "26.x"
   },
   "devDependencies": {
+    "@nuxt/eslint-config": "^1.17.0",
     "@playwright/test": "^1.65.2",
+    "dependency-cruiser": "^18.9.0",
     "dotenv": "^17.3.1",
+    "eslint": "^10.16.0",
     "tailwindcss": "^4.3.5",
-    "vitest": "^5.1.2"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
   },
   "packageManager": "pnpm@10.24.0+sha512.01ff8ae71b4419903b65c60fb2dc9d34cf8bb6e06d03bde112ef38f7a34d6904c424ba66bea5cdcf12890230bf39f9580473140ed9c946fef328b6e5238a345a"
 }

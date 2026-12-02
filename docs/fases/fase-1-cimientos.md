@@ -242,6 +242,15 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - **ESLint:** bloqueante en `layers/**` y `shared/**`; en el resto solo advierte.
 - **CI:** al job `app` de `ci.yml` (hoy: install, build, `test:agent`, `:44-46`) agregar `lint`, `typecheck` y `depcruise`, y cambiar `test:agent` por `test`.
 - **Terminado cuando:** un PR de prueba con `import` prohibido en `domain/` falla en CI.
+- **Implementación (2026-12-02).**
+  - Se añadieron `eslint`, `@nuxt/eslint-config` (la configuración plana, sin el módulo: no depende de `.nuxt/`), `typescript`, `vue-tsc` y `dependency-cruiser`. TypeScript queda en `~6.0`: `vue-tsc` y `typescript-eslint` aún no admiten la 7.
+  - Scripts: `lint`, `typecheck`, `typecheck:all` (`nuxi typecheck`, informativo) y `depcruise`. Se añadió `postinstall: nuxt prepare` porque `typecheck` extiende `.nuxt/tsconfig.server.json`.
+  - `eslint.config.mjs`: errores en `layers/**` y `shared/**` (`no-explicit-any`, variables sin uso, `import type`, `no-console`, `eqeqeq`); en el resto del repo, las reglas de error pasan a advertencia. Hoy: 0 errores y 1155 advertencias.
+  - `tsconfig.layers.json`: extiende el proyecto de servidor generado por Nuxt, con `strict` y `noUncheckedIndexedAccess`; excluye los `nuxt.config.ts` de las capas (usan el global `defineNuxtConfig`).
+  - `.dependency-cruiser.cjs`: cuatro reglas de la sección 4 (`domain-isolated`, `application-only-domain-and-ports`, `no-cross-context-internals`/`no-external-context-internals`, `core-not-to-modules-or-verticals`) y una de imports sin resolver. Se cruza `layers/` y `shared/`.
+  - CI, job `app`: `lint`, `typecheck` y `depcruise` bloquean y `typecheck:all` lleva `continue-on-error`, todos antes del paso de tests. El cambio de `test:agent` a `test` queda para F1-T4.
+  - **Prueba negativa.** Con un `domain/x.ts` temporal que importaba `server/utils/supabase.ts` y `h3`, `pnpm depcruise` falló con `domain-isolated` (y `application-only-domain-and-ports` y `no-cross-context-internals` para los otros casos probados); un `any` en `layers/` hizo fallar `pnpm lint`. Los archivos temporales se borraron.
+  - **Aviso `css.devSourcemap`.** Lo emite Vite 8 porque `@nuxt/vite-builder` 4.7.1 fija `css.devSourcemap` en su propia configuración (`dist/index.mjs:2178` y `:2477`). No hay opción de `nuxt.config.ts` que lo evite; se resuelve al actualizar Nuxt. Es inofensivo.
 
 ### F1-T6 · Datos sintéticos: `supabase/seed.sql` (D43)
 
@@ -484,6 +493,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T5** implementada: ESLint (bloqueante solo en `layers/`/`shared/`), `vue-tsc` estricto sobre `tsconfig.layers.json`, `dependency-cruiser` con las reglas de capas y los tres pasos en el job `app` de CI; `typecheck:all` informativo. El aviso `css.devSourcemap` viene de `@nuxt/vite-builder` 4.7.1. |
 | 2026-12-02 | **F1-T4** implementada: Vitest 5 con `projects` `unit` e `integration`, 327 pruebas antes y después; sin `jiti` ni `@nuxt/test-utils`; `test:agent` queda como alias de `test`. |
 | 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |
 | 2026-12-02 | **F1-T6** implementada: `supabase/seed.sql` con usuarios, catálogos, 30 productos, compras con lotes FIFO, 10 ventas, pedido, conteo y lista escolar; `db:reset --empty` carga el seed; E2E y CI usan `--no-seed`. |

@@ -15,7 +15,7 @@ La referencia revisada es `main` en `5b4f612`. La guía de F0-T0 ya está prepar
 | 0 | [Seguridad urgente](fase-0-seguridad.md) | Completo (archivo por archivo) | Terminada en desarrollo (2026-12-01); publicación pendiente |
 | 1 | [Cimientos](fase-1-cimientos.md) | Completo | Terminada en desarrollo (2026-12-02); T7, T9, T10 aplazadas |
 | 2 | [Multi-negocio](fase-2-multi-negocio.md) | Completo (tablas, datos, RLS) | Terminada en desarrollo (2026-12-02); F2-T6 al publicar |
-| 3 | [Catálogo](fase-3-catalogo.md) | Por caso de uso + modelo de dominio | Por validar al iniciar |
+| 3 | [Catálogo](fase-3-catalogo.md) | Por caso de uso + modelo de dominio | Validada (2026-12-02) |
 | 4 | [Precios e impuestos](fase-4-precios.md) | Por caso de uso + modelo de dominio | Por validar al iniciar |
 | 5 | [Compras e inventario](fase-5-compras-inventario.md) | Por caso de uso + modelo de dominio | Por validar al iniciar |
 | 6 | [Ventas y caja](fase-6-ventas-caja.md) | Por caso de uso + modelo de dominio | Por validar al iniciar |

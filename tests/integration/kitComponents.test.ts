@@ -11,7 +11,7 @@ describe.skipIf(!process.env.DATABASE_URL)('kit_components', () => {
   const admin = postgres(adminUrl, { max: 1, prepare: false })
   afterAll(() => admin.end({ timeout: 5 }))
 
-  const inTx = (fn: (tx: postgres.TransactionSql) => Promise<void>) =>
+  const inTx = (fn: (_tx: postgres.TransactionSql) => Promise<void>) =>
     admin
       .begin(async (tx) => {
         await fn(tx)

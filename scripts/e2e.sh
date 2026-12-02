@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # F1-T0: POS end-to-end scenarios with synthetic data.
+# The E2E fixtures need an empty database, so the reset skips supabase/seed.sql (F1-T6).
 # WARNING: rebuilds the LOCAL database from the migrations (it replaces the local copy of production data).
 #          Restore it afterwards with `pnpm db:reset`.
 # Usage: pnpm e2e            (build + reset + scenarios)
@@ -16,5 +17,5 @@ esac
 
 [ "${E2E_SKIP_BUILD:-0}" = 1 ] || pnpm build
 echo "→ Reconstruyendo la base LOCAL desde las migraciones (restaurar después con: pnpm db:reset)"
-supabase db reset --local < /dev/null
+supabase db reset --local --no-seed < /dev/null
 pnpm exec playwright test "$@"

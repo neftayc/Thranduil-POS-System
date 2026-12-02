@@ -247,6 +247,21 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `pnpm db:refresh` mantiene la copia de producción **solo en local**, nunca en CI ni en staging.
 - **Terminado cuando:** `supabase db reset` con el seed deja una base con la que se puede vender, comprar y contar desde la app.
 
+- **Implementación (2026-12-02).**
+  - `supabase/seed.sql` (todo sintético, sin clientes reales) crea:
+    - 3 usuarios en `auth.users` y `auth.identities` con roles dueño, encargado y cajero;
+    - unidades (unidad, docena, caja), métodos de pago (efectivo, yape, tarjeta) y grupos de cliente (minorista, mayorista);
+    - 30 productos en 7 categorías, con `upsert_product_catalog`;
+    - 10 conversiones y 9 precios de presentación, 4 reglas de mayoreo, 1 precio por grupo de cliente y 1 promoción (10 % en lápiz 2B);
+    - 2 proveedores, 2 clientes y 2 compras con `create_purchase`: 6 productos tienen lotes FIFO con dos costos distintos (por ejemplo SEED-001 a S/ 3.00 y S/ 3.40);
+    - 10 ventas con `create_sale` (cajero, encargado y dueño; cubren precio base, presentación, mayoreo, grupo de cliente y promoción) y 1 pedido abierto con `create_sales_order`;
+    - 1 conteo de inventario abierto con 2 ítems, y 1 institución con grado, sección y lista de 4 ítems.
+  - Las RPC se llaman suplantando al usuario (`request.jwt.claims` y `role authenticated`). UUID fijos para usuarios, proveedores, clientes y datos escolares.
+  - **Credenciales de prueba (ficticias, solo locales):** `dueno@seed.test`, `encargado@seed.test` y `cajero@seed.test`, todas con la clave `seed-clave-local-123` (también documentada en el comentario del seed).
+  - `scripts/db.sh`: `pnpm db:reset --empty` carga solo el seed; `pnpm db:reset` usa `--no-seed` y restaura la copia de producción.
+  - `scripts/e2e.sh` y el job `e2e` del CI reconstruyen con `supabase db reset --local --no-seed`, porque los fixtures de F1-T0 exigen `profiles` vacía y siembran sus propios datos. El job `migraciones` aplica el seed con `supabase db reset --local`.
+  - Verificación local: `db reset` con el seed sin errores y `db lint --level error` sin errores; las 3 cuentas inician sesión en `/auth/v1/token`; 30 productos, 10 ventas (S/ 359.45), 1 pedido abierto, 1 conteo y 1 lista; stock igual a compras − ventas en los 30 productos (1864 − 158 = 1706); `pnpm test:agent` 327/327; `scripts/e2e.sh` 6/6.
+
 ### F1-T7 · Entorno de staging (D43)
 
 - **Objetivo:** ensayar migraciones y despliegues antes de producción.
@@ -454,6 +469,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T6** implementada: `supabase/seed.sql` con usuarios, catálogos, 30 productos, compras con lotes FIFO, 10 ventas, pedido, conteo y lista escolar; `db:reset --empty` carga el seed; E2E y CI usan `--no-seed`. |
 | 2026-12-01 | **F1-T2** implementada: Tailwind 4.3 + Nuxt UI 4.13 + VueUse, sin rediseño; capturas antes/después sin diferencias relevantes (máx. 2.5 % en `/pricing` por altura de campos). |
 | 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |
 | 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |

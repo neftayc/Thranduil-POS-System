@@ -16,7 +16,7 @@ export const PUBLIC_API_PATHS: readonly string[] = [
 // Path without query string, duplicate slashes or trailing slash. It is NOT percent-decoded: the router does not
 // decode either, so an encoded variant matches no route and, not being listed, is denied (fail closed).
 export const normalizeApiPath = (rawPath: string): string => {
-  const path = String(rawPath || '').split(/[?#]/)[0].replace(/\/{2,}/g, '/')
+  const path = (String(rawPath || '').split(/[?#]/)[0] ?? '').replace(/\/{2,}/g, '/')
   return path.length > 1 ? path.replace(/\/+$/, '') : path
 }
 

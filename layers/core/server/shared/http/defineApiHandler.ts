@@ -63,7 +63,7 @@ export const toHttpError = (err: unknown) => {
       data: { code: err.code, details: err.details }
     })
   }
-  const status = (err as any)?.statusCode
+  const status = (err as { statusCode?: unknown } | null)?.statusCode
   if (typeof status === 'number' && status >= 400 && status < 600) return err
   console.error('[api] unhandled error', err)
   return createError({ statusCode: 500, statusMessage: 'Error interno' })

@@ -8,7 +8,9 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "noEmit": true
+    "noEmit": true,
+    // The guard imports server/utils/auth, which reads process.env.
+    "types": ["node"]
   },
   "include": [
     "./.nuxt/types/nitro-nuxt.d.ts",

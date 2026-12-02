@@ -24,7 +24,8 @@ export default defineEventHandler(async (event) => {
     event.context.user = user
     event.context.role = await getUserRole(event)
     event.context.tenantId = DEFAULT_TENANT_ID
-  } catch (err: any) {
+  } catch (caught) {
+    const err = caught as { statusCode?: number; statusMessage?: string; message?: string; data?: unknown }
     if (!enforce) {
       console.warn(`[guard] GUARD_ENFORCE=false: ${event.method} ${path} would be rejected (${err?.statusCode ?? 'error'})`)
       return

@@ -340,6 +340,12 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `pnpm db:backup` antes de cada migración en producción (D44);
   - un PR por tarea.
 - **Terminado cuando:** un agente crea un caso de uso de ejemplo solo con estas guías y el CI pasa sin correcciones de forma.
+- **Implementación (2026-12-02).**
+  - `AGENTS.md` ampliado (sigue siendo la fuente única; `CLAUDE.md` solo contiene `@AGENTS.md`): cómo trabajar (un PR por tarea, solo desarrollo, sin `push --force`), idioma y glosario (D35), reglas de capas tal como las hace cumplir `.dependency-cruiser.cjs`, dónde va cada cosa con la estructura real, base de datos (D37, D44, `Money`/`Quantity` por D38) y tabla de comandos con cuáles tocan producción.
+  - `docs/plantillas/` con índice y seis plantillas: caso de uso, puerto, adaptador Drizzle, ruta con `defineApiHandler`, test unitario y test de caracterización. Cada una indica qué es, dónde va, un ejemplo mínimo y las reglas que la vigilan.
+  - **Prueba del «terminado».** Se creó con las plantillas el contexto `example` (puerto `TenantContext`, caso de uso `pingTenant`, adaptador Drizzle `findSalePrice`, test unitario y la ruta `_example/ping.get.ts` con `permission: 'products.view'`). `pnpm lint` (0 errores), `typecheck`, `depcruise`, `test` (449 pruebas) y `build` (la ruta aparece en `.output`) pasaron a la primera, sin correcciones de forma. Después se borró todo el ejemplo.
+  - Ajustes a las plantillas durante la prueba: ninguna regla de las herramientas obligó a cambiar el ejemplo. Se corrigió la plantilla de la ruta para que importe solo el `index.ts` del contexto (el `index.ts` reexporta también el adaptador), porque `no-external-context-internals` prohíbe importar `infrastructure/` desde fuera.
+  - No verificado: el test de caracterización es una plantilla sin ejecutar (requiere BD local) y `vitest.config.ts` aún no incluye `tests/characterization/` en el proyecto `integration`; la plantilla lo indica.
 
 ### F1-T12 · `Money` y `Quantity` sobre big.js (D38)
 
@@ -551,6 +557,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 | Fecha | Cambio |
 |---|---|
 | 2026-12-02 | **F1-T15** implementada: outbox transaccional con entregas por suscriptor, despachador con reclamo atómico, ruta `/api/internal/outbox/dispatch` con secreto, job `pg_cron` cada minuto y alerta de pendientes. |
+| 2026-12-02 | **F1-T11** implementada: `AGENTS.md` ampliado (capas, idioma, estructura, comandos, D37/D38/D44) y `docs/plantillas/` con seis plantillas; probadas con un caso de uso de ejemplo (`pingTenant`) que pasó lint, typecheck, depcruise, test y build sin correcciones de forma y se eliminó después. |
 | 2026-12-02 | **F1-T14** implementada: rol `app_backend` (sin bypass, política temporal `app_backend_all`), Drizzle + postgres.js, `UnitOfWork` y `uow` en `defineApiHandler`; pruebas de atomicidad y de aislamiento RLS. |
 | 2026-12-02 | **F1-T16** implementada: stores Pinia de sesión y módulos; los middlewares cargan la sesión una vez y deciden con `can(permiso)`; `/api/auth/me` devuelve `permissions` y `tenantId`; el menú se filtra por permisos. Se añade `vue` como dependencia directa. |
 | 2026-12-02 | **F1-T13** implementada: guard global con lista blanca exacta, `defineApiHandler`, matriz de permisos y errores de dominio. Las rutas `/api` desconocidas responden 401 sin sesión. |

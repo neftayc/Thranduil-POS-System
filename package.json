@@ -26,13 +26,13 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
-    "nuxt": "^3.13.0",
+    "nuxt": "^4.7.1",
     "openai": "^6.22.0",
     "xlsx": "^0.18.5",
     "zod": "^4.3.6"
   },
   "engines": {
-    "node": ">=20.11.0"
+    "node": "26.x"
   },
   "devDependencies": {
     "@nuxtjs/tailwindcss": "^6.14.0",

@@ -94,6 +94,21 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `pnpm build` y `pnpm test:agent` pasan;
   - las 21 páginas cargan en local sin errores en la consola;
   - el despliegue de preview en Vercel funciona.
+- **Implementación (2026-12-01).**
+  - Se movieron a `app/` (`git mv`): `app.vue`, `error.vue`, `assets/`, `components/`, `composables/`, `middleware/`, `pages/` y `utils/`. Las 4 importaciones de `~/utils/productSearch` siguen funcionando sin cambios.
+  - Versiones: `.nvmrc` = `26`, `engines.node` = `26.x` y `nuxt` `^4.7.1`.
+  - En `nuxt.config.ts` se quitaron `devServer.host` y el host fijo de ngrok. `nitro.ignore` se conserva hasta F1-T3.
+  - No hizo falta el codemod: con `ssr: false`, 0 usos de `useFetch`/`useAsyncData` y `~` apuntando a `app/`, el cambio quedó en mover carpetas.
+  - `tests/apiNotFound.test.mjs` apunta a `app/pages/login.vue`.
+  - Nueva prueba `tests/e2e/pages.spec.ts`: recorre las 20 páginas como dueño, más el login sin sesión, y falla si la consola registra algún error. Con `E2E_SCREENSHOTS=<dir>` guarda capturas, que usará F1-T2.
+  - Verificación con Node 26.14.0:
+    - `pnpm build` pasa;
+    - `pnpm test:agent` pasa 327/327 con el `jiti` de Nuxt 4;
+    - la línea base de F1-T0 pasa 6/6;
+    - las 20 páginas y el login cargan sin errores de consola;
+    - `pnpm dev` funciona.
+  - El aviso «`css.devSourcemap` is deprecated» viene de `@nuxtjs/tailwindcss` y desaparece con F1-T2.
+  - **Pendiente:** el preview de Vercel y el cambio de versión de Node en Vercel se hacen al publicar. Hoy se trabaja solo en desarrollo.
 
 ### F1-T2 · Tailwind 4 + Nuxt UI 4 + VueUse (D29)
 
@@ -397,6 +412,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |
 | 2026-12-01 | **F1-T0** implementada: fixtures sintéticos por RPC, 6 escenarios de Playwright con resultados conocidos, `pnpm e2e` y job `e2e` en CI. |
 | 2026-11-18 | Se adelanta la línea base, se programa la validación de Node 26 LTS y se precisan las garantías del guard, el pool y las entregas de eventos. |
 | 2026-11-18 | Consolidación: D47 fija `DEFAULT_TENANT_ID`; D48 resuelve la estructura de Layers con `extends` explícito y la eliminación de `nitro.ignore: ['**/modules/**']`; el helper `requireRole` de F0-T9 se reemplaza por `defineApiHandler({ permission })`, que ya debe evaluar las concesiones por usuario cuando existan (D57, Fase 2); `scripts/db.sh` debe poder apuntar a staging (lo necesita la Fase 2). |

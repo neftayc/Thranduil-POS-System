@@ -437,6 +437,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
   - Las permisivas `auth.uid() IS NOT NULL` pasan a `can_access_tenant()`. Las de dueño siguen con `is_owner()`, ya por negocio (T3). Las de combos conservan `auth.uid() = user_id`.
   - `profiles`: lectura del propio perfil y de los miembros del negocio actual; se borra `profiles_update_owner`, sin efecto desde F0.
   - `anon`: sin privilegios en tablas ni secuencias de `public`, y sin `EXECUTE` en sus funciones, tampoco el heredado de `PUBLIC`. Las funciones que lo heredaban se conceden explícitamente a `authenticated`, `service_role` y `app_backend`, salvo las de extensiones. Los privilegios por defecto hacen lo mismo con los objetos futuros.
+- `current_tenant()` y `current_app_user()` pasan a `SECURITY DEFINER`: leen `auth.jwt()` y `auth.uid()`, y `app_backend` no tiene `USAGE` sobre el esquema `auth` (`postgres` no puede concederlo). Lo detectó el test de aislamiento (T8) por el camino `set_config`.
 - Verificado: solo las tablas de plataforma y `outbox_events` quedan sin `tenant_guard`; ninguna política usa `auth.uid() IS NOT NULL`; `anon` no tiene privilegios en tablas ni funciones propias.
 
 ---

@@ -43,6 +43,11 @@ begin
   end loop;
 end $$;
 
+-- Las políticas llaman a current_tenant() y current_app_user(), que leen auth.jwt() y auth.uid(). app_backend no tiene
+-- USAGE sobre el esquema auth (y postgres no puede concederlo): se ejecutan como su dueño. Solo leen variables de sesión.
+alter function public.current_tenant() security definer;
+alter function public.current_app_user() security definer;
+
 drop policy profiles_select on public.profiles;
 drop policy profiles_update_owner on public.profiles;
 create policy profiles_select on public.profiles for select to authenticated

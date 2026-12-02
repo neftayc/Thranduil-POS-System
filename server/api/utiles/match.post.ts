@@ -1,20 +1,12 @@
+import { createError, defineEventHandler, readBody } from 'h3'
 import { requireAccessToken } from '../../utils/auth'
 import { getSupabaseUserClient } from '../../utils/supabase'
 import { matchProductsCore } from '../../utils/aiLogic'
 
 export default defineEventHandler(async (event) => {
-  let token = ''
-  
-  const authHeader = getRequestHeader(event, 'authorization') || ''
-  const internalToken = getRequestHeader(event, 'x-webhook-token') || ''
-  
-  if (internalToken) {
-    token = internalToken
-  } else if (authHeader.startsWith('Bearer ')) {
-    token = authHeader.replace('Bearer ', '')
-  } else {
-    token = await requireAccessToken(event)
-  }
+  // S11: only a verified session, before reading the body or calling OpenAI.
+  // The former `x-webhook-token` / arbitrary `Bearer` bypass served the removed WhatsApp webhook.
+  const token = await requireAccessToken(event)
   
   const supabase = getSupabaseUserClient(token)
   

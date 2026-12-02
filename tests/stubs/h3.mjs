@@ -17,3 +17,5 @@ export const getHeader = (event, name) => event?.headers?.[String(name).toLowerC
 export const defineEventHandler = handler => handler
 export const getQuery = event => event?.query || {}
 export const readBody = async event => event?.body
+export const getRequestHeader = getHeader
+export const readMultipartFormData = async event => event?.multipart || null

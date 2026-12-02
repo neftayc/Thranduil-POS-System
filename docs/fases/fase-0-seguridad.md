@@ -154,6 +154,15 @@ Un PR por tarea. Empezar por F0-T0 y F0-T1a. F0-T1, F0-T3 y F0-T8 consumen el ve
 - **Terminado cuando:**
   - `curl -X POST -H 'x-webhook-token: x' …/api/utiles/match` responde 401;
   - `pages/utiles.vue` sigue analizando fotos y emparejando productos con sesión.
+- **Implementación.**
+  - Las dos rutas llaman a `requireAccessToken(event)` en la primera línea, antes de leer el cuerpo o llamar a OpenAI.
+  - Se eliminó la lectura de `x-webhook-token` y de `Authorization: Bearer`. Solo vale la cookie de sesión verificada (F0-T1a).
+  - Se añadieron imports explícitos de `h3` para probar las rutas fuera de Nuxt.
+  - Pruebas: `tests/utilesRoutes.test.mjs`, incluido en `pnpm test:agent`. Comprueban que el cabecero, el `Bearer` arbitrario y la cookie falsificada responden 401 sin leer el cuerpo.
+  - Verificación local (2026-12-01):
+    - `x-webhook-token: x`, `Bearer falso` y la petición sin cookie responden 401 en las dos rutas;
+    - con sesión de cajero, la petición pasa a la validación del cuerpo (400);
+    - no se ejecutó un análisis ni un emparejamiento completos, para no consumir la clave de OpenAI.
 
 ### F0-T4 · Cerrar el registro público (S3, parte 1)
 
@@ -334,6 +343,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b /tmp/caj.txt "http://localhost:3000/
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F0-T3** implementada: `utiles/analyze-image` y `utiles/match` solo aceptan sesión verificada. Las líneas citadas (`:5-17`) coinciden. |
 | 2026-12-01 | **F0-T2** implementada. Se agrega `server/api/[...].ts` (404 en las rutas `/api` desconocidas) porque la SPA respondía 200 en cualquier ruta. La llamada de `sales.vue` estaba en la línea 1564. |
 | 2026-12-01 | **F0-T1** implementada: autenticación en `/api/school/*` con `requireSessionOrRoleForWrite`. Las referencias de la tarea coinciden con el código. `list-items` no tiene GET y `item-brands` también tiene GET. |
 | 2026-11-23 | **Validación de inicio** contra `main` (`f01aadf`). Todos los archivos citados en T1–T9 existen. F0-T0 ya está en `main` (`94d47f8`). Diferencias: (1) `requireRole`, que usa F0-T9, no existía; se crea en F0-T1a. (2) Vitest llega en F1, así que las pruebas de F0-T1a usan `node:test` + `jiti` como `tests/sellerSessions.test.mjs`, y el stub `tests/stubs/h3.mjs` gana helpers de cookies. (3) 73 archivos del servidor usan los helpers de `server/utils/auth.ts`; F0-T1a conserva sus firmas. Estado: **En curso**. |

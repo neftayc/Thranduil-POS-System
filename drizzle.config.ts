@@ -8,6 +8,5 @@ export default defineConfig({
   out: './.drizzle-pull',
   dbCredentials: { url: process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' },
   schemaFilter: ['public'],
-  // Tables app_backend cannot access (dropped in F1-T18) stay out of the generated schema.
-  tablesFilter: ['!stg_*', '!import_batches', '!whatsapp_sessions']
+  // The legacy stg_*, import_batches and whatsapp_sessions tables were dropped in F1-T18.
 })

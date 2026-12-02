@@ -1,6 +1,6 @@
 # Fase 1 — Cimientos
 
-> Estado: **Validada** (2026-12-01, contra `main` tras la Fase 0) · Detalle: completo (archivo por archivo) · Se trabaja solo en desarrollo.
+> Estado: **Terminada en desarrollo** (2026-12-02) · Validada el 2026-12-01 · Aplazadas por decisión del dueño: T7, T9, T10 y las verificaciones que requieren staging o Vercel.
 
 ## 1. Objetivo y alcance
 
@@ -520,6 +520,45 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - Proteger con el recorrido F1-T0 el reporte `/api/reports/executive-profitability`, su caso de uso y sus componentes `ExecutiveCompositionBar` y `ExecutiveTrendChart`.
 - **Se conservan:** `match_products`, `image_cache`, `match_cache`, `analyzeImageCore` y `matchProductsCore`. Los usa `pages/utiles.vue` (lectura de listas por foto) y se reemplazan en la Fase 8.
 - **Terminado cuando:** el build, los tests y Playwright pasan, y `pnpm db:reset` aplica limpio.
+- **Implementación (2026-12-02).**
+  - Se borraron `result.json` y `data/` (23 archivos), que nada usaba según `grep` sobre `app`, `server`, `layers`, `scripts` y `tests`. `scripts/repair-uom-fifo.mjs` ya no existía.
+  - La migración `20261202044517_borrar_tablas_legadas` borra 8 tablas y el trigger de WhatsApp con su función:
+    - las cuatro tablas que pedía la tarea: `stg_productos_import`, `stg_compras_tania_import`, `stg_compras_ayrampo_import` e `import_batches`;
+    - las tres `stg_*hoja2*` de F0-T7b;
+    - `whatsapp_sessions`.
+  - Antes de borrar se comprobó que ninguna FK, vista ni función las usa. El rollback recrea la estructura vacía; los datos solo se recuperan desde el respaldo D44.
+  - El filtro de esas tablas en `drizzle.config.ts` ya no hace falta.
+  - Verificación local:
+    - el rollback recrea las 8 tablas sin acceso para `anon`, y la migración reaplicada las borra;
+    - `supabase db reset --local` aplica limpio con el seed, y `db lint` no da errores;
+    - con `DATABASE_URL`: lint 0 errores, typecheck, depcruise y 470 pruebas;
+    - build y E2E 11/11, incluido el reporte ejecutivo;
+    - `security:sweep`: 90 rutas, 0 abiertas.
+
+## 9. Cierre de la fase (2026-12-02)
+
+**Hecho en desarrollo (ramas integradas en orden por PR):** T0, T1, T2, T3, T4, T5, T6, T11, T12, T13, T14, T15, T16, T17 y T18. Lo que cada tarea hizo está en su bloque «Implementación».
+
+**Estado verificado del conjunto** (rama de T18, que integra todas):
+- **Calidad:** lint con 0 errores; typecheck estricto en `layers/` y `shared/`; dependency-cruiser sin violaciones.
+- **Pruebas:** 470 en Vitest con base local.
+- **E2E:** 11/11 (línea base, páginas, y sesión y menú por rol).
+- **Seguridad:** `security:sweep`, 0 rutas abiertas.
+
+**Correcciones al plan descubiertas al ejecutar:**
+- `nitro.ignore` debe ser `['modules/**']`, no `['server/modules/**']` (T3).
+- El formato de dinero necesita el espacio duro (T17).
+- `h3`, `vue` y `@types/node` deben ser dependencias directas para las reglas de capas y el typecheck (T13, T16).
+- Los worktrees de agentes viven en `.claude/worktrees/` y todas las herramientas los excluyen.
+
+**Pendiente, por la decisión de trabajar solo en desarrollo:**
+- T7 (staging), T9 (Sentry) y T10 (Renovate).
+- Preview de Vercel con Node 26 (T1).
+- Medir el pooler con concurrencia en staging (T14).
+- Secretos del outbox en el Vault de cada entorno, el bypass del preview y conectar la alerta a un monitor (T15).
+- Publicar las migraciones de F0 y F1 con respaldo previo (D44).
+
+**Siguiente:** la Fase 2 (multi-negocio) espera la indicación del dueño antes de empezar su validación.
 
 ## 5. Cómo verificar
 
@@ -556,6 +595,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T18** implementada y **Fase 1 terminada en desarrollo** (sección 9). Se borran 8 tablas legadas, `data/` y `result.json`. |
 | 2026-12-02 | **F1-T15** implementada: outbox transaccional con entregas por suscriptor, despachador con reclamo atómico, ruta `/api/internal/outbox/dispatch` con secreto, job `pg_cron` cada minuto y alerta de pendientes. |
 | 2026-12-02 | **F1-T11** implementada: `AGENTS.md` ampliado (capas, idioma, estructura, comandos, D37/D38/D44) y `docs/plantillas/` con seis plantillas; probadas con un caso de uso de ejemplo (`pingTenant`) que pasó lint, typecheck, depcruise, test y build sin correcciones de forma y se eliminó después. |
 | 2026-12-02 | **F1-T14** implementada: rol `app_backend` (sin bypass, política temporal `app_backend_all`), Drizzle + postgres.js, `UnitOfWork` y `uow` en `defineApiHandler`; pruebas de atomicidad y de aislamiento RLS. |

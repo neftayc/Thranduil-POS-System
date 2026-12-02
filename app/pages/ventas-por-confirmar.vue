@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner-or-manager'] })
+definePageMeta({ middleware: ['owner-or-manager'], permission: 'sales.approve' })
 
 type Option = { product_id: string; name: string }
 type CaseLine = {
@@ -36,7 +36,7 @@ const listMessage = ref('')
 const edits = reactive<Record<string, Edit>>({})
 let lineKey = 0
 
-const money = (value: number | null | undefined) => (value === null || value === undefined ? '—' : `S/ ${Number(value).toFixed(2)}`)
+const money = (value: number | null | undefined) => (value === null || value === undefined ? '—' : formatMoney(value))
 const formatDate = (iso: string) => new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })
 const hoursLeft = (iso: string) => {
   const hours = (new Date(iso).getTime() - Date.now()) / 3_600_000

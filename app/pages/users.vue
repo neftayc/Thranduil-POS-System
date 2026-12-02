@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'] })
+definePageMeta({ middleware: ['owner'], permission: 'users.manage' })
 
 const users = ref<any[]>([])
 const message = ref('')

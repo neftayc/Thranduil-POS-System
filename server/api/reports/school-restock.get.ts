@@ -2,6 +2,7 @@ import { createError, defineEventHandler, getQuery } from 'h3'
 
 import { requireRole } from '../../utils/auth'
 import { getSupabaseAdminClient } from '../../utils/supabase'
+import { toNumber } from '../../../layers/core/server/shared/domain/num'
 
 type PriorityLevel = 'critica' | 'alta' | 'media' | 'baja'
 
@@ -61,11 +62,6 @@ const clampNumber = (
   const bounded = Math.min(max, Math.max(min, parsed))
   const factor = 10 ** decimals
   return Math.round(bounded * factor) / factor
-}
-
-const toNumber = (value: unknown) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
 }
 
 const round = (value: number, decimals = 2) => {

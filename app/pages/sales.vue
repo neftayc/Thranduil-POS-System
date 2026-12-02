@@ -54,7 +54,7 @@ const productUoms = ref<
 const customers = ref<any[]>([]);
 const customerGroups = ref<Array<{ code: string; label: string }>>([]);
 const paymentMethods = ref<Array<{ code: string; label: string }>>([]);
-const userRole = ref("");
+const session = useSessionStore();
 const query = ref("");
 const activeProductFilter = ref<ProductFilterKey>("todo");
 const cart = ref<CartItem[]>([]);
@@ -181,7 +181,7 @@ const formatHistoryUnit = (item: any) => {
 
 const formatHistoryPrice = (item: any) => {
   const val = item.price_unit_uom || item.price_unit || 0;
-  return toNumber(val).toFixed(2);
+  return formatMoney(val);
 };
 
 const selectedCustomer = computed(() =>
@@ -226,10 +226,7 @@ const checkoutMessageIsError = computed(() => {
   ].some((part) => text.includes(part));
 });
 
-const canUseManualDiscount = computed(() => {
-  const role = String(userRole.value || "").toLowerCase();
-  return role === "owner" || role === "manager";
-});
+const canUseManualDiscount = computed(() => session.can("sales.manual_discount"));
 
 const defaultPaymentMethods = () => [
   { code: "efectivo", label: "Efectivo" },
@@ -260,11 +257,6 @@ const isOrdersBackendMissing = (error: any) => {
     (text.includes("relation") && text.includes("does not exist")) ||
     (text.includes("function") && text.includes("does not exist"))
   );
-};
-
-const toNumber = (value: any, fallback = 0) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
 };
 
 const round4 = (value: any) => Number(toNumber(value, 0).toFixed(4));
@@ -359,7 +351,6 @@ const formatUnitLabel = (value: string) => {
   return unit ? unit.charAt(0).toUpperCase() + unit.slice(1) : "Unidad";
 };
 
-const formatOrderMoney = (value: any) => `S/ ${toNumber(value, 0).toFixed(2)}`;
 
 const getProductById = (productId: string) =>
   products.value.find((item) => item.id === productId);
@@ -1055,18 +1046,8 @@ const handlePosHotkeys = (event: KeyboardEvent) => {
   }
 };
 
-const loadSessionRole = async () => {
-  try {
-    const { role } = await $fetch<{ role: string }>("/api/auth/me");
-    userRole.value = String(role || "cashier");
-  } catch {
-    userRole.value = "";
-  }
-};
-
 const loadData = async () => {
   message.value = "";
-  await loadSessionRole();
 
   let conversions: any[] = [];
   let paymentData: any[] = [];
@@ -1850,7 +1831,7 @@ onBeforeUnmount(() => {
               {{ product.name }}
             </p>
             <p class="mt-1 text-3xl leading-none text-indigo-600">
-              {{ formatOrderMoney(product.sale_price) }}
+              {{ formatMoney(product.sale_price) }}
             </p>
           </button>
 
@@ -1926,7 +1907,7 @@ onBeforeUnmount(() => {
                 @dblclick="startEditingPrice(index)"
               >
                 {{
-                  formatOrderMoney(
+                  formatMoney(
                     Number(item.qty || 0) * Number(item.price_unit || 0),
                   )
                 }}
@@ -1963,13 +1944,13 @@ onBeforeUnmount(() => {
             class="flex items-center justify-between text-sm font-bold text-slate-500"
           >
             <span>Subtotal</span>
-            <span>{{ formatOrderMoney(total) }}</span>
+            <span>{{ formatMoney(total) }}</span>
           </div>
           <div
             class="flex items-center justify-between text-[2rem] font-black text-slate-900"
           >
             <span>Total</span>
-            <span>{{ formatOrderMoney(total) }}</span>
+            <span>{{ formatMoney(total) }}</span>
           </div>
 
           <div
@@ -2041,7 +2022,7 @@ onBeforeUnmount(() => {
               Ingresos
             </p>
             <p class="mt-1 text-3xl font-bold text-emerald-600">
-              S/ {{ totalRevenue.toFixed(2) }}
+              {{ formatMoney(totalRevenue) }}
             </p>
           </div>
         </div>
@@ -2106,7 +2087,7 @@ onBeforeUnmount(() => {
                 <td
                   class="px-8 py-5 text-right text-sm font-bold text-emerald-600"
                 >
-                  S/ {{ Number(sale.total || 0).toFixed(2) }}
+                  {{ formatMoney(Number(sale.total || 0)) }}
                 </td>
                 <td class="px-8 py-5 text-center">
                   <button
@@ -2182,7 +2163,7 @@ onBeforeUnmount(() => {
                 {{ sale.name }}
               </p>
               <span class="text-sm font-bold text-indigo-600">
-                {{ formatOrderMoney(heldSaleTotal(sale)) }}
+                {{ formatMoney(heldSaleTotal(sale)) }}
               </span>
             </div>
             <p class="mb-1 text-xs text-slate-500">
@@ -2244,12 +2225,12 @@ onBeforeUnmount(() => {
                 </p>
                 <p class="text-xs text-slate-500">
                   {{ Number(item.qty).toFixed(2) }} x
-                  {{ formatOrderMoney(item.price_unit) }}
+                  {{ formatMoney(item.price_unit) }}
                 </p>
               </div>
               <p class="text-sm font-bold text-slate-900">
                 {{
-                  formatOrderMoney(
+                  formatMoney(
                     Number(item.qty || 0) * Number(item.price_unit || 0),
                   )
                 }}
@@ -2278,7 +2259,7 @@ onBeforeUnmount(() => {
             >
               <span>Total</span>
               <span>{{
-                formatOrderMoney(heldSaleTotal(selectedHeldSale))
+                formatMoney(heldSaleTotal(selectedHeldSale))
               }}</span>
             </div>
 
@@ -2344,7 +2325,7 @@ onBeforeUnmount(() => {
             Ingreso total
           </p>
           <p class="mt-1 text-3xl font-bold text-emerald-600">
-            S/ {{ totalRevenue.toFixed(2) }}
+            {{ formatMoney(totalRevenue) }}
           </p>
         </article>
         <article
@@ -2354,7 +2335,7 @@ onBeforeUnmount(() => {
             Ticket promedio
           </p>
           <p class="mt-1 text-3xl font-bold text-indigo-600">
-            S/ {{ averageTicket.toFixed(2) }}
+            {{ formatMoney(averageTicket) }}
           </p>
         </article>
       </section>
@@ -2384,7 +2365,7 @@ onBeforeUnmount(() => {
                   <p class="text-xs text-slate-500">{{ row.count }} ventas</p>
                 </div>
                 <p class="text-sm font-bold text-emerald-600">
-                  S/ {{ row.total.toFixed(2) }}
+                  {{ formatMoney(row.total) }}
                 </p>
               </article>
             </div>
@@ -2425,7 +2406,7 @@ onBeforeUnmount(() => {
                   </p>
                 </div>
                 <p class="shrink-0 text-sm font-bold text-indigo-600">
-                  S/ {{ product.total.toFixed(2) }}
+                  {{ formatMoney(product.total) }}
                 </p>
               </article>
             </div>
@@ -2553,12 +2534,12 @@ onBeforeUnmount(() => {
                     <td
                       class="px-4 py-3 text-right font-mono text-slate-400 sm:px-6"
                     >
-                      S/ {{ formatHistoryPrice(item) }}
+                      {{ formatHistoryPrice(item) }}
                     </td>
                     <td
                       class="px-4 py-3 text-right font-semibold text-emerald-600 sm:px-6"
                     >
-                      S/ {{ Number(item.total).toFixed(2) }}
+                      {{ formatMoney(Number(item.total)) }}
                     </td>
                   </tr>
                 </tbody>
@@ -2575,7 +2556,7 @@ onBeforeUnmount(() => {
             <div class="w-full text-left sm:w-auto sm:text-right">
               <span class="mr-3 text-sm text-slate-400">Total Venta:</span>
               <span class="text-xl font-bold text-indigo-600">
-                S/ {{ Number(selectedSale?.total || 0).toFixed(2) }}
+                {{ formatMoney(Number(selectedSale?.total || 0)) }}
               </span>
             </div>
           </div>

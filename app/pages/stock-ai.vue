@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Compra Escolar: owner or manager (purchases.register, §10.1); the APIs enforce it too.
-definePageMeta({ middleware: ["owner-or-manager"] });
+definePageMeta({ middleware: ['owner-or-manager'], permission: 'purchases.register' });
 type PriorityLevel = 'critica' | 'alta' | 'media' | 'baja'
 
 type RestockRecommendation = {
@@ -144,19 +144,11 @@ const setTab = async (tab: StockAiTab) => {
   await router.replace({ query })
 }
 
-const moneyFormatter = new Intl.NumberFormat('es-PE', {
-  style: 'currency',
-  currency: 'PEN',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-})
-
 const numberFormatter = new Intl.NumberFormat('es-PE', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2
 })
 
-const formatMoney = (value: number) => moneyFormatter.format(Number(value || 0))
 const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
 const toInt = (value: unknown, fallback = 1) => {
   const num = Number(value)

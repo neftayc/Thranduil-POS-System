@@ -355,6 +355,13 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - serialización a cadena para `numeric`;
   - `Quantity` con hasta 3 decimales (metros, kilos).
 - **Terminado cuando:** los tests cubren `0.1 + 0.2`, el redondeo de IGV por línea frente a por total y las cantidades fraccionadas.
+- **Implementación (2026-12-02).**
+  - `Money` (`layers/core/server/shared/domain/money.ts`): inmutable, moneda `'PEN'` por defecto; mezclar monedas lanza `TypeError`. API: `of`, `fromNumeric` (cadena sin pasar por float), `zero`, `plus`, `minus`, `times(Quantity | factor)`, `negate`, `round()` (2 decimales, half-up), `lineAmount(qty)`, `lineTax(tasa, incluyeIgv)` → `{ net, tax, gross }`, `equals`/`lessThan`/`greaterThan`(`OrEqual`), `isZero`/`isNegative`/`isPositive`, `toNumericString()`.
+  - Totales (D56): `Money.sumRounded(líneas)` suma importes redondeados por línea; `Money.sumThenRound(líneas)` es el método histórico, solo para comparar.
+  - `Quantity` (`quantity.ts`): hasta 3 decimales (más lanza `RangeError`); sin negativos salvo `{ allowNegative: true }`; `of`, `zero`, `plus`, `minus`, `convert(factor)` (half-up a 3 decimales), comparaciones, `toNumericString()`.
+  - `shared/schemas/money.ts`: `moneySchema` y `quantitySchema` (zod; aceptan cadena o número y devuelven `Money`/`Quantity`).
+  - Dependencias: `big.js`, `@types/big.js`; `vitest` como devDependency provisional hasta unirse con T4. 23 pruebas en `tests/unit/shared/`.
+  - Desvío: la rama base no contenía `layers/` ni `shared/` (T1–T3 no integradas); se crearon las carpetas necesarias.
 
 ### F1-T13 · Guard global + `defineApiHandler` + permisos
 
@@ -380,6 +387,16 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - **Terminado cuando:**
   - un test recorre **todas** las rutas de `server/api` y `layers/**/server/api` sin cookie y solo las de la lista blanca no responden 401;
   - el test vive en `tests/integration/guard.test.ts` y corre en CI.
+- **Implementación (2026-12-02).**
+  - `permissions.ts`: la matriz §10.1 como datos (`ROLE_PERMISSIONS`), `can(role, permission, granted?)` y `effectivePermissions` (rol ∪ concesiones D57, hoy vacías). Un rol desconocido no obtiene nada. `errors.ts`: `DomainError` con `ValidationError` (400), `ForbiddenError` (403), `NotFoundError` (404) y `ConflictError` (409).
+  - `guard.ts` (middleware de `layers/core`) usa `requireSession` y `getUserRole` de `server/utils/auth.ts`, así que la identidad verificada es la misma que cachea `event.context` y las rutas no la vuelven a verificar. Carga `user`, `role` y `tenantId = DEFAULT_TENANT_ID`.
+  - Lista blanca por **ruta exacta**, sin prefijos (`guardPolicy.ts`): una subruta nueva queda protegida hasta que se agregue a propósito. Se normaliza la consulta, el `/` final y las barras duplicadas; no se decodifica el `%`, de modo que una variante codificada no coincide con ninguna ruta y se rechaza.
+  - **Rutas `/api` desconocidas: 401 sin sesión** (no 404), para no revelar qué rutas existen. Con sesión llegan al catch-all y responden 404. Páginas y `_nuxt` no se tocan.
+  - Los rechazos del guard llevan `data.source = 'guard'`; así el test distingue el 401 del guard del 401 propio de las rutas de la lista blanca (credencial del conector).
+  - `GUARD_ENFORCE=false` solo registra con `console.warn` y deja pasar; por defecto se aplica.
+  - `defineApiHandler({ permission, body?, query? }, fn)`: permiso antes de leer el cuerpo, validación con zod (400), errores de dominio a 400/403/404/409 con su mensaje, errores HTTP existentes sin cambios y cualquier otro como 500 genérico (se registra, no se expone). `uow` queda como hueco documentado para F1-T14. Aún no se migra ninguna ruta: `requireRole` sigue vigente.
+  - `context.d.ts` tipa `event.context`; `auth.ts` pierde su tipo local `AuthContext` y sus casts, sin cambio de comportamiento.
+  - Pruebas: `tests/unit/permissions.test.ts` (67) y `tests/integration/guard.test.ts` (7; recorre las rutas del disco; se omite sin `GUARD_BASE_URL`). Para correrla: `pnpm build`, `PORT=3200 node .output/server/index.mjs` con el `.env` y `GUARD_BASE_URL=http://localhost:3200 pnpm exec vitest run tests/integration/guard.test.ts`.
 
 ### F1-T14 · Rol `app_backend` + Drizzle + `UnitOfWork` (D37)
 
@@ -408,6 +425,14 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - **Terminado cuando:**
   - un test de integración ejecuta una transacción que escribe dos filas y falla a la mitad, y no queda ninguna;
   - con una política restrictiva de prueba, `app_backend` carece de `BYPASSRLS`, no es dueño de la tabla y no puede leer la fila excluida. Comprobar el resultado de la consulta bajo ese rol.
+- **Implementación (2026-12-02).**
+  - Migración `20261202042312_crear_rol_app_backend` (rollback en `supabase/rollbacks/`): rol `LOGIN NOBYPASSRLS NOINHERIT` sin contraseña; DML sobre las tablas y SELECT sobre la vista `product_catalog`; USAGE y SELECT sobre secuencias; EXECUTE sobre las funciones; política temporal `app_backend_all` (`USING true`) en las 39 tablas con RLS que recibe. Quedan fuera `stg_*`, `import_batches` y `whatsapp_sessions` (sin permisos; se borran en F1-T18).
+  - Tablas futuras: `ALTER DEFAULT PRIVILEGES FOR ROLE postgres` concede DML, secuencias y funciones, pero **la política no se crea sola**: cada migración que cree una tabla con RLS debe añadir su política `app_backend_all` (o la de `tenant_id` desde la Fase 2).
+  - Contraseña por entorno (nunca en Git ni en la migración): `ALTER ROLE app_backend PASSWORD '…';` ejecutado a mano con el usuario `postgres`. Local: `psql postgresql://postgres:postgres@127.0.0.1:54322/postgres` y poner la clave en el `.env` ignorado (`DATABASE_URL=postgresql://app_backend:<clave>@127.0.0.1:54322/postgres`). Staging y producción: SQL editor o `psql` con la clave de administración y la `DATABASE_URL` solo en Vercel, con el pooler en modo transacción (puerto 6543) y usuario `app_backend.<project-ref>`. Se rota repitiendo el `ALTER ROLE` y actualizando Vercel.
+  - `drizzle-orm`, `postgres` y `drizzle-kit` (dev). `pnpm db:schema` ejecuta `drizzle-kit pull` y `scripts/db-schema-finish.sh`, que escribe `db/schema.ts` con cabecera de «generado» y apunta las FK a `auth.users` a `authUsers` de `drizzle-orm/supabase` (drizzle-kit no emite el esquema `auth`). `schema.ts` queda excluido de ESLint y no se edita a mano. `drizzle.config.ts` solo sirve para ese comando (D37: sin migraciones de Drizzle).
+  - `db/client.ts`: postgres.js creado una vez por instancia y de forma perezosa, `prepare: false`, `max: 1`, TLS salvo hosts locales. `unitOfWork.ts`: `createUnitOfWork(getDb).run(ctx, fn)` con `set_config` local a la transacción. `defineApiHandler` expone `uow.run(fn)` ya ligado al negocio y al usuario de la petición (no conecta hasta que se usa); ninguna ruta existente se migra.
+  - Pruebas (se omiten sin `DATABASE_URL`): `tests/integration/unitOfWork.test.ts` (4) y `tests/isolation/appBackendRls.test.ts` (6), con tabla y política de prueba creadas y borradas por la propia prueba. `vitest.config.ts` incluye `tests/isolation` en el proyecto `integration`. Correr con `DATABASE_URL` del `.env` local: `set -a; . ./.env; set +a; pnpm test`.
+  - Pendiente: medir esperas y conexiones con peticiones concurrentes en staging antes de subir `max`.
 
 ### F1-T15 · Outbox + despacho con `pg_cron` (D23)
 
@@ -435,6 +460,17 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `/api/auth/me` (`server/api/auth/me.get.ts`) agrega `permissions` a la respuesta.
   - El menú de `app.vue` se filtra por permisos. Así se resuelve el ítem «Compra Escolar» visible para cajeros (Fase 0, F0-T6).
 - **Terminado cuando:** se navega por la app con una sola llamada a `/api/auth/me` por carga, y el menú cambia según el rol.
+- **Implementación (2026-12-02).**
+  - Nuevos: `stores/session.ts` (`user`, `role`, `permissions`, `tenantId`, `load()`, `can()`, `reset()`), `stores/modules.ts` (vacío hasta la Fase 8: `enabled` e `isEnabled`) y `tests/unit/sessionStore.test.ts` (15 casos con `$fetch` simulado). Dependencias: `pinia`, `@pinia/nuxt` y `vue` (el store importa `vue`; pnpm no lo resuelve sin declararlo). Módulo registrado en `nuxt.config.ts`.
+  - `/api/auth/me` devuelve `permissions` (de `effectivePermissions(role)`, sin concesiones por usuario, D57) y `tenantId` (`DEFAULT_TENANT_ID` hasta la Fase 2).
+  - `load()` hace una sola petición aunque haya llamadas concurrentes y no vuelve a pedir tras un éxito. Los fallos no se guardan: 401/403 → login; 503 o red → `error.vue` con «Reintentar», que vuelve a pedir. `reset()` se llama al salir y al entrar a `/login` (así un login posterior no reutiliza la sesión anterior).
+  - Los middlewares usan `checkAccess(permiso)` (`app/utils/sessionGuard.ts`). `owner` y `owner-or-manager` leen el permiso de `definePageMeta({ permission })` y, si falta, usan `settings.manage` y `purchases.register` respectivamente. Sin el permiso redirigen a `/`, como antes.
+  - Permiso por página: `maintenance` → `settings.manage`; `pricing` → `pricing.edit`; `product-profitability`, `executive-profitability` y `financial-summary` → `reports.costs`; `users` → `users.manage`; `stock-ai` → `purchases.register`; `ventas-por-confirmar` → `sales.approve`.
+  - Permiso por ítem de menú (sin cambiar lo que ve cada rol): Caja y TPV `sales.register`; Útiles, Combos, Compras, Productos y Proveedores `products.view`; Inventario `inventory.count`; Clientes `customers.edit`; Dashboard sin permiso; Compra Escolar `purchases.register`; Ventas por confirmar `sales.approve`; Rentabilidad, Resumen financiero y Reporte ejecutivo `reports.costs`; Reglas de venta `pricing.edit`; Listas Escolares y Mantenimiento `settings.manage`; Usuarios `users.manage`. Compras y Proveedores siguen visibles para el cajero (solo lectura) y por eso piden `products.view` y no `purchases.register` ni `suppliers.edit`.
+  - `useSessionRole` se apoya en el store (`canManage` = `can('products.edit')`, owner y manager) y ya no llama a la API. `sales.vue` deja de pedir `/api/auth/me` y usa `can('sales.manual_discount')`; `app.vue` lee usuario y rol del store y el botón Salir llama a `session.reset()`.
+  - Tipos: el store declara `$fetch` en el módulo porque `pnpm typecheck` usa el proyecto servidor de Nuxt, que no trae los auto-imports de la app; así el store queda bajo el chequeo estricto sin incluir el proyecto app. Los middlewares y las páginas siguen en `typecheck:all` (informativo).
+  - Observado, fuera de alcance: `/school-lists` no tiene middleware (solo el menú la oculta al encargado); queda para la matriz de rutas de la Fase 2.
+  - Pendiente de la integración: comprobar con Playwright una sola llamada a `/api/auth/me` por carga y el menú por rol.
 
 ### F1-T17 · Formato común
 
@@ -442,9 +478,19 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
   - `layers/core/app/utils/format.ts` (`formatMoney`, `formatNumber`, `formatDate` según `tenant_settings`; hasta la Fase 2, PEN y `America/Lima` como constantes);
   - `layers/core/server/shared/domain/num.ts` (`toNumber` para el código actual).
 - **Pasos:**
-  - Reemplazar las copias locales de formato de dinero en las 17 páginas y componentes que hoy usan `formatMoney`, `moneyFormatter` o `toFixed(2)`. Detectados con `grep` en `pages/` y `components/`; entre ellos `sales.vue`, `inventory.vue`, `utiles.vue` y `products.vue`.
-  - Reemplazar las 12 copias de `toNumber` en el servidor (`suppliers/quotes/*` ×5, `reports/*-restock`, `school/stock-analysis`, `inventory/infra`, `reports/*`).
+  - Reemplazar las copias locales de formato de dinero en los archivos de `app/pages` y `app/components` que hoy usan (11 con copia local de `formatMoney`/`moneyFormatter`, más los que imprimen dinero con `toFixed(2)`) `formatMoney`, `moneyFormatter` o `toFixed(2)`. Detectados con `grep` en `pages/` y `components/`; entre ellos `sales.vue`, `inventory.vue`, `utiles.vue` y `products.vue`.
+  - Reemplazar las 9 copias de `toNumber` en el servidor (`suppliers/quotes/*` ×5, `reports/*-restock`, `school/stock-analysis`, `inventory/infra`, `reports/*`).
 - **Terminado cuando:** `grep` no encuentra definiciones locales de esas funciones, y las capturas de Playwright no muestran cambios de formato salvo las unificaciones esperadas (p. ej. `S/ 1,234.50` en todas las páginas).
+- **Implementación (2026-12-02).**
+  - Nuevos: `layers/core/app/utils/format.ts` (`formatMoney`, `formatNumber`, `formatDate`, `formatDateTime`, `toNumber` de cliente; `es-PE`/`PEN`/`America/Lima` como constantes y opciones por llamada), `layers/core/server/shared/domain/num.ts` (`toNumber`) y pruebas Vitest `tests/unit/format.test.ts` y `tests/unit/num.test.ts` (16 casos).
+  - Servidor: 9 copias de `toNumber` reemplazadas (`suppliers/quotes/*` ×5, `reports/sales-restock`, `reports/school-restock`, `inventory/infra`, `reports/infra`) con import relativo. Las 9 eran idénticas (`Number(v)`, no finito → fallback, 0 por defecto), así que se conserva esa semántica; no se parsean comas decimales.
+  - Cliente: se borraron `moneyFormatter`/`formatMoney` de `index`, `combos`, `financial-summary`, `product-profitability`, `stock-ai`, `executive-profitability`, `inventory`, `utiles`, `QuotesView` y `SalesSuggestedView`; `formatOrderMoney` (`sales`) y `money` (`ventas-por-confirmar`) usan `formatMoney`. Los `toFixed(2)` de presentación en `sales`, `purchases`, `products`, `utiles` y `pricing` pasan a `formatMoney`. También se retiraron las copias cliente de `toNumber` en `sales`, `purchases` y `combos`.
+  - No se tocaron `toFixed` de cálculo ni de payloads (`round2`, `roundMoney`, `Number(x.toFixed(n))`), cantidades ni porcentajes. `ExecutiveCompositionBar` conserva su prop `formatMoney` (recibe la función común).
+  - **Cambios visibles:** (1) el símbolo siempre se separa con espacio normal (antes las páginas con `Intl` usaban espacio duro); (2) las pantallas con `S/ {{ x.toFixed(2) }}` ahora agrupan miles (`S/ 1,234.50` en lugar de `S/ 1234.50`) y los importes negativos salen `-S/ 5.00`; (3) `utiles` ya no muestra `NaN` si el valor es nulo (muestra `S/ 0.00`); (4) en el historial de ventas el precio unitario ahora lleva `S/` y separadores.
+  - Pendiente de la integración: comparar capturas con Playwright.
+- **Integración (2026-12-02).** Con el espacio normal tras `S/`, las tarjetas estrechas de `/financial-summary` partían «S/ 254.00» en dos líneas. `formatMoney` vuelve a usar el espacio duro (U+00A0) que pone `Intl`.
+  - Capturas contra F1-T2 (misma base sembrada): productos 0.50 %, ventas 0.39 % y compras 0.15 %, que son las unificaciones esperadas (símbolo y miles en costos y precios). El resto, 0.00 %.
+  - La línea base E2E pasa 6/6 y las páginas 2/2.
 
 ### F1-T18 · Borrar código muerto (arquitectura §16)
 
@@ -493,6 +539,11 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T14** implementada: rol `app_backend` (sin bypass, política temporal `app_backend_all`), Drizzle + postgres.js, `UnitOfWork` y `uow` en `defineApiHandler`; pruebas de atomicidad y de aislamiento RLS. |
+| 2026-12-02 | **F1-T16** implementada: stores Pinia de sesión y módulos; los middlewares cargan la sesión una vez y deciden con `can(permiso)`; `/api/auth/me` devuelve `permissions` y `tenantId`; el menú se filtra por permisos. Se añade `vue` como dependencia directa. |
+| 2026-12-02 | **F1-T13** implementada: guard global con lista blanca exacta, `defineApiHandler`, matriz de permisos y errores de dominio. Las rutas `/api` desconocidas responden 401 sin sesión. |
+| 2026-12-02 | **F1-T17** implementada: formato común (`format.ts`, `num.ts`); 9 copias de `toNumber` en el servidor y las copias de dinero del cliente reemplazadas. Conteos corregidos: 9 en el servidor, 11 archivos con copia local en el cliente. |
+| 2026-12-02 | **F1-T12** implementada: `Money` y `Quantity` sobre big.js, esquemas zod y 23 pruebas; IGV por línea (D56) frente al método histórico. |
 | 2026-12-02 | **F1-T5** implementada: ESLint (bloqueante solo en `layers/`/`shared/`), `vue-tsc` estricto sobre `tsconfig.layers.json`, `dependency-cruiser` con las reglas de capas y los tres pasos en el job `app` de CI; `typecheck:all` informativo. El aviso `css.devSourcemap` viene de `@nuxt/vite-builder` 4.7.1. |
 | 2026-12-02 | **F1-T4** implementada: Vitest 5 con `projects` `unit` e `integration`, 327 pruebas antes y después; sin `jiti` ni `@nuxt/test-utils`; `test:agent` queda como alias de `test`. |
 | 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |

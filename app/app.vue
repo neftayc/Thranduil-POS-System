@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import type { Permission } from "../layers/core/server/shared/domain/permissions";
+
 const route = useRoute();
+const session = useSessionStore();
 
 type NavGroup = "operacion" | "gestion";
 type NavItem = {
@@ -7,12 +10,14 @@ type NavItem = {
   label: string;
   hint: string;
   group: NavGroup;
+  // Permission the item requires (§10.1); omitted = visible to every signed-in user.
+  permission?: Permission;
 };
 
 const brandName = "THRANDUIL";
 
-const userEmail = ref("");
-const userRole = ref("");
+const userEmail = computed(() => session.user?.email || "");
+const userRole = computed(() => session.role);
 const mobileMenuOpen = ref(false);
 const settingsOpen = ref(false);
 const accountMenuOpen = ref(false);
@@ -33,115 +38,130 @@ const navItems = computed<NavItem[]>(() => {
     },
     {
       to: "/sales",
+      permission: "sales.register",
       label: "Caja y TPV",
       hint: "Venta directa en caja",
       group: "operacion",
     },
     {
       to: "/utiles",
+      permission: "products.view",
       label: "Útiles",
       hint: "Pedidos escolares inteligentes",
       group: "operacion",
     },
     {
       to: "/combos",
+      permission: "products.view",
       label: "Combos",
       hint: "Planifica combos por stock",
       group: "operacion",
     },
     {
       to: "/purchases",
+      permission: "products.view",
       label: "Compras",
       hint: "Ingreso de mercaderia",
       group: "operacion",
     },
     {
       to: "/inventory",
+      permission: "inventory.count",
       label: "Inventario",
       hint: "Control de stock",
       group: "operacion",
     },
     {
       to: "/products",
+      permission: "products.view",
       label: "Productos",
       hint: "Catalogo y precios",
       group: "operacion",
     },
     {
       to: "/customers",
+      permission: "customers.edit",
       label: "Clientes",
       hint: "Base comercial",
       group: "gestion",
     },
     {
       to: "/suppliers",
+      permission: "products.view",
       label: "Proveedores",
       hint: "Contactos de compra",
       group: "gestion",
     },
   ];
 
-  if (userRole.value === "owner" || userRole.value === "manager") {
-    base.push({
+  // Pages that used to be shown by role; each now declares the permission it needs.
+  base.push(
+    {
       to: "/stock-ai",
       label: "Compra Escolar",
       hint: "Reporte de compra urgente por stock",
       group: "operacion",
-    });
-    base.push({
+      permission: "purchases.register",
+    },
+    {
       to: "/ventas-por-confirmar",
       label: "Ventas por confirmar",
       hint: "Revisa lo que dejó el agente de voz",
       group: "operacion",
-    });
-  }
-
-  if (userRole.value === "owner") {
-    base.push({
+      permission: "sales.approve",
+    },
+    {
       to: "/product-profitability",
       label: "Rentabilidad",
       hint: "Compras y ventas por producto",
       group: "gestion",
-    });
-    base.push({
+      permission: "reports.costs",
+    },
+    {
       to: "/financial-summary",
       label: "Resumen financiero",
       hint: "Totales de compras, ventas y ganancia",
       group: "gestion",
-    });
-    base.push({
+      permission: "reports.costs",
+    },
+    {
       to: "/executive-profitability",
       label: "Reporte ejecutivo",
       hint: "Semanas, meses, anos y total",
       group: "gestion",
-    });
-    base.push({
+      permission: "reports.costs",
+    },
+    {
       to: "/pricing",
       label: "Reglas de venta",
       hint: "Mayorista y promos",
       group: "gestion",
-    });
-    base.push({
+      permission: "pricing.edit",
+    },
+    {
       to: "/school-lists",
       label: "Listas Escolares",
       hint: "Colegios, grados y útiles",
       group: "gestion",
-    });
-    base.push({
+      permission: "settings.manage",
+    },
+    {
       to: "/maintenance",
       label: "Mantenimiento",
       hint: "Variables globales",
       group: "gestion",
-    });
-    base.push({
+      permission: "settings.manage",
+    },
+    {
       to: "/users",
       label: "Usuarios",
       hint: "Roles y accesos",
       group: "gestion",
-    });
-  }
+      permission: "users.manage",
+    },
+  );
 
-  return base;
+  return base.filter((item) => !item.permission || session.can(item.permission));
 });
 
 const operationItems = computed(() =>
@@ -268,20 +288,6 @@ const openSettings = () => {
   settingsOpen.value = true;
 };
 
-const loadSession = async () => {
-  try {
-    const { user, role } = await $fetch<{
-      user: { email: string | null };
-      role: string;
-    }>("/api/auth/me");
-    userEmail.value = user?.email || "";
-    userRole.value = role || "";
-  } catch {
-    userEmail.value = "";
-    userRole.value = "";
-  }
-};
-
 const signOut = async () => {
   accountMenuOpen.value = false;
   // The server clears the cookies even if Supabase does not confirm the revocation.
@@ -294,6 +300,7 @@ const signOut = async () => {
     window.alert("No se pudo contactar al servidor. Vuelve a intentar cerrar sesión.");
     return;
   }
+  session.reset();
   await navigateTo("/login");
 };
 
@@ -323,7 +330,8 @@ watch(
   () => route.path,
   (path) => {
     if (PUBLIC_PAGES.has(path)) return;
-    loadSession();
+    // Normally already loaded by the global middleware; shares its request otherwise.
+    void session.load();
   },
   { immediate: true },
 );

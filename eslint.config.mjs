@@ -25,7 +25,7 @@ export default createConfigForNuxt({
   }
 
   return [
-    { ignores: ['.nuxt/**', '.output/**', '.claude/**', 'node_modules/**', 'supabase/**', 'integrations/**', 'test-results/**', 'playwright-report/**', 'result.json'] },
+    { ignores: ['.nuxt/**', '.output/**', '.claude/**', 'node_modules/**', 'supabase/**', 'integrations/**', 'test-results/**', 'playwright-report/**', 'result.json', 'layers/core/server/shared/infrastructure/db/schema.ts'] },
     ...configs,
     {
       name: 'papeleria/strict',

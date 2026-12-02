@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ["owner"] });
+definePageMeta({ middleware: ['owner'], permission: 'reports.costs' });
 
 type ProductProfitabilityPeriodCode =
   | "recovery_2025_to_2026_03_08"
@@ -60,13 +60,6 @@ const summary = reactive<FinancialSummaryData>({
   net_after_profit_share: 0,
 });
 
-const moneyFormatter = new Intl.NumberFormat("es-PE", {
-  style: "currency",
-  currency: "PEN",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
 const numberFormatter = new Intl.NumberFormat("es-PE", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
@@ -77,7 +70,6 @@ const percentFormatter = new Intl.NumberFormat("es-PE", {
   maximumFractionDigits: 2,
 });
 
-const formatMoney = (value: number) => moneyFormatter.format(Number(value || 0));
 const formatCount = (value: number) => numberFormatter.format(Number(value || 0));
 const formatPercent = (value: number) =>
   `${percentFormatter.format(Number(value || 0))}%`;

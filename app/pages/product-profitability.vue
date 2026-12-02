@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'] })
+definePageMeta({ middleware: ['owner'], permission: 'reports.costs' })
 
 type ProductProfitabilityStatus =
   | 'ganancia'
@@ -98,13 +98,6 @@ const sortBy = ref<
   | 'recovery-desc'
 >('pending-desc')
 
-const moneyFormatter = new Intl.NumberFormat('es-PE', {
-  style: 'currency',
-  currency: 'PEN',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-})
-
 const numberFormatter = new Intl.NumberFormat('es-PE', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 3
@@ -115,7 +108,6 @@ const percentFormatter = new Intl.NumberFormat('es-PE', {
   maximumFractionDigits: 2
 })
 
-const formatMoney = (value: number) => moneyFormatter.format(Number(value || 0))
 const formatNumber = (value: number) => numberFormatter.format(Number(value || 0))
 const formatPercent = (value: number) => `${percentFormatter.format(Number(value || 0))}%`
 

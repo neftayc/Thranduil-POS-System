@@ -57,7 +57,6 @@ const normalizeSignedUnits = (value: any) => {
   return Math.trunc(num)
 }
 
-const formatMoney = (value: number) => `S/ ${Number(value || 0).toFixed(2)}`
 const formatDateTime = (value: string) => new Date(value).toLocaleString()
 
 const getErrorMessage = (err: any, fallback: string) =>

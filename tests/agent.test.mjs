@@ -1,23 +1,19 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 // Use the TypeScript loader already supplied by Nuxt, without adding a test runtime.
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const jiti = createJiti(import.meta.url)
-const { makeSalesAgent } = await jiti.import('../server/modules/agent/app/salesAgent.ts')
-const { makeDraftValidator } = await jiti.import('../server/modules/agent/app/validateDraft.ts')
-const { parseAgentDraft } = await jiti.import('../server/modules/agent/app/proposalAdapter.ts')
-const { makeFileAgentStore } = await jiti.import('../server/modules/agent/infra/fileAgentStore.ts')
-const { makeSupabaseSaleExecutor, isDefinitiveRpcError } = await jiti.import('../server/modules/agent/infra/supabaseSaleExecutor.ts')
+const { makeSalesAgent } = await import('../server/modules/agent/app/salesAgent.ts')
+const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
+const { parseAgentDraft } = await import('../server/modules/agent/app/proposalAdapter.ts')
+const { makeFileAgentStore } = await import('../server/modules/agent/infra/fileAgentStore.ts')
+const { makeSupabaseSaleExecutor, isDefinitiveRpcError } = await import('../server/modules/agent/infra/supabaseSaleExecutor.ts')
 const {
   instructionSchema, saleDraftSchema, AgentConflictError, AgentForbiddenError, SaleNotCommittedError, SaleRejectedByPosError
-} = await jiti.import('../server/modules/agent/contracts.ts')
+} = await import('../server/modules/agent/contracts.ts')
 
 // ---------------------------------------------------------------- fixtures
 
@@ -73,7 +69,7 @@ const BETO = { id: 'user-beto' }
  */
 async function setup(t, { drafts = [draftOf()], ...overrides } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'papeleria-agent-test-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }))
   const { state, catalog } = makeCatalog()
   const clock = { now: Date.now() }
   const counts = { build: 0, execute: 0 }
@@ -684,9 +680,7 @@ test('pregunta de catálogo en dry-run lleva la marca de simulación; una respue
 
 // ---------------------------------------------------------------- search is read-only by default
 
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jitiStubbed = createJiti(import.meta.url, { alias: { h3: h3Stub } })
-const { makeSupabaseAgentCatalog, searchAutoindexIntervalMs } = await jitiStubbed.import('../server/modules/agent/infra/supabaseAgentCatalog.ts')
+const { makeSupabaseAgentCatalog, searchAutoindexIntervalMs } = await import('../server/modules/agent/infra/supabaseAgentCatalog.ts')
 
 /** Fake Supabase client: the hybrid RPC exists (migration applied) and every write is recorded. */
 const recordingDb = () => {
@@ -737,8 +731,8 @@ test('control: solo con POS_AGENT_SEARCH_AUTOINDEX=1 y fuera de dry-run se index
 
 // ---------------------------------------------------------------- security review fixes
 
-const { resolveAgentModes, describeAgentModes, memoizeByKey } = await jiti.import('../server/modules/agent/app/runtimeModes.ts')
-const { paymentMentioned, quantityGrounded, resolveQuantity: quantityResolver } = await jiti.import('../server/modules/agent/app/grounding.ts')
+const { resolveAgentModes, describeAgentModes, memoizeByKey } = await import('../server/modules/agent/app/runtimeModes.ts')
+const { paymentMentioned, quantityGrounded, resolveQuantity: quantityResolver } = await import('../server/modules/agent/app/grounding.ts')
 
 test('M2: el dry-run se activa en tiempo de ejecución si cualquier fuente lo pide (también en un build de producción)', () => {
   // runtimeConfig baked at build time as false, but the process is launched with the variable:
@@ -1040,7 +1034,7 @@ test('palabras: «uno» o un número dentro del nombre del producto no cuenta co
 
 // ---------------------------------------------------------------- precio dictado: opción A (por confirmar, el revisor aprueba)
 
-const { listPendingPriceReviews } = await jiti.import('../server/modules/agent/app/priceReview.ts')
+const { listPendingPriceReviews } = await import('../server/modules/agent/app/priceReview.ts')
 
 test('precio dictado distinto al de lista → por confirmar (price_modified) para owner, manager, cajero y rol sin especificar', async t => {
   for (const seller of [OWNER, MANAGER, CAJERO, ANA]) {
@@ -1139,7 +1133,7 @@ test('dry-run con precio dictado distinto y cantidad por defecto: would_be pendi
 })
 
 test('el dictado «$1» se lee como un sol: es precio, no cantidad', async () => {
-  const { moneyMentions } = await jiti.import('../server/modules/agent/app/grounding.ts')
+  const { moneyMentions } = await import('../server/modules/agent/app/grounding.ts')
   assert.deepEqual(moneyMentions('Un lápiz de $1. Vender.'), [1])
   assert.deepEqual(moneyMentions('dos cuadernos a $4.50'), [4.5])
   assert.equal(quantityResolver('dos cuadernos a $4.50', null, 'cuaderno', [], { singleLine: true }).quantity, 2)
@@ -1359,9 +1353,9 @@ test('pago: uno dicho que no está disponible, o varios distintos → por confir
 
 // ---------------------------------------------------------------- paso 3: registrador simplificado (POS_AGENT_SELECTOR=llm)
 
-const { makeConsolidatedRegistrar, phraseInDictation } = await jiti.import('../server/modules/agent/app/registrar.ts')
-const { saleConsolidatedSchema } = await jiti.import('../server/modules/agent/contracts.ts')
-const { resolveSelectorMode } = await jiti.import('../server/modules/agent/app/runtimeModes.ts')
+const { makeConsolidatedRegistrar, phraseInDictation } = await import('../server/modules/agent/app/registrar.ts')
+const { saleConsolidatedSchema } = await import('../server/modules/agent/contracts.ts')
+const { resolveSelectorMode } = await import('../server/modules/agent/app/runtimeModes.ts')
 
 const DICTADO = 'dos cuadernos A4 y un lapicero azul, pago con yape'
 const cline = o => ({ phrase: 'dos cuadernos A4', product_id: CUADERNO.id, quantity: 2, unit: null, price_said: null, confidence: 'alta', reason: 'cuaderno A4', question: null, options: [], ...o })

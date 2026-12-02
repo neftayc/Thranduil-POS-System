@@ -520,7 +520,6 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 **Pendiente:**
 - Al publicar en producción, con permiso del dueño: F2-T6 (hook de token) y la ventana de mantenimiento (D21), con respaldo previo (D44).
 - Invitaciones y recuperación de cuenta: en la puerta del segundo negocio (§1.2).
-- `create_sale` valida `p_sold_by` contra `profiles` y no contra la membresía: se corrige en la Fase 6.
 
 **Siguiente:** la Fase 3 espera la indicación del dueño.
 
@@ -577,6 +576,7 @@ Aplicar este patrón a los datos comerciales. Las tablas de identidad tienen pol
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | `create_sale` valida el vendedor (`p_sold_by`) contra la membresía activa del negocio de la venta, no contra `profiles`. Caso nuevo en el test de aislamiento. El resto de la función sigue igual hasta la Fase 6. |
 | 2026-12-02 | **Cierre de la fase** (sección 9): terminada en desarrollo; F2-T6 y la ventana quedan para la publicación. |
 | 2026-12-02 | **F2-T10** implementada: se borra `profiles.role` y `handle_new_user` crea solo el perfil. |
 | 2026-12-02 | **F2-T8** implementada: test de aislamiento por catálogo en los dos caminos y pruebas de base de datos en CI. |

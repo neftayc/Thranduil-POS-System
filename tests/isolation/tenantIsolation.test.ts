@@ -8,7 +8,8 @@ const adminUrl = process.env.DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgr
 const A = '00000000-0000-0000-0000-000000000001'
 const B = '00000000-0000-0000-0000-000000000002'
 const OWNER_A = '00000001-0000-4000-8000-000000000001'
-const MULTI = '00000006-0000-4000-8000-000000000006' // manager in A, cashier in B
+const OWNER_B = '00000004-0000-4000-8000-000000000004'
+const MULTI ='00000006-0000-4000-8000-000000000006' // manager in A, cashier in B
 
 // Tables with tenant_id that are not guarded on purpose: platform tables have their own policies, and the outbox is
 // internal (no API grants) and swept across businesses by the dispatcher.
@@ -122,6 +123,19 @@ describe.skipIf(!process.env.DATABASE_URL)('isolation between businesses', () =>
         insert into public.sale_items (tenant_id, sale_id, product_id, qty, price_unit, total)
         select s.tenant_id, s.id, p.id, 1, 1, 1 from public.sales s, public.products p
         where s.tenant_id = ${A} and p.tenant_id = ${B} limit 1`).rejects.toThrow(/sale_items_product_id_fkey/)
+    }))
+
+  it('a sale of A cannot be attributed to a member of B only', () =>
+    inTx(async (tx) => {
+      await actAs(tx, 'jwt', OWNER_A, A)
+      const [p] = await tx`select id from public.products where sku = 'SEED-001'`
+      const items = tx.json([{ product_id: p!.id, qty: 1, unit_name: 'unidad' }])
+      await tx`savepoint s`
+      await expect(tx`select public.create_sale(null, 'efectivo', ${items}, ${OWNER_B})`)
+        .rejects.toThrow(/Vendedor no valido/)
+      await tx`rollback to savepoint s`
+      const [ok] = await tx`select public.create_sale(null, 'efectivo', ${items}, ${MULTI}) as id`
+      expect(ok!.id).toBeTruthy() // MULTI is a member of A
     }))
 
   it('two terminals of one person keep their own business; old tokens and suspensions lose access', () =>

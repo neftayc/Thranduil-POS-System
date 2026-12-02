@@ -12,13 +12,19 @@ export const makeSupabaseAdminRepository = (): AdminRepository => {
     async listUsers(tenantId: string): Promise<{ users: UserRow[] }> {
       const { data: members, error: membersError } = await supabase
         .from('memberships')
-        .select('user_id, role, profiles:user_id (full_name)')
+        .select('user_id, role')
         .eq('tenant_id', tenantId)
       if (membersError) throw createError({ statusCode: 500, statusMessage: membersError.message })
 
-      const profileMap = new Map<string, Profile>()
-      ;(members || []).forEach((m: any) =>
-        profileMap.set(m.user_id, { id: m.user_id, full_name: m.profiles?.full_name ?? null, role: m.role })
+      const ids = (members || []).map((m) => m.user_id)
+      const { data: profiles, error: profileError } = ids.length
+        ? await supabase.from('profiles').select('id, full_name').in('id', ids)
+        : { data: [], error: null }
+      if (profileError) throw createError({ statusCode: 500, statusMessage: profileError.message })
+
+      const names = new Map((profiles || []).map((p) => [p.id, p.full_name]))
+      const profileMap = new Map<string, Profile>(
+        (members || []).map((m) => [m.user_id, { id: m.user_id, full_name: names.get(m.user_id) ?? null, role: m.role }])
       )
 
       const { data: usersData, error: usersError } = await supabase.auth.admin.listUsers({ page: 1, perPage: 200 })

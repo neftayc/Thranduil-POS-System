@@ -88,13 +88,19 @@ cmd_new() {
   ok "Escribe el SQL en el archivo de arriba y pruébalo con: pnpm db:reset"
 }
 
-# Rebuilds local from migrations; reloads the latest production copy unless --empty.
+# Rebuilds local from migrations. --empty loads only the synthetic seed (supabase/seed.sql);
+# without it, no seed is loaded and the latest production copy is restored instead.
 cmd_reset() {
   require_docker; check_migration_names
-  say "Reconstruyendo la base local desde las migraciones"
-  sb db reset --local >/dev/null
+  if [ "${1:-}" = "--empty" ]; then
+    say "Reconstruyendo la base local desde las migraciones, con los datos sintéticos del seed"
+    sb db reset --local >/dev/null
+    ok "Migraciones y seed aplicados sin errores (cuentas de prueba: ver supabase/seed.sql)"
+    return
+  fi
+  say "Reconstruyendo la base local desde las migraciones (sin seed)"
+  sb db reset --local --no-seed >/dev/null
   ok "Todas las migraciones se aplicaron sin errores"
-  if [ "${1:-}" = "--empty" ]; then return; fi
   local latest; latest="$(cat "$BACKUP_ROOT/LATEST" 2>/dev/null || true)"
   if [ -n "$latest" ] && [ -s "$latest/data.sql" ]; then
     load_data_into_local "$latest/data.sql"

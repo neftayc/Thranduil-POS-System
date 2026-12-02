@@ -61,6 +61,8 @@ jobs:
           cache: pnpm
       - name: Supabase local (solo lo que usa la app)
         run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor
+      - name: Base vacía (los fixtures E2E siembran sus propios datos)
+        run: supabase db reset --local --no-seed
       - name: Variables de la Supabase local
         run: |
           supabase status -o env > /tmp/sb.env

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'] })
+definePageMeta({ middleware: ['owner'], permission: 'reports.costs' })
 
 type ProductProfitabilityStatus =
   | 'ganancia'

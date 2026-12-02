@@ -31,6 +31,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration --passWithNoTests",
+    "test:isolation": "vitest run --project integration tests/isolation",
     "db:schema": "drizzle-kit pull --config drizzle.config.ts && bash scripts/db-schema-finish.sh"
   },
   "dependencies": {

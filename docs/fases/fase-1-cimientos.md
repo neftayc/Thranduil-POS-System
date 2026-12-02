@@ -192,6 +192,13 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - **Terminado cuando:**
   - `pnpm build` pasa;
   - un endpoint de prueba en `layers/core/server/api/_health.get.ts` responde y se borra en el mismo PR.
+- **Implementación (2026-12-01).**
+  - Se crearon el esqueleto de la tabla anterior, `DEFAULT_TENANT_ID` (D47) y el `tsconfig.json` raíz con las referencias de Nuxt 4. Se añadió `extends: ['./layers/core']`; el autoescaneo de Nuxt 4 no la registra dos veces (`.nuxt/tsconfig.server.json` la incluye una vez).
+  - **Corrección del paso 2.** Nitro aplica `ignore` con rutas relativas a cada carpeta `server/` que escanea, la raíz y cada capa. Para él, `server/modules/x.ts` es `modules/x.ts`.
+    - Con `['server/modules/**']`, `globby` siguió tomando **100 archivos** de `server/modules` como módulos de Nitro. El build pasa solo porque ninguno exporta un módulo por defecto.
+    - Se usa **`['modules/**']`**, que excluye esa carpeta de cada `server/` sin ocultar carpetas `modules/` anidadas en las rutas, como hacía `**/modules/**`.
+  - `layers/core/server/api/_health.get.ts` respondió `{ ok: true, layer: 'core', … }` en el build y se borró en el mismo PR.
+  - Verificación: `pnpm build`; `pnpm test:agent` 327/327; E2E 8/8 (línea base y páginas).
 
 ### F1-T4 · Vitest en lugar de `node --test` (D24)
 
@@ -469,6 +476,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-01 | **F1-T3** implementada: `layers/core` con `extends` explícito, `shared/` y `tsconfig.json`. `nitro.ignore` pasa a `['modules/**']`: el `['server/modules/**']` propuesto no excluía nada (verificado con `globby`). |
 | 2026-12-02 | **F1-T6** implementada: `supabase/seed.sql` con usuarios, catálogos, 30 productos, compras con lotes FIFO, 10 ventas, pedido, conteo y lista escolar; `db:reset --empty` carga el seed; E2E y CI usan `--no-seed`. |
 | 2026-12-01 | **F1-T2** implementada: Tailwind 4.3 + Nuxt UI 4.13 + VueUse, sin rediseño; capturas antes/después sin diferencias relevantes (máx. 2.5 % en `/pricing` por altura de campos). |
 | 2026-12-01 | **F1-T1** implementada: Node 26.14.0 + Nuxt 4.7.1, cliente en `app/`; línea base 6/6 y 20 páginas sin errores de consola. El preview de Vercel queda para cuando se publique. |

@@ -1,0 +1,23 @@
+// Types event.context (replaces the old `(event.context as any)` casts). Keys prefixed `papeleria` are the
+// verified-session cache of server/utils/auth.ts (one identity per request). `user`, `role` and `tenantId` are
+// loaded by the global guard (layers/core/server/middleware/guard.ts).
+import type { AuthRepository, AuthUser } from '../../../../../server/modules/auth/ports'
+
+declare module 'h3' {
+  interface H3EventContext {
+    papeleriaAccessToken?: string
+    papeleriaUser?: AuthUser
+    papeleriaUserId?: string
+    papeleriaUserRole?: string
+    papeleriaSessionPromise?: Promise<{ user: AuthUser; accessToken: string }>
+    papeleriaAuthRepository?: AuthRepository
+    /** Verified user (guard). */
+    user?: AuthUser
+    /** Role of the verified user (guard). */
+    role?: string
+    /** Business of the request; always DEFAULT_TENANT_ID until Phase 2 (guard). */
+    tenantId?: string
+  }
+}
+
+export {}

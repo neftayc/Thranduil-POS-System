@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { createError, deleteCookie, getCookie, getHeader, setCookie } from 'h3'
 
-import type { AuthRepository, AuthSession, AuthUser } from '../modules/auth/ports'
+import type { AuthSession } from '../modules/auth/ports'
 import {
   isSessionFailure,
   makeRefreshCoalescer,
@@ -17,16 +17,8 @@ const REFRESH_COOKIE = 'papeleria_rt'
 // Shared by every request of this server instance (see makeRefreshCoalescer).
 const refreshCoalescer = makeRefreshCoalescer()
 
-type AuthContext = {
-  papeleriaAccessToken?: string
-  papeleriaUser?: AuthUser
-  papeleriaUserId?: string
-  papeleriaUserRole?: string
-  papeleriaSessionPromise?: Promise<{ user: AuthUser; accessToken: string }>
-  papeleriaAuthRepository?: AuthRepository
-}
-
-const ctx = (event: H3Event) => event.context as AuthContext
+// event.context is typed in layers/core/server/shared/http/context.d.ts.
+const ctx = (event: H3Event) => event.context
 
 const getRepository = (event: H3Event) => {
   const context = ctx(event)

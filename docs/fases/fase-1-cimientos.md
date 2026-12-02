@@ -387,6 +387,16 @@ Ejecutar primero en Nuxt 3 los recorridos de login, venta, pedido, compra, conte
 - **Terminado cuando:**
   - un test recorre **todas** las rutas de `server/api` y `layers/**/server/api` sin cookie y solo las de la lista blanca no responden 401;
   - el test vive en `tests/integration/guard.test.ts` y corre en CI.
+- **Implementación (2026-12-02).**
+  - `permissions.ts`: la matriz §10.1 como datos (`ROLE_PERMISSIONS`), `can(role, permission, granted?)` y `effectivePermissions` (rol ∪ concesiones D57, hoy vacías). Un rol desconocido no obtiene nada. `errors.ts`: `DomainError` con `ValidationError` (400), `ForbiddenError` (403), `NotFoundError` (404) y `ConflictError` (409).
+  - `guard.ts` (middleware de `layers/core`) usa `requireSession` y `getUserRole` de `server/utils/auth.ts`, así que la identidad verificada es la misma que cachea `event.context` y las rutas no la vuelven a verificar. Carga `user`, `role` y `tenantId = DEFAULT_TENANT_ID`.
+  - Lista blanca por **ruta exacta**, sin prefijos (`guardPolicy.ts`): una subruta nueva queda protegida hasta que se agregue a propósito. Se normaliza la consulta, el `/` final y las barras duplicadas; no se decodifica el `%`, de modo que una variante codificada no coincide con ninguna ruta y se rechaza.
+  - **Rutas `/api` desconocidas: 401 sin sesión** (no 404), para no revelar qué rutas existen. Con sesión llegan al catch-all y responden 404. Páginas y `_nuxt` no se tocan.
+  - Los rechazos del guard llevan `data.source = 'guard'`; así el test distingue el 401 del guard del 401 propio de las rutas de la lista blanca (credencial del conector).
+  - `GUARD_ENFORCE=false` solo registra con `console.warn` y deja pasar; por defecto se aplica.
+  - `defineApiHandler({ permission, body?, query? }, fn)`: permiso antes de leer el cuerpo, validación con zod (400), errores de dominio a 400/403/404/409 con su mensaje, errores HTTP existentes sin cambios y cualquier otro como 500 genérico (se registra, no se expone). `uow` queda como hueco documentado para F1-T14. Aún no se migra ninguna ruta: `requireRole` sigue vigente.
+  - `context.d.ts` tipa `event.context`; `auth.ts` pierde su tipo local `AuthContext` y sus casts, sin cambio de comportamiento.
+  - Pruebas: `tests/unit/permissions.test.ts` (67) y `tests/integration/guard.test.ts` (7; recorre las rutas del disco; se omite sin `GUARD_BASE_URL`). Para correrla: `pnpm build`, `PORT=3200 node .output/server/index.mjs` con el `.env` y `GUARD_BASE_URL=http://localhost:3200 pnpm exec vitest run tests/integration/guard.test.ts`.
 
 ### F1-T14 · Rol `app_backend` + Drizzle + `UnitOfWork` (D37)
 
@@ -510,6 +520,7 @@ Además, en CI deben estar en verde los jobs `migraciones`, `app` y `e2e`.
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F1-T13** implementada: guard global con lista blanca exacta, `defineApiHandler`, matriz de permisos y errores de dominio. Las rutas `/api` desconocidas responden 401 sin sesión. |
 | 2026-12-02 | **F1-T17** implementada: formato común (`format.ts`, `num.ts`); 9 copias de `toNumber` en el servidor y las copias de dinero del cliente reemplazadas. Conteos corregidos: 9 en el servidor, 11 archivos con copia local en el cliente. |
 | 2026-12-02 | **F1-T12** implementada: `Money` y `Quantity` sobre big.js, esquemas zod y 23 pruebas; IGV por línea (D56) frente al método histórico. |
 | 2026-12-02 | **F1-T5** implementada: ESLint (bloqueante solo en `layers/`/`shared/`), `vue-tsc` estricto sobre `tsconfig.layers.json`, `dependency-cruiser` con las reglas de capas y los tres pasos en el job `app` de CI; `typecheck:all` informativo. El aviso `css.devSourcemap` viene de `@nuxt/vite-builder` 4.7.1. |

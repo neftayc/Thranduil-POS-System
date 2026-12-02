@@ -2,18 +2,13 @@
 // The removed `x-webhook-token` header and arbitrary `Authorization: Bearer` values no longer open them.
 // SUPABASE_URL is unset: reaching getSupabaseUserClient() fails with 500 «Falta SUPABASE_URL», which proves the
 // request passed authentication; a 401 proves it stopped before reading the body or calling OpenAI.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 
 delete process.env.SUPABASE_URL
 delete process.env.NUXT_PUBLIC_SUPABASE_URL
 delete process.env.OPENAI_API_KEY
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jiti = createJiti(import.meta.url, { alias: { h3: h3Stub } })
 
 const provider = {
   async getUser(token) {
@@ -54,7 +49,7 @@ const call = async (handler, opts) => {
 
 for (const route of ['analyze-image.post.ts', 'match.post.ts']) {
   test(`${route}: x-webhook-token y Bearer arbitrario responden 401 sin leer el cuerpo`, async () => {
-    const handler = await jiti.import(`../server/api/utiles/${route}`, { default: true })
+    const handler = (await import(`../server/api/utiles/${route}`)).default
 
     for (const headers of [{ 'x-webhook-token': 'x' }, { authorization: 'Bearer cualquiera' }, {}]) {
       const r = await call(handler, { headers })
@@ -67,7 +62,7 @@ for (const route of ['analyze-image.post.ts', 'match.post.ts']) {
   })
 
   test(`${route}: con sesión verificada pasa la autenticación`, async () => {
-    const handler = await jiti.import(`../server/api/utiles/${route}`, { default: true })
+    const handler = (await import(`../server/api/utiles/${route}`)).default
     const r = await call(handler, { cookie: 'tok-cashier', headers: { 'x-webhook-token': 'ignorado' } })
     assert.equal(r.statusCode, 500)
     assert.equal(r.message, 'Falta SUPABASE_URL')

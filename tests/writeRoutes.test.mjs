@@ -1,16 +1,11 @@
 // F0-T9 (S12): restricted write routes require owner or manager (§10.1); sales/hold stays open to any seller.
 // SUPABASE_URL is unset: a request that passes authorization fails later (500/400), never with 401/403.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 
 delete process.env.SUPABASE_URL
 delete process.env.NUXT_PUBLIC_SUPABASE_URL
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jiti = createJiti(import.meta.url, { alias: { h3: h3Stub } })
 
 const ROLES = { 'tok-owner': 'owner', 'tok-manager': 'manager', 'tok-cashier': 'cashier' }
 const provider = {
@@ -57,7 +52,7 @@ const RESTRICTED = {
 
 for (const [file, method] of Object.entries(RESTRICTED)) {
   test(`${file}: cajero 403; encargado y dueño pasan`, async () => {
-    const handler = await jiti.import(`../server/api/${file}`, { default: true })
+    const handler = (await import(`../server/api/${file}`)).default
     assert.equal(await status(handler, method, null), 401, 'sin sesión')
     assert.equal(await status(handler, method, 'tok-cashier'), 403, 'cajero')
     for (const token of ['tok-manager', 'tok-owner']) {
@@ -68,7 +63,7 @@ for (const [file, method] of Object.entries(RESTRICTED)) {
 }
 
 test('sales/hold: cualquier vendedor pasa la ruta (la RPC autoriza el precio manual)', async () => {
-  const handler = await jiti.import('../server/api/sales/hold.post.ts', { default: true })
+  const handler = (await import('../server/api/sales/hold.post.ts')).default
   assert.equal(await status(handler, 'POST', null), 401)
   const s = await status(handler, 'POST', 'tok-cashier')
   assert.ok(s !== 401 && s !== 403, `cajero debe pasar la ruta (status ${s})`)

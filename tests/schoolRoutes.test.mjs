@@ -1,19 +1,14 @@
 // F0-T1 (S1): /api/school/* checks the session (and the role on writes) before touching the admin client.
 // SUPABASE_URL is unset here, so reaching getSupabaseAdminClient() fails with 500 «Falta SUPABASE_URL»:
 // that 500 proves the request got past the guard; a 401/403 proves it stopped before any data access.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 
 delete process.env.SUPABASE_URL
 delete process.env.NUXT_PUBLIC_SUPABASE_URL
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const h3Stub = new URL('./stubs/h3.mjs', import.meta.url).pathname
-const jiti = createJiti(import.meta.url, { alias: { h3: h3Stub } })
 
-const load = name => jiti.import(`../server/api/school/${name}`, { default: true })
+const load = name => import(`../server/api/school/${name}`).then(m => m.default)
 
 const READ_WRITE = {
   'institutions.ts': ['GET', 'POST'],

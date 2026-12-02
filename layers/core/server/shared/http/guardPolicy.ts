@@ -10,7 +10,9 @@ export const PUBLIC_API_PATHS: readonly string[] = [
   '/api/agent/instructions',
   '/api/agent/identification',
   '/api/agent/identification/lookup',
-  '/api/agent/identification/approve'
+  '/api/agent/identification/approve',
+  // Outbox sweep (F1-T15): no session; it checks the shared secret itself (x-outbox-secret).
+  '/api/internal/outbox/dispatch'
 ]
 
 // Path without query string, duplicate slashes or trailing slash. It is NOT percent-decoded: the router does not

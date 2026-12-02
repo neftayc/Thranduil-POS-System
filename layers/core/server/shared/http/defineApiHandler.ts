@@ -5,6 +5,7 @@ import type { ZodType } from 'zod'
 import { DomainError, ValidationError } from '../domain/errors'
 import { effectivePermissions, type Permission, type Role } from '../domain/permissions'
 import { DEFAULT_TENANT_ID } from '../domain/tenant'
+import { dispatchAfterCommit, hasPublished } from '../infrastructure/outbox'
 import { unitOfWork, type Tx } from '../infrastructure/unitOfWork'
 import { getUserRole, requireSession } from '../../../../../server/utils/auth'
 
@@ -87,7 +88,19 @@ export const defineApiHandler = <B = undefined, Q = undefined, R = unknown>(
       }
       const query = parse(options.query, getQuery(event), 'query')
       const body = options.body ? parse(options.body, await readBody(event), 'body') : (undefined as B)
-      const uow = { run: <T>(work: (tx: Tx) => Promise<T>) => unitOfWork.run({ tenantId, userId: user.id }, work) }
+      // When the work published events, dispatch right after the commit (the pg_cron sweep is the safety net).
+      const uow = {
+        run: async <T>(work: (tx: Tx) => Promise<T>) => {
+          let published = false
+          const out = await unitOfWork.run({ tenantId, userId: user.id }, async (tx) => {
+            const value = await work(tx)
+            published = hasPublished(tx)
+            return value
+          })
+          if (published) dispatchAfterCommit(event)
+          return out
+        }
+      }
       return await fn({ event, user, role, tenantId, permissions, body, query, uow })
     } catch (err) {
       throw toHttpError(err)

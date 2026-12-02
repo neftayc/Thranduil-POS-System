@@ -17,12 +17,21 @@ export const comboWorkspaces = pgTable("combo_workspaces", {
 			foreignColumns: [authUsers.id],
 			name: "combo_workspaces_user_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("combo_workspaces_update_own", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("combo_workspaces_select_own", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("combo_workspaces_delete_own", { as: "permissive", for: "delete", to: ["public"], using: sql`(auth.uid() = user_id)` }),
 	pgPolicy("combo_workspaces_insert_own", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("combo_workspaces_delete_own", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("combo_workspaces_select_own", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("combo_workspaces_update_own", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("combo_workspaces_combos_check", sql`jsonb_typeof(combos) = 'array'::text`),
+]);
+
+export const imageCache = pgTable("image_cache", {
+	hash: text().notNull(),
+	responseJson: jsonb("response_json").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
+}, (table) => [
+	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const customerGroups = pgTable("customer_groups", {
@@ -32,11 +41,11 @@ export const customerGroups = pgTable("customer_groups", {
 	sortOrder: integer("sort_order").default(100).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("customer_groups_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("customer_groups_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("customer_groups_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("customer_groups_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("customer_groups_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("customer_groups_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("customer_groups_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const customers = pgTable("customers", {
@@ -54,8 +63,8 @@ export const customers = pgTable("customers", {
 			foreignColumns: [customerGroups.code],
 			name: "customers_customer_group_fkey"
 		}).onUpdate("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const institutions = pgTable("institutions", {
@@ -65,8 +74,8 @@ export const institutions = pgTable("institutions", {
 	active: boolean().default(true).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 }, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"] }),
+	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const inventoryBalances = pgTable("inventory_balances", {
@@ -81,8 +90,8 @@ export const inventoryBalances = pgTable("inventory_balances", {
 			foreignColumns: [products.id],
 			name: "inventory_balances_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("inventory_balances_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("inventory_balances_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const inventoryCountItems = pgTable("inventory_count_items", {
@@ -120,17 +129,17 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 			foreignColumns: [inventoryCountSessions.id],
 			name: "inventory_count_items_session_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("inventory_count_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("inventory_count_items_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
-export const imageCache = pgTable("image_cache", {
+export const matchCache = pgTable("match_cache", {
 	hash: text().notNull(),
 	responseJson: jsonb("response_json").notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
 }, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"] }),
+	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const inventoryCountSessions = pgTable("inventory_count_sessions", {
@@ -156,18 +165,9 @@ export const inventoryCountSessions = pgTable("inventory_count_sessions", {
 			foreignColumns: [authUsers.id],
 			name: "inventory_count_sessions_created_by_fkey"
 		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("inventory_count_sessions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("inventory_count_sessions_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("inventory_count_sessions_status_check", sql`status = ANY (ARRAY['open'::text, 'closed'::text])`),
-]);
-
-export const matchCache = pgTable("match_cache", {
-	hash: text().notNull(),
-	responseJson: jsonb("response_json").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
-}, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"] }),
 ]);
 
 export const paymentMethodCatalog = pgTable("payment_method_catalog", {
@@ -177,11 +177,11 @@ export const paymentMethodCatalog = pgTable("payment_method_catalog", {
 	sortOrder: integer("sort_order").default(100).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("payment_method_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("payment_method_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("payment_method_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const productCategories = pgTable("product_categories", {
@@ -194,11 +194,11 @@ export const productCategories = pgTable("product_categories", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
 	index("idx_product_categories_active_sort").using("btree", table.active.asc().nullsLast().op("int4_ops"), table.sortOrder.asc().nullsLast().op("text_ops"), table.name.asc().nullsLast().op("bool_ops")),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_categories_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("product_categories_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("product_categories_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("product_categories_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("product_categories_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("product_categories_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("product_categories_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const productPrices = pgTable("product_prices", {
@@ -225,8 +225,8 @@ export const productPrices = pgTable("product_prices", {
 			foreignColumns: [products.id],
 			name: "product_prices_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const productUnitConversions = pgTable("product_unit_conversions", {
@@ -245,8 +245,8 @@ export const productUnitConversions = pgTable("product_unit_conversions", {
 			foreignColumns: [products.id],
 			name: "product_unit_conversions_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_unit_conversions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("product_unit_conversions_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("product_unit_conversions_factor_to_base_check", sql`factor_to_base > (0)::numeric`),
 ]);
 
@@ -278,8 +278,8 @@ export const products = pgTable("products", {
 			foreignColumns: [productCategories.id],
 			name: "products_category_id_fkey"
 		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("products_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("products_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const purchaseItems = pgTable("purchase_items", {
@@ -307,8 +307,8 @@ export const purchaseItems = pgTable("purchase_items", {
 			foreignColumns: [purchases.id],
 			name: "purchase_items_purchase_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const purchases = pgTable("purchases", {
@@ -330,8 +330,8 @@ export const purchases = pgTable("purchases", {
 			foreignColumns: [suppliers.id],
 			name: "purchases_supplier_id_fkey"
 		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("purchases_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("purchases_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const saleItems = pgTable("sale_items", {
@@ -365,8 +365,8 @@ export const saleItems = pgTable("sale_items", {
 			foreignColumns: [sales.id],
 			name: "sale_items_sale_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sale_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("sale_items_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const sales = pgTable("sales", {
@@ -401,8 +401,8 @@ export const sales = pgTable("sales", {
 			foreignColumns: [authUsers.id],
 			name: "sales_sold_by_fkey"
 		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sales_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("sales_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const productCustomerGroupPrices = pgTable("product_customer_group_prices", {
@@ -429,9 +429,9 @@ export const productCustomerGroupPrices = pgTable("product_customer_group_prices
 			foreignColumns: [products.id],
 			name: "product_customer_group_prices_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("product_customer_group_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("product_customer_group_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("product_customer_group_prices_owner", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("product_customer_group_prices_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
 ]);
 
@@ -465,9 +465,9 @@ export const productPresentationPrices = pgTable("product_presentation_prices", 
 			foreignColumns: [uomCatalog.code],
 			name: "product_presentation_prices_unit_name_fkey"
 		}).onUpdate("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("product_presentation_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("product_presentation_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("product_presentation_prices_owner", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("product_presentation_prices_price_uom_check", sql`price_uom >= (0)::numeric`),
 ]);
 
@@ -503,29 +503,12 @@ export const productPromotions = pgTable("product_promotions", {
 			foreignColumns: [uomCatalog.code],
 			name: "product_promotions_unit_name_fkey"
 		}).onUpdate("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("product_promotions_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("product_promotions_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("product_promotions_owner", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("product_promotions_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
 	check("product_promotions_promo_type_check", sql`promo_type = ANY (ARRAY['percent'::text, 'fixed_price_uom'::text])`),
 	check("product_promotions_promo_value_check", sql`promo_value > (0)::numeric`),
-]);
-
-export const profiles = pgTable("profiles", {
-	id: uuid().notNull(),
-	fullName: text("full_name"),
-	role: text().default('cashier').notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.id],
-			foreignColumns: [authUsers.id],
-			name: "profiles_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("profiles_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("profiles_select", { as: "permissive", for: "select", to: ["public"] }),
-	check("profiles_role_check", sql`role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text])`),
 ]);
 
 export const productSearchIndex = pgTable("product_search_index", {
@@ -567,10 +550,27 @@ export const productSearchSynonyms = pgTable("product_search_synonyms", {
 			foreignColumns: [products.id],
 			name: "product_search_synonyms_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_search_synonyms_read", { as: "permissive", for: "select", to: ["authenticated"] }),
+	pgPolicy("product_search_synonyms_read", { as: "permissive", for: "select", to: ["authenticated"], using: sql`true` }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("product_search_synonyms_phrase_check", sql`(char_length(TRIM(BOTH FROM phrase)) >= 2) AND (char_length(TRIM(BOTH FROM phrase)) <= 200)`),
 	check("product_search_synonyms_source_check", sql`source = ANY (ARRAY['manual'::text, 'sale_review'::text, 'import'::text])`),
+]);
+
+export const profiles = pgTable("profiles", {
+	id: uuid().notNull(),
+	fullName: text("full_name"),
+	role: text().default('cashier').notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.id],
+			foreignColumns: [authUsers.id],
+			name: "profiles_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("profiles_select", { as: "permissive", for: "select", to: ["public"], using: sql`(auth.uid() IS NOT NULL)` }),
+	pgPolicy("profiles_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	check("profiles_role_check", sql`role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text])`),
 ]);
 
 export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
@@ -597,9 +597,9 @@ export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
 			foreignColumns: [products.id],
 			name: "product_wholesale_tiers_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("product_wholesale_tiers_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("product_wholesale_tiers_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
 	check("product_wholesale_tiers_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
 ]);
@@ -643,8 +643,8 @@ export const saleCostAllocations = pgTable("sale_cost_allocations", {
 			foreignColumns: [saleItems.id],
 			name: "sale_cost_allocations_sale_item_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sale_cost_allocations_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("sale_cost_allocations_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("sale_cost_allocations_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("sale_cost_allocations_qty_check", sql`qty > (0)::numeric`),
 ]);
@@ -675,8 +675,8 @@ export const salesOrderItems = pgTable("sales_order_items", {
 			foreignColumns: [products.id],
 			name: "sales_order_items_product_id_fkey"
 		}).onDelete("restrict"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sales_order_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("sales_order_items_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("sales_order_items_factor_to_base_check", sql`factor_to_base > (0)::numeric`),
 	check("sales_order_items_price_unit_uom_check", sql`price_unit_uom >= (0)::numeric`),
 	check("sales_order_items_qty_uom_check", sql`qty_uom > (0)::numeric`),
@@ -713,8 +713,8 @@ export const salesOrders = pgTable("sales_orders", {
 			foreignColumns: [sales.id],
 			name: "sales_orders_paid_sale_id_fkey"
 		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sales_orders_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("sales_orders_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("sales_orders_status_check", sql`status = ANY (ARRAY['open'::text, 'paid'::text, 'cancelled'::text])`),
 ]);
 
@@ -731,8 +731,8 @@ export const schoolGrades = pgTable("school_grades", {
 			foreignColumns: [institutions.id],
 			name: "school_grades_institution_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("Service role can do all on school_grades", { as: "permissive", for: "all", to: ["service_role"] }),
+	pgPolicy("Service role can do all on school_grades", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("school_grades_level_check", sql`level = ANY (ARRAY['inicial'::text, 'primaria'::text, 'secundaria'::text])`),
 ]);
 
@@ -758,8 +758,8 @@ export const schoolListItemBrands = pgTable("school_list_item_brands", {
 			foreignColumns: [products.id],
 			name: "school_list_item_brands_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("Service role can do all on school_list_item_brands", { as: "permissive", for: "all", to: ["service_role"] }),
+	pgPolicy("Service role can do all on school_list_item_brands", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const schoolListItems = pgTable("school_list_items", {
@@ -775,8 +775,8 @@ export const schoolListItems = pgTable("school_list_items", {
 			foreignColumns: [schoolLists.id],
 			name: "school_list_items_list_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"] }),
+	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const schoolLists = pgTable("school_lists", {
@@ -804,8 +804,8 @@ export const schoolLists = pgTable("school_lists", {
 			foreignColumns: [schoolSections.id],
 			name: "school_lists_section_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("Service role can do all on school_lists", { as: "permissive", for: "all", to: ["service_role"] }),
+	pgPolicy("Service role can do all on school_lists", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const schoolSections = pgTable("school_sections", {
@@ -819,8 +819,8 @@ export const schoolSections = pgTable("school_sections", {
 			foreignColumns: [schoolGrades.id],
 			name: "school_sections_grade_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("Service role can do all on school_sections", { as: "permissive", for: "all", to: ["service_role"] }),
+	pgPolicy("Service role can do all on school_sections", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const stockCostLayers = pgTable("stock_cost_layers", {
@@ -862,8 +862,8 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 			foreignColumns: [purchaseItems.id],
 			name: "stock_cost_layers_purchase_item_id_fkey"
 		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("stock_cost_layers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("stock_cost_layers_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("stock_cost_layers_qty_in_check", sql`qty_in >= (0)::numeric`),
 	check("stock_cost_layers_qty_remaining_check", sql`qty_remaining >= (0)::numeric`),
@@ -891,8 +891,8 @@ export const stockMovements = pgTable("stock_movements", {
 			foreignColumns: [products.id],
 			name: "stock_movements_product_id_fkey"
 		}).onDelete("restrict"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("stock_movements_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("stock_movements_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("stock_movements_movement_type_check", sql`movement_type = ANY (ARRAY['purchase'::text, 'sale'::text, 'adjust'::text])`),
 ]);
 
@@ -922,8 +922,8 @@ export const supplierQuoteItems = pgTable("supplier_quote_items", {
 			foreignColumns: [supplierQuotes.id],
 			name: "supplier_quote_items_quote_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("supplier_quote_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("supplier_quote_items_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("supplier_quote_items_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("supplier_quote_items_line_total_check", sql`line_total >= (0)::numeric`),
 	check("supplier_quote_items_qty_check", sql`qty > (0)::numeric`),
@@ -953,8 +953,8 @@ export const supplierQuotes = pgTable("supplier_quotes", {
 			foreignColumns: [suppliers.id],
 			name: "supplier_quotes_supplier_id_fkey"
 		}).onDelete("restrict"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("supplier_quotes_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("supplier_quotes_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("supplier_quotes_status_check", sql`status = ANY (ARRAY['draft'::text, 'sent'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])`),
 ]);
 
@@ -967,8 +967,8 @@ export const suppliers = pgTable("suppliers", {
 	notes: text(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("suppliers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("suppliers_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const uomCatalog = pgTable("uom_catalog", {
@@ -977,11 +977,44 @@ export const uomCatalog = pgTable("uom_catalog", {
 	active: boolean().default(true).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("uom_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("uom_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("uom_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("uom_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("uom_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("uom_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("uom_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+]);
+
+export const outboxEvents = pgTable("outbox_events", {
+	id: uuid().defaultRandom().notNull(),
+	tenantId: uuid("tenant_id").notNull(),
+	type: text().notNull(),
+	payload: jsonb().default({}).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	dispatchedAt: timestamp("dispatched_at", { withTimezone: true, mode: 'string' }),
+	attempts: integer().default(0).notNull(),
+	lastError: text("last_error"),
+}, (table) => [
+	index("outbox_events_undispatched_idx").using("btree", table.createdAt.asc().nullsLast().op("timestamptz_ops")).where(sql`(dispatched_at IS NULL)`),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+]);
+
+export const outboxDeliveries = pgTable("outbox_deliveries", {
+	eventId: uuid("event_id").notNull(),
+	subscriberId: text("subscriber_id").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	attempts: integer().default(0).notNull(),
+	lastError: text("last_error"),
+	claimedAt: timestamp("claimed_at", { withTimezone: true, mode: 'string' }),
+	nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	ackedAt: timestamp("acked_at", { withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("outbox_deliveries_pending_idx").using("btree", table.nextAttemptAt.asc().nullsLast().op("timestamptz_ops"), table.createdAt.asc().nullsLast().op("timestamptz_ops")).where(sql`(acked_at IS NULL)`),
+	foreignKey({
+			columns: [table.eventId],
+			foreignColumns: [outboxEvents.id],
+			name: "outbox_deliveries_event_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 ]);
 export const productCatalog = pgView("product_catalog", {	id: uuid(),
 	sku: text(),

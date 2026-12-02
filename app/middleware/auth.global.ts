@@ -10,5 +10,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const access = await checkAccess()
   if (access.status === 'login') return navigateTo('/login')
+  if (access.status === 'select') {
+    if (to.path !== '/seleccionar-negocio') return navigateTo('/seleccionar-negocio')
+    return
+  }
   if (access.status === 'unavailable') return abortNavigation(sessionUnavailableError())
 })

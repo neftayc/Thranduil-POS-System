@@ -15,6 +15,12 @@ export const PUBLIC_API_PATHS: readonly string[] = [
   '/api/internal/outbox/dispatch'
 ]
 
+// Account routes: they need a verified session but work before a business is selected (sign-in with several
+// memberships lands here to pick one).
+export const ACCOUNT_API_PATHS: readonly string[] = ['/api/auth/me', '/api/auth/tenant']
+
+export const isAccountApiPath = (path: string): boolean => ACCOUNT_API_PATHS.includes(normalizeApiPath(path))
+
 // Path without query string, duplicate slashes or trailing slash. It is NOT percent-decoded: the router does not
 // decode either, so an encoded variant matches no route and, not being listed, is denied (fail closed).
 export const normalizeApiPath = (rawPath: string): string => {

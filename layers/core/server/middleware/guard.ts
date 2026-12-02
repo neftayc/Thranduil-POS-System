@@ -1,13 +1,13 @@
 import { createError, defineEventHandler } from 'h3'
 
-import { DEFAULT_TENANT_ID } from '../shared/domain/tenant'
-import { isApiPath, isGuardEnforced, isPublicApiPath, normalizeApiPath } from '../shared/http/guardPolicy'
-import { getUserRole, requireSession } from '../../../../server/utils/auth'
+import { isAccountApiPath, isApiPath, isGuardEnforced, isPublicApiPath, normalizeApiPath } from '../shared/http/guardPolicy'
+import { getSessionContext, getUserRole, requireSession } from '../../../../server/utils/auth'
 
 // Global guard for /api/** (architecture §10, F1-T13): secure by default.
 // - Pages and assets (/, /_nuxt, ...) are not touched.
 // - The explicit allow-list (guardPolicy.ts) skips the guard: those routes verify their own credential.
-// - Everything else, including paths that match no route, needs a session verified by server/utils/auth.ts.
+// - Everything else, including paths that match no route, needs a session verified by server/utils/auth.ts and,
+//   except the account routes, a selected business (F2).
 //   Unknown /api paths answer 401 without a session, so nobody can tell which routes exist; with a session
 //   they reach the catch-all (server/api/[...].ts) and answer 404.
 // - The verified identity is the one cached in event.context by requireSession: routes calling requireRole
@@ -22,8 +22,10 @@ export default defineEventHandler(async (event) => {
   try {
     const { user } = await requireSession(event)
     event.context.user = user
+    // Every other route operates on the selected business: 403 until there is one (account routes excepted).
+    if (isAccountApiPath(path)) return
     event.context.role = await getUserRole(event)
-    event.context.tenantId = DEFAULT_TENANT_ID
+    event.context.tenantId = (await getSessionContext(event)).tenantId!
   } catch (caught) {
     const err = caught as { statusCode?: number; statusMessage?: string; message?: string; data?: unknown }
     if (!enforce) {

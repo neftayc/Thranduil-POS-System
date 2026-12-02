@@ -12,7 +12,7 @@ const provider = {
     return token === 'tok-cashier' ? { status: 'ok', value: { id: 'user-cashier', email: null } } : { status: 'invalid', reason: 'x' }
   },
   async refreshSession() { return { status: 'invalid', reason: 'x' } },
-  async resolveRole() { return { status: 'ok', role: 'cashier' } },
+  async resolveContext() { return { status: 'ok', context: 'cashier' ? { tenantId: '00000000-0000-0000-0000-000000000001', role: 'cashier', permissions: [], tenants: [{ id: '00000000-0000-0000-0000-000000000001', name: 'A', role: 'cashier' }] } : { tenantId: null, role: null, permissions: [], tenants: [] } } },
   async revokeSession() { return { status: 'ok', value: null } },
   async signIn() { throw new Error('no se usa') }
 }

@@ -9,10 +9,21 @@ export type AuthSession = {
   expires_in?: number | null
 }
 
+export type TenantOption = { id: string; name: string; role: string }
+
+// The session's business context (F2): the selected business and the current role and grants in it, plus every
+// business where the person has an active membership. tenantId and role are null until a business is selected.
+export type SessionContext = {
+  tenantId: string | null
+  role: string | null
+  permissions: string[]
+  tenants: TenantOption[]
+}
+
 export type SignInResult = {
   session: AuthSession
   user: AuthUser
-  role: string
+  context: SessionContext
 }
 
 // Outcome of asking the identity provider about a credential.
@@ -25,14 +36,13 @@ export type ProviderOutcome<T> =
   | { status: 'unavailable'; reason: string }
   | { status: 'reused'; reason: string }
 
-export type RoleOutcome =
-  | { status: 'ok'; role: string }
-  | { status: 'missing' }
-  | { status: 'unavailable'; reason: string }
+export type ContextOutcome = { status: 'ok'; context: SessionContext } | { status: 'unavailable'; reason: string }
 
 export type AuthRepository = {
   signIn(email: string, password: string): Promise<{ session: AuthSession; user: AuthUser }>
-  resolveRole(accessToken: string): Promise<RoleOutcome>
+  resolveContext(accessToken: string): Promise<ContextOutcome>
+  // Stores the business selected in this Auth session; the database checks the membership (F2-T2).
+  selectTenant(accessToken: string, selection: { sessionId: string; userId: string; tenantId: string }): Promise<ProviderOutcome<null>>
   getUser(accessToken: string): Promise<ProviderOutcome<AuthUser>>
   refreshSession(refreshToken: string): Promise<ProviderOutcome<{ session: AuthSession; user: AuthUser }>>
   // Revokes the refresh tokens of the session behind `accessToken` (this terminal only).

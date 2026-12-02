@@ -67,8 +67,7 @@ export const isRole = (value: unknown): value is Role =>
 export const isPermission = (value: unknown): value is Permission =>
   typeof value === 'string' && (PERMISSIONS as readonly string[]).includes(value)
 
-// Effective permissions = role permissions ∪ per-user grants (D57). Grants are given by the owner and are still
-// empty (no table yet). An unknown role gets nothing, even with grants: the role is the base of every user.
+// Effective permissions = role permissions ∪ per-user grants (D57, table membership_permissions; given by the owner). An unknown role gets nothing, even with grants: the role is the base of every user.
 export const effectivePermissions = (
   role: string | null | undefined,
   granted: Iterable<Permission> = []

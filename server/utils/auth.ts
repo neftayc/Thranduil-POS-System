@@ -1,7 +1,8 @@
 import type { H3Event } from 'h3'
 import { createError, deleteCookie, getCookie, getHeader, setCookie } from 'h3'
 
-import type { AuthSession } from '../modules/auth/ports'
+import type { AuthSession, AuthUser, SessionContext } from '../modules/auth/ports'
+import { effectivePermissions, isPermission } from '../../layers/core/server/shared/domain/permissions'
 import {
   isSessionFailure,
   makeRefreshCoalescer,
@@ -55,7 +56,7 @@ export const clearAuthCookies = (event: H3Event) => {
   const context = ctx(event)
   delete context.papeleriaAccessToken
   delete context.papeleriaUser
-  delete context.papeleriaUserRole
+  delete context.papeleriaSessionContext
   delete context.papeleriaUserId
   delete context.papeleriaSessionPromise
 }
@@ -102,24 +103,65 @@ export const getUserIdFromAccessToken = async (event: H3Event) => {
   return user.id
 }
 
-// Role from the current profile (F0). F2 replaces it with the business membership.
-// 403 when the user has no role; 503 when it cannot be read. There is no default role.
-export const getUserRole = async (event: H3Event) => {
+// Business context of the verified session (F2): selected business, current role and grants, and the businesses
+// the person belongs to. Read once per request; 503 when it cannot be read.
+export const getSessionContext = async (event: H3Event): Promise<SessionContext> => {
   const context = ctx(event)
-  if (context.papeleriaUserRole) return context.papeleriaUserRole
+  if (context.papeleriaSessionContext) return context.papeleriaSessionContext
 
   const { accessToken } = await requireSession(event)
-  const role = await getRepository(event).resolveRole(accessToken)
-
-  if (role.status === 'missing') {
-    throw createError({ statusCode: 403, statusMessage: 'Usuario sin rol asignado' })
-  }
-  if (role.status === 'unavailable') {
+  const resolved = await getRepository(event).resolveContext(accessToken)
+  if (resolved.status === 'unavailable') {
     throw createError({ statusCode: 503, statusMessage: 'No se pudo comprobar el rol. Intenta de nuevo.' })
   }
 
-  context.papeleriaUserRole = role.role
-  return role.role
+  context.papeleriaSessionContext = resolved.context
+  return resolved.context
+}
+
+// Role in the selected business. 403 without one: `tenant_required` when the person still has to pick a business.
+export const getUserRole = async (event: H3Event): Promise<string> => {
+  const { role, tenants } = await getSessionContext(event)
+  if (role) return role
+  throw tenants.length
+    ? createError({ statusCode: 403, statusMessage: 'Elige un negocio', data: { code: 'tenant_required' } })
+    : createError({ statusCode: 403, statusMessage: 'Usuario sin acceso a ningún negocio' })
+}
+
+// What the browser gets about its session (/api/auth/me, /api/auth/tenant): effective permissions, not raw grants.
+export const sessionView = (user: AuthUser, { tenantId, role, permissions, tenants }: SessionContext) => ({
+  user,
+  tenantId,
+  role,
+  permissions: [...effectivePermissions(role, permissions.filter(isPermission))],
+  tenants
+})
+
+// Session id of a verified access token (claim `session_id`): the key of the business selection.
+const sessionIdOf = (accessToken: string): string => {
+  const payload = JSON.parse(Buffer.from(accessToken.split('.')[1] ?? '', 'base64url').toString() || '{}')
+  return String(payload.session_id || '')
+}
+
+// Selects a business for this terminal's session and renews the token so it carries the new business (D64).
+// 403 without an active membership there; the cookies and the request context move to the new session.
+export const selectTenant = async (event: H3Event, tenantId: string): Promise<SessionContext> => {
+  const { user, accessToken } = await requireSession(event)
+  const repo = getRepository(event)
+
+  const saved = await repo.selectTenant(accessToken, { sessionId: sessionIdOf(accessToken), userId: user.id, tenantId })
+  if (saved.status === 'invalid') throw createError({ statusCode: 403, statusMessage: 'Sin acceso a ese negocio' })
+  if (saved.status !== 'ok') throw createError({ statusCode: 503, statusMessage: 'No se pudo cambiar de negocio' })
+
+  const renewed = await refreshCoalescer(repo, String(getCookie(event, REFRESH_COOKIE) || ''))
+  if (renewed.status !== 'ok') throw createError({ statusCode: 503, statusMessage: 'No se pudo renovar la sesión' })
+  setAuthCookies(event, renewed.value.session)
+
+  const context = ctx(event)
+  delete context.papeleriaSessionContext
+  context.papeleriaAccessToken = renewed.value.session.access_token
+  context.papeleriaSessionPromise = Promise.resolve({ user, accessToken: renewed.value.session.access_token })
+  return getSessionContext(event)
 }
 
 export const requireRole = async (event: H3Event, roles: readonly string[]) => {

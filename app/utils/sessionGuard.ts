@@ -3,6 +3,7 @@ import type { Permission } from '../../layers/core/server/shared/domain/permissi
 export type AccessCheck =
   | { status: 'ok' }
   | { status: 'login' } // 401/403: no session or no role
+  | { status: 'select' } // several businesses, none selected: /seleccionar-negocio
   | { status: 'forbidden' } // signed in, but without the required permission
   | { status: 'unavailable' } // 503, network: the session may still be valid
 

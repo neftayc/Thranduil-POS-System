@@ -26,7 +26,7 @@ const provider = (roles = { 'tok-owner': 'owner', 'tok-manager': 'manager', 'tok
     return roles[token] ? { status: 'ok', value: { id: `user-${roles[token]}`, email: null } } : { status: 'invalid', reason: 'x' }
   },
   async refreshSession() { return { status: 'invalid', reason: 'x' } },
-  async resolveRole(token) { return roles[token] ? { status: 'ok', role: roles[token] } : { status: 'missing' } },
+  async resolveContext(token) { return { status: 'ok', context: roles[token] ? { tenantId: '00000000-0000-0000-0000-000000000001', role: roles[token], permissions: [], tenants: [{ id: '00000000-0000-0000-0000-000000000001', name: 'A', role: roles[token] }] } : { tenantId: null, role: null, permissions: [], tenants: [] } } },
   async revokeSession() { return { status: 'ok', value: null } },
   async signIn() { throw new Error('no se usa') }
 })

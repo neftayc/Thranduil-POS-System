@@ -210,7 +210,8 @@ const userInitials = computed(() => {
 
 // Public pages without the app shell: login and seller identification for Claude.
 const PUBLIC_PAGES = new Set(["/login", "/vincular"]);
-const isLoginPage = computed(() => PUBLIC_PAGES.has(route.path));
+// Full-screen pages without the shell: login, seller linking and the business selector.
+const isLoginPage = computed(() => PUBLIC_PAGES.has(route.path) || route.path === "/seleccionar-negocio");
 const isSalesPage = computed(() => route.path === "/sales");
 const salesView = computed(() => {
   const raw = String(route.query.view || "")
@@ -672,6 +673,13 @@ onBeforeUnmount(() => {
                   <button class="ui-account-menu-item" @click="openSettings">
                     Preferencias visuales
                   </button>
+                  <NuxtLink
+                    v-if="session.tenants.length > 1"
+                    to="/seleccionar-negocio"
+                    class="ui-account-menu-item block"
+                  >
+                    Cambiar negocio
+                  </NuxtLink>
                   <button
                     class="ui-account-menu-item text-rose-500 hover:text-rose-600"
                     @click="signOut"

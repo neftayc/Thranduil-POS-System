@@ -19,7 +19,7 @@ function fakeProvider() {
     revokedSessions: new Set(),
     down: false,
     roleDown: false,
-    calls: { getUser: 0, refresh: 0, revoke: 0, resolveRole: 0 },
+    calls: { getUser: 0, refresh: 0, revoke: 0, resolveContext: 0 },
     n: 0
   }
   const unavailable = { status: 'unavailable', reason: 'proveedor caído' }
@@ -40,12 +40,13 @@ function fakeProvider() {
       const session = issue(user.id, `s-${++state.n}`)
       return { session, user: { id: user.id, email } }
     },
-    async resolveRole(token) {
-      state.calls.resolveRole++
+    async resolveContext(token) {
+      state.calls.resolveContext++
       if (state.roleDown) return unavailable
       const entry = state.access.get(token)
-      const user = Object.values(state.users).find(u => u.id === entry?.userId)
-      return user?.role ? { status: 'ok', role: user.role } : { status: 'missing' }
+      const role = Object.values(state.users).find(u => u.id === entry?.userId)?.role ?? null
+      const tenants = role ? [{ id: 'T1', name: 'A', role }] : []
+      return { status: 'ok', context: { tenantId: role ? 'T1' : null, role, permissions: [], tenants } }
     },
     async getUser(token) {
       state.calls.getUser++
@@ -92,7 +93,7 @@ const expectFailure = async (promise, statusCode, clearCookies) => {
 test('login válido entrega sesión y rol; inválido responde 401', async () => {
   const { repo } = fakeProvider()
   const ok = await signIn(repo, { email: 'ana@tienda.pe', password: 'clave-ana' })
-  assert.equal(ok.role, 'cashier')
+  assert.equal(ok.context.role, 'cashier')
   assert.ok(ok.session.access_token)
 
   await assert.rejects(signIn(repo, { email: 'ana@tienda.pe', password: 'mala' }), { statusCode: 401 })
@@ -244,7 +245,7 @@ test('una petición verifica la identidad una sola vez y la reutiliza en token, 
   assert.equal(await auth.getUserRole(event), 'cashier')
   assert.equal(await auth.getUserRole(event), 'cashier')
   assert.equal(state.calls.getUser, 1)
-  assert.equal(state.calls.resolveRole, 1)
+  assert.equal(state.calls.resolveContext, 1)
 })
 
 test('ningún efecto (cliente admin, IA) corre si la sesión es inválida', async () => {

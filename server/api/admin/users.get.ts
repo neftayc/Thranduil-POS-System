@@ -6,5 +6,5 @@ import { makeSupabaseAdminRepository } from '../../modules/admin/infra/supabaseA
 export default defineEventHandler(async (event) => {
   await requireOwner(event)
   const repo = makeSupabaseAdminRepository()
-  return await listUsers(repo)
+  return await listUsers(repo, event.context.tenantId!)
 })

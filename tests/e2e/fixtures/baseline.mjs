@@ -68,7 +68,7 @@ export const seedBaseline = async (env = process.env) => {
     { code: 'minorista', label: 'Minorista', sort_order: 1 }, { code: 'mayorista', label: 'Mayorista', sort_order: 2 }
   ]))
 
-  // Users: Auth admin API (sign-up is closed, F0-T4). The trigger creates each profile; roles are set after.
+  // Users: Auth admin API (sign-up is closed, F0-T4). The trigger creates each profile; the role goes in the business #1 membership (F2).
   const ids = {}
   for (const [key, user] of Object.entries(USERS)) {
     const created = must(`user ${user.email}`, await admin.auth.admin.createUser({
@@ -76,6 +76,9 @@ export const seedBaseline = async (env = process.env) => {
     }))
     ids[key] = created.user.id
     must(`role ${user.email}`, await admin.from('profiles').update({ role: user.role, full_name: user.name }).eq('id', created.user.id))
+    must(`membership ${user.email}`, await admin.from('memberships').insert({
+      tenant_id: '00000000-0000-0000-0000-000000000001', user_id: created.user.id, role: user.role
+    }))
   }
 
   // The owner runs the business RPCs, exactly like the app does.

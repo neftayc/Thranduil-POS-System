@@ -15,16 +15,17 @@ export const signIn = async (
 
   const { session, user } = await repo.signIn(email, password)
 
-  // No default role: without a confirmed role the session is not handed to the browser.
-  const role = await repo.resolveRole(session.access_token)
-  if (role.status === 'ok') {
-    return { session, user, role: role.role }
+  // Without an active membership the session is not handed to the browser. With several and none selected yet,
+  // it is: the person picks a business next (context.tenantId is null).
+  const resolved = await repo.resolveContext(session.access_token)
+  if (resolved.status === 'ok' && resolved.context.tenants.length) {
+    return { session, user, context: resolved.context }
   }
 
   await repo.revokeSession(session.access_token).catch(() => null)
 
-  if (role.status === 'missing') {
-    throw createError({ statusCode: 403, statusMessage: 'Usuario sin rol asignado' })
+  if (resolved.status === 'ok') {
+    throw createError({ statusCode: 403, statusMessage: 'Usuario sin acceso a ningún negocio' })
   }
   throw createError({ statusCode: 503, statusMessage: 'No se pudo comprobar el rol. Intenta de nuevo.' })
 }

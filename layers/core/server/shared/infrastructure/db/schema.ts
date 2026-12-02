@@ -60,15 +60,6 @@ export const customers = pgTable("customers", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
-export const imageCache = pgTable("image_cache", {
-	hash: text().notNull(),
-	responseJson: jsonb("response_json").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
-}, (table) => [
-	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-]);
-
 export const institutions = pgTable("institutions", {
 	id: uuid().defaultRandom().notNull(),
 	name: text().notNull(),
@@ -135,12 +126,12 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
-export const matchCache = pgTable("match_cache", {
+export const imageCache = pgTable("image_cache", {
 	hash: text().notNull(),
 	responseJson: jsonb("response_json").notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
 }, (table) => [
-	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
@@ -170,6 +161,15 @@ export const inventoryCountSessions = pgTable("inventory_count_sessions", {
 	pgPolicy("inventory_count_sessions_all_auth", { as: "permissive", for: "all", to: ["public"], using: sql`(auth.uid() IS NOT NULL)`, withCheck: sql`(auth.uid() IS NOT NULL)`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("inventory_count_sessions_status_check", sql`status = ANY (ARRAY['open'::text, 'closed'::text])`),
+]);
+
+export const matchCache = pgTable("match_cache", {
+	hash: text().notNull(),
+	responseJson: jsonb("response_json").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
+}, (table) => [
+	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const paymentMethodCatalog = pgTable("payment_method_catalog", {
@@ -534,6 +534,23 @@ export const productSearchIndex = pgTable("product_search_index", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 ]);
 
+export const profiles = pgTable("profiles", {
+	id: uuid().notNull(),
+	fullName: text("full_name"),
+	role: text().default('cashier').notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.id],
+			foreignColumns: [authUsers.id],
+			name: "profiles_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("profiles_select", { as: "permissive", for: "select", to: ["public"], using: sql`(auth.uid() IS NOT NULL)` }),
+	pgPolicy("profiles_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	check("profiles_role_check", sql`role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text])`),
+]);
+
 export const productSearchSynonyms = pgTable("product_search_synonyms", {
 	id: uuid().defaultRandom().notNull(),
 	productId: uuid("product_id").notNull(),
@@ -587,23 +604,6 @@ export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("product_wholesale_tiers_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
 	check("product_wholesale_tiers_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
-]);
-
-export const profiles = pgTable("profiles", {
-	id: uuid().notNull(),
-	fullName: text("full_name"),
-	role: text().default('cashier').notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.id],
-			foreignColumns: [authUsers.id],
-			name: "profiles_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("profiles_select", { as: "permissive", for: "select", to: ["public"], using: sql`(auth.uid() IS NOT NULL)` }),
-	pgPolicy("profiles_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	check("profiles_role_check", sql`role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text])`),
 ]);
 
 export const saleCostAllocations = pgTable("sale_cost_allocations", {

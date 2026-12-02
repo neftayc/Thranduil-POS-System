@@ -2,6 +2,7 @@ import { createError, defineEventHandler, getQuery } from 'h3'
 
 import { requireRole } from '../../utils/auth'
 import { getSupabaseAdminClient } from '../../utils/supabase'
+import { toNumber } from '../../../layers/core/server/shared/domain/num'
 
 type Suggestion = {
   product_id: string
@@ -27,11 +28,6 @@ const clampInt = (value: unknown, fallback: number, min: number, max: number) =>
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback
   return Math.min(max, Math.max(min, Math.trunc(parsed)))
-}
-
-const toNumber = (value: unknown) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
 }
 
 const round = (value: number, decimals = 2) => {

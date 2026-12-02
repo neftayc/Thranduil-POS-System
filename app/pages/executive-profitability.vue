@@ -86,13 +86,6 @@ const report = reactive<ExecutiveProfitabilityReport>({
   yearly: []
 })
 
-const moneyFormatter = new Intl.NumberFormat('es-PE', {
-  style: 'currency',
-  currency: 'PEN',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-})
-
 const countFormatter = new Intl.NumberFormat('es-PE', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0
@@ -103,7 +96,6 @@ const percentFormatter = new Intl.NumberFormat('es-PE', {
   maximumFractionDigits: 2
 })
 
-const formatMoney = (value: number) => moneyFormatter.format(Number(value || 0))
 const formatCount = (value: number) => countFormatter.format(Number(value || 0))
 const formatPercent = (value: number) => `${percentFormatter.format(Number(value || 0))}%`
 

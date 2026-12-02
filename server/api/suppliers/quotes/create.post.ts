@@ -2,6 +2,7 @@ import { createError, defineEventHandler, readBody } from 'h3'
 
 import { requireRole } from '../../../utils/auth'
 import { getSupabaseUserClient } from '../../../utils/supabase'
+import { toNumber } from '../../../../layers/core/server/shared/domain/num'
 
 type QuoteItemInput = {
   product_id?: string
@@ -25,11 +26,6 @@ const clampInt = (value: unknown, fallback: number, min: number, max: number) =>
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback
   return Math.min(max, Math.max(min, Math.trunc(parsed)))
-}
-
-const toNumber = (value: unknown, fallback = 0) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : fallback
 }
 
 const normalizeBrand = (value: unknown) => {

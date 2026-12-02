@@ -1,6 +1,5 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,15 +8,13 @@ import { randomUUID } from 'node:crypto'
 
 // Agent 1: product selection by CONTEXT (type, features, tolerant brand) over the catalog snapshot.
 // Offline: no database, no OpenAI (the selector and the interpreter are mocks).
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const jiti = requireNuxt('jiti').createJiti(import.meta.url)
-const search = await jiti.import('../server/modules/agent/app/productSearch.ts')
-const conventions = await jiti.import('../server/modules/agent/app/catalogConventions.ts')
-const { withContextSelection, clarifiedChoice, spokenHints, negatedTerms } = await jiti.import('../server/modules/agent/app/contextSelection.ts')
-const { makeHybridDraftBuilder } = await jiti.import('../server/modules/agent/app/draftBuilder.ts')
-const { makeDraftValidator } = await jiti.import('../server/modules/agent/app/validateDraft.ts')
-const { makeSalesAgent } = await jiti.import('../server/modules/agent/app/salesAgent.ts')
-const { makeFileAgentStore } = await jiti.import('../server/modules/agent/infra/fileAgentStore.ts')
+const search = await import('../server/modules/agent/app/productSearch.ts')
+const conventions = await import('../server/modules/agent/app/catalogConventions.ts')
+const { withContextSelection, clarifiedChoice, spokenHints, negatedTerms } = await import('../server/modules/agent/app/contextSelection.ts')
+const { makeHybridDraftBuilder } = await import('../server/modules/agent/app/draftBuilder.ts')
+const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
+const { makeSalesAgent } = await import('../server/modules/agent/app/salesAgent.ts')
+const { makeFileAgentStore } = await import('../server/modules/agent/infra/fileAgentStore.ts')
 
 const snapshot = JSON.parse(readFileSync(new URL('./fixtures/catalog-snapshot.json', import.meta.url)))
 const brands = search.brandVocabulary(snapshot)
@@ -201,7 +198,7 @@ test('aclaración segura (A2): no elige algo que contradice la línea ni fuera d
 
 test('dry-run con mocks: «dos cuadernos margen 100 hojas cuadriculado» → se habría registrado Markin, sin create_sale', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'papeleria-context-test-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }))
   const catalog = catalogFrom(snapshot)
   const calls = { execute: 0 }
   const order = sale('cuaderno margen 100 hojas cuadriculado', 2)
@@ -261,7 +258,7 @@ test('una pista nunca empeora la elección: palabras ajenas no producen un «hig
 
 test('criterio de éxito (dry-run con mocks): «dos cuadernos marking 100 hojas cuadriculado, efectivo» → 2 × Markin, venta directa, sin preguntas', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'papeleria-context-test-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }))
   const catalog = catalogFrom(snapshot)
   const calls = { execute: 0, selector: 0 }
   // Worst case: the interpreter drops «marking» again.

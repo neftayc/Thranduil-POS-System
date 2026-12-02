@@ -1,15 +1,12 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 
 // Agent 1: hybrid product matching, proposal contract and catalog answers (offline, no DB/OpenAI).
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const jiti = requireNuxt('jiti').createJiti(import.meta.url)
-const search = await jiti.import('../server/modules/agent/app/productSearch.ts')
-const { makeSalePreparer, matchQuery } = await jiti.import('../server/modules/agent/app/prepareSale.ts')
-const { makeCatalogAnswerer } = await jiti.import('../server/modules/agent/app/catalogAnswers.ts')
-const { productDocument } = await jiti.import('../server/modules/agent/infra/openaiEmbeddings.ts')
+const search = await import('../server/modules/agent/app/productSearch.ts')
+const { makeSalePreparer, matchQuery } = await import('../server/modules/agent/app/prepareSale.ts')
+const { makeCatalogAnswerer } = await import('../server/modules/agent/app/catalogAnswers.ts')
+const { productDocument } = await import('../server/modules/agent/infra/openaiEmbeddings.ts')
 
 const snapshot = JSON.parse(readFileSync(new URL('./fixtures/catalog-snapshot.json', import.meta.url)))
 const brands = search.brandVocabulary(snapshot)
@@ -235,9 +232,9 @@ test('ante un empate preselecciona el producto con stock disponible', async () =
 })
 
 // ---- Contract with process 2: buildDraft → sale-draft/1 ----
-const { makeHybridDraftBuilder, toSaleDraft } = await jiti.import('../server/modules/agent/app/draftBuilder.ts')
-const { parseAgentDraft } = await jiti.import('../server/modules/agent/app/proposalAdapter.ts')
-const { makeDraftValidator } = await jiti.import('../server/modules/agent/app/validateDraft.ts')
+const { makeHybridDraftBuilder, toSaleDraft } = await import('../server/modules/agent/app/draftBuilder.ts')
+const { parseAgentDraft } = await import('../server/modules/agent/app/proposalAdapter.ts')
+const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
 const interpreterReturning = (...results) => {
   const calls = []
   return { calls, interpret: async (messages, context) => { calls.push({ messages, context }); return results[Math.min(calls.length - 1, results.length - 1)] } }
@@ -341,7 +338,7 @@ test('política: un nombre exacto no basta si otro producto activo también coin
 })
 
 // ---- Finding A2: a preselected product must never become a sale without the seller choosing it ----
-const { explicitChoice } = await jiti.import('../server/modules/agent/app/sellerChoice.ts')
+const { explicitChoice } = await import('../server/modules/agent/app/sellerChoice.ts')
 
 test('A2: «con yape» con el id preseleccionado copiado por el LLM → sigue ambiguo y el proceso 2 lo deja por confirmar', async () => {
   const catalog = catalogFrom(snapshot)

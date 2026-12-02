@@ -10,6 +10,7 @@ import type {
   StartInventorySessionResult
 } from '../ports'
 import { getSupabaseUserClient } from '../../../utils/supabase'
+import { toNumber } from '../../../../layers/core/server/shared/domain/num'
 
 const toInt = (value: any) => {
   const num = Number(value)
@@ -21,11 +22,6 @@ const toSignedInt = (value: any) => {
   const num = Number(value)
   if (!Number.isFinite(num)) return 0
   return Math.trunc(num)
-}
-
-const toNumber = (value: any) => {
-  const num = Number(value)
-  return Number.isFinite(num) ? num : 0
 }
 
 const generateSessionCode = () => {

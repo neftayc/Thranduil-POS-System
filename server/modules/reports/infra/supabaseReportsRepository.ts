@@ -9,16 +9,12 @@ import type {
   ReportsRepository
 } from '../ports'
 import { getSupabaseUserClient } from '../../../utils/supabase'
+import { toNumber } from '../../../../layers/core/server/shared/domain/num'
 
 const PAGE_SIZE = 1000
 const EPSILON = 0.01
 const RECOVERY_START_AT = '2025-01-01T00:00:00.000Z'
 const STANDARD_START_AT = '2026-03-09T00:00:00.000Z'
-
-const toNumber = (value: any) => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
-}
 
 const roundAmount = (value: number) => Number(value.toFixed(2))
 const roundQty = (value: number) => Number(value.toFixed(3))

@@ -1,17 +1,13 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
-const { createJiti } = requireNuxt('jiti')
-const jiti = createJiti(import.meta.url)
 const {
   makeSellerSessions, makeSealer, endOfWorkdayLima, IdentificationError, SellerRejectedError, MAX_APPROVAL_FAILURES, MAX_MATCH_FAILURES
-} = await jiti.import('../server/modules/agent/app/sellerSessions.ts')
-const { makeFileSellerSessionStore } = await jiti.import('../server/modules/agent/infra/fileSellerSessionStore.ts')
+} = await import('../server/modules/agent/app/sellerSessions.ts')
+const { makeFileSellerSessionStore } = await import('../server/modules/agent/infra/fileSellerSessionStore.ts')
 
 const KEY = 'clave-de-prueba-no-es-un-secreto-real-0123456789'
 const LINK = 'http://127.0.0.1:3000/vincular'
@@ -61,7 +57,7 @@ function fakeAuth() {
 
 async function setup(t, now = () => Date.now(), limits) {
   const dir = await mkdtemp(join(tmpdir(), 'papeleria-sessions-test-'))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }))
   const auth = fakeAuth()
   const logs = []
   const sessions = makeSellerSessions({ store: makeFileSellerSessionStore(dir), auth: auth.gateway, sealer: makeSealer(KEY), now, log: m => logs.push(m), limits })

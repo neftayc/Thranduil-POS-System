@@ -1535,52 +1535,6 @@ const submitSale = async (): Promise<SaleSubmitResult> => {
   }
 };
 
-const checkoutNotifyMessage = ref("");
-const checkoutNotifyLoading = ref(false);
-const notifyFileInput = ref<HTMLInputElement | null>(null);
-const activeNotifyOrderId = ref<string | null>(null);
-
-const triggerNotifyReady = (saleId: string) => {
-  activeNotifyOrderId.value = saleId;
-  if (notifyFileInput.value) {
-    notifyFileInput.value.click();
-  }
-};
-
-const handleNotifyFileChange = async (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const file = target.files?.[0];
-  const orderId = activeNotifyOrderId.value;
-  if (!file || !orderId) return;
-
-  checkoutNotifyLoading.value = true;
-  checkoutNotifyMessage.value = "";
-
-  try {
-    const formData = new FormData();
-    formData.append("orderId", orderId);
-    formData.append("image", file);
-
-    await $fetch("/api/webhook/notify-order-ready", {
-      method: "POST",
-      body: formData,
-    });
-
-    checkoutNotifyMessage.value = "¡Cliente notificado con éxito!";
-    setTimeout(() => {
-      checkoutNotifyMessage.value = "";
-    }, 3000);
-  } catch (err: any) {
-    console.error("Notify error", err);
-    checkoutNotifyMessage.value = "Error al notificar al cliente.";
-  } finally {
-    checkoutNotifyLoading.value = false;
-    // Clear input and state
-    if (notifyFileInput.value) notifyFileInput.value.value = "";
-    activeNotifyOrderId.value = null;
-  }
-};
-
 const chargeSelectedHeldSale = async () => {
   const selected = selectedHeldSale.value;
   if (!selected) {
@@ -2245,27 +2199,7 @@ onBeforeUnmount(() => {
               >
                 Eliminar
               </button>
-              <button
-                class="col-span-2 rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 transition-all hover:bg-emerald-100 active:scale-95"
-                :disabled="checkoutNotifyLoading"
-                @click.stop="triggerNotifyReady(sale.id)"
-              >
-                {{
-                  checkoutNotifyLoading ? "Enviando..." : "📸 Notificar Listo"
-                }}
-              </button>
             </div>
-            <p
-              v-if="checkoutNotifyMessage && activeNotifyOrderId === sale.id"
-              class="mt-2 text-center text-[10px] font-bold"
-              :class="
-                checkoutNotifyMessage.includes('Error')
-                  ? 'text-rose-500'
-                  : 'text-emerald-600'
-              "
-            >
-              {{ checkoutNotifyMessage }}
-            </p>
           </article>
         </div>
         <div
@@ -2280,14 +2214,6 @@ onBeforeUnmount(() => {
             Crear nuevo pedido
           </button>
         </div>
-        <input
-          ref="notifyFileInput"
-          type="file"
-          accept="image/*"
-          capture="environment"
-          class="hidden"
-          @change="handleNotifyFileChange"
-        />
       </section>
 
       <aside

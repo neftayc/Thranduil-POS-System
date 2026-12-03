@@ -147,7 +147,7 @@ describe('conversions', () => {
 describe('findSimilarProducts', () => {
   const row = (id: string, name: string, brand: string | null, active = true): SimilarProduct => ({
     id, sku: id, name, brand, unit: 'unidad', active,
-    stockOnHand: Quantity.of(0), avgCost: Money.zero(), salePrice: Money.zero()
+    stockOnHand: Quantity.of(0), avgCost: '0.0000', salePrice: Money.zero()
   })
 
   it('same name ignoring case and exactly the same brand, without the excluded id; active first, then by name', async () => {

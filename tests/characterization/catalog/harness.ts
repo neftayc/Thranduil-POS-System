@@ -1,12 +1,13 @@
 import postgres from 'postgres'
 
-import upsertRoute from '../../../server/api/products/catalog-upsert.post'
-import replaceConversionsRoute from '../../../server/api/products/conversions-replace.post'
-import conversionsRoute from '../../../server/api/products/[id]/conversions.get'
+import upsertRoute from '../../../layers/core/server/api/products/catalog-upsert.post'
+import replaceConversionsRoute from '../../../layers/core/server/api/products/conversions-replace.post'
+import conversionsRoute from '../../../layers/core/server/api/products/[id]/conversions.get'
+import verifyBrandRoute from '../../../layers/core/server/api/products/verify-brand.post'
 
 // F3-T4: the catalog routes with a real session of the seed owner of business A. Tests stub h3 (tests/stubs/h3.mjs):
-// a route is a function over a fake event, as in tests/writeRoutes.test.mjs. Only the imports above change when the
-// routes move to the domain (F3-T8); every expectation stays.
+// a route is a function over a fake event, as in tests/writeRoutes.test.mjs. Since F3-T8 the imports point to the
+// routes of the catalog context; only the approved behaviour changes were edited in the tests.
 export const enabled = Boolean(process.env.DATABASE_URL && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY)
 export const A = '00000000-0000-0000-0000-000000000001'
 
@@ -21,7 +22,8 @@ type Route = typeof upsertRoute
 const routes = {
   upsert: upsertRoute,
   replaceConversions: replaceConversionsRoute as unknown as Route,
-  conversions: conversionsRoute as unknown as Route
+  conversions: conversionsRoute as unknown as Route,
+  verifyBrand: verifyBrandRoute as unknown as Route
 }
 
 let token: Promise<string> | undefined

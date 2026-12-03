@@ -39,8 +39,9 @@ const status = async (handler, method, token) => {
 const RESTRICTED = {
   'purchases/create.post.ts': 'POST',
   'purchases/items.patch.ts': 'PATCH',
-  'products/catalog-upsert.post.ts': 'POST',
-  'products/conversions-replace.post.ts': 'POST',
+  // F3-T8: the catalog routes live in the core layer (defineApiHandler with products.edit).
+  '../layers/core/server/api/products/catalog-upsert.post.ts': 'POST',
+  '../layers/core/server/api/products/conversions-replace.post.ts': 'POST',
   'inventory/apply.post.ts': 'POST',
   'inventory/close.post.ts': 'POST',
   'suppliers/save.post.ts': 'POST',
@@ -52,7 +53,7 @@ const RESTRICTED = {
 
 for (const [file, method] of Object.entries(RESTRICTED)) {
   test(`${file}: cajero 403; encargado y dueño pasan`, async () => {
-    const handler = (await import(`../server/api/${file}`)).default
+    const handler = (await import(file.startsWith('../') ? file : `../server/api/${file}`)).default
     assert.equal(await status(handler, method, null), 401, 'sin sesión')
     assert.equal(await status(handler, method, 'tok-cashier'), 403, 'cajero')
     for (const token of ['tok-manager', 'tok-owner']) {

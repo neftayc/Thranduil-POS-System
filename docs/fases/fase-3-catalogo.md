@@ -341,7 +341,7 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   - **Cambio menor de `findSimilarProducts`:** compara el nombre con `lower(name) = lower(...)` (antes `ilike`, donde `_` y `%` actuaban como comodines) y el costo sale del saldo, no del costo de compras que calcula la vista.
   - `tests/integration/catalog/drizzleCatalog.test.ts`: 6 casos como `app_backend` sobre el seed, cada uno en una transacción revertida (alta con saldo, precio, índice y evento; edición por SKU; presentaciones; kits; aislamiento con B; similares).
 
-### F3-T8 — Adaptadores HTTP con interruptor
+### F3-T8 — Adaptadores HTTP (sin interruptor, §2.1)
 - **Archivos:**
   - `layers/core/server/api/products/catalog-upsert.post.ts`
   - `layers/core/server/api/products/conversions-replace.post.ts`
@@ -353,6 +353,19 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   2. `defineApiHandler({ permission: 'products.edit', body: schema })`.
   3. Según `ENGINE_CATALOG`, llamar al caso de uso (`domain`) o a la RPC (`db`).
 - **Terminado cuando:** los tests de F3-T4 pasan **con los dos motores**.
+
+- **Implementación (2026-12-02).**
+  - Sin `ENGINE_CATALOG` (decisión de §2.1): las cuatro rutas se reemplazaron directamente. Las de `server/api/products/` se borraron y las nuevas viven en `layers/core/server/api/products/`, con las mismas URL y los mismos payloads `p_*`. Las pantallas no cambian.
+  - `defineApiHandler`: `products.edit` para guardar y reemplazar presentaciones y `products.view` para leerlas y para `verify-brand`. Antes `verify-brand` y la lectura de presentaciones solo pedían sesión. Esquemas zod en `shared/schemas/catalog.ts`. La ruta de alta acepta además `p_item_kind` y `p_components` para guardar kits.
+  - Antes de reemplazar `verify-brand` se caracterizó (`verifyBrand.test.ts`, casos B1–B4). El harness importa ahora las rutas nuevas.
+  - **Cambios de comportamiento aprobados por el dueño (2026-12-02)**, marcados «F3-T8» en los tests de caracterización:
+    - los errores del catálogo responden 400 (antes 500): C5, V4 y V7;
+    - una unidad repetida en las presentaciones da «Unidad "caja" repetida» (antes, un 500 del índice único): V5;
+    - un nombre de categoría sin letras ni números se rechaza;
+    - editar con el SKU vacío conserva el SKU actual.
+  - **Formato (D38):** los montos y cantidades salen como texto numérico. Por ejemplo, `factor_to_base` vale `"12.000000"` en V1 y `stock_on_hand`, `avg_cost` y `sale_price` también son texto en `verify-brand`. Las pantallas ya los pasan por `Number(...)`.
+  - `tests/writeRoutes.test.mjs` apunta a las rutas nuevas: un cajero recibe 403 y el encargado y el dueño pasan.
+  - Comprobado en `pnpm dev` con la sesión del dueño del seed: alta, presentaciones, lectura, `verify-brand` y error 400 de unidad desconocida.
 
 ### F3-T9 — Activación gradual
 - **Pasos:**
@@ -428,6 +441,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 | 2026-12-02 | **F3-T5** implementada: dominio del catálogo con 98,75 % de ramas cubiertas; §3.0 corregido en la práctica por el SQL vigente (categoría por código, factor por catálogo). |
 | 2026-12-02 | **F3-T6** implementada: casos de uso del catálogo con un solo repositorio, puertos temporales de precio y stock, y tests con puertos falsos. |
 | 2026-12-02 | **F3-T7** implementada: adaptadores Drizzle del catálogo sobre tablas, puertos temporales de precio y stock, y tests de integración en verde. |
+| 2026-12-02 | **F3-T8** implementada: las rutas del catálogo usan los casos de uso; `verify-brand` caracterizado; cambios de comportamiento aprobados por el dueño. |
 | 2026-12-02 | **F3-T4** implementada: 19 casos de caracterización del catálogo contra las rutas actuales, también en CI. |
 | 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |

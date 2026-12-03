@@ -3,7 +3,8 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { A, cleanup, db, enabled, product, trackCategory, upsert } from './harness'
 
 // F3-T4: current behaviour of POST /api/products/catalog-upsert (upsert_product_catalog + automatic SKU in TS),
-// cases C1–C14 of docs/fases/fase-3-catalogo.md. It pins what happens today, not what is desirable.
+// cases C1–C14 of docs/fases/fase-3-catalogo.md. It pinned the old engine; since F3-T8 it runs against saveProduct,
+// with only the approved changes edited (marked F3-T8).
 describe.skipIf(!enabled)('characterization: catalog-upsert', () => {
   afterEach(cleanup)
   afterAll(() => db.end({ timeout: 5 }))
@@ -60,10 +61,10 @@ describe.skipIf(!enabled)('characterization: catalog-upsert', () => {
       cajas: 'caja',
       Paquetes: 'paquete',
       empty: 'unidad',
-      // Known: «unidades» does not resolve (unidad + s = unidads), and unknown units answer 500, not 400.
-      unidades: '500 Unidad "unidades" no existe en catálogo',
-      xyz: '500 Unidad "xyz" no existe en catálogo',
-      rollo: '500 Unidad "rollo" no existe en catálogo'
+      // Known: «unidades» does not resolve (unidad + s = unidads). F3-T8: unknown units answer 400 (they were 500).
+      unidades: '400 Unidad "unidades" no existe en catálogo',
+      xyz: '400 Unidad "xyz" no existe en catálogo',
+      rollo: '400 Unidad "rollo" no existe en catálogo'
     })
   })
 

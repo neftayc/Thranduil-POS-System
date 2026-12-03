@@ -153,7 +153,6 @@ export const makeDrizzleCatalogRepository = (tx: Tx): CatalogRepository => {
       return rows.map((r) => ({
         ...r,
         stockOnHand: Quantity.of(r.stockOnHand),
-        avgCost: Money.fromNumeric(r.avgCost),
         salePrice: Money.fromNumeric(r.salePrice)
       }))
     }

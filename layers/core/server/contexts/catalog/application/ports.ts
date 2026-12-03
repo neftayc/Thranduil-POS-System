@@ -31,7 +31,8 @@ export type SimilarProduct = {
   unit: string
   active: boolean
   stockOnHand: Quantity
-  avgCost: Money
+  /** Average cost with 4 decimals, as stored (Money keeps 2). */
+  avgCost: string
   salePrice: Money
 }
 

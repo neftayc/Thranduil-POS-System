@@ -21,7 +21,8 @@ describe.skipIf(!enabled)('characterization: unit conversions', () => {
   it('V1: one presentation → one row, read back by the GET route', async () => {
     expect(await replace([{ unit_name: 'caja', factor_to_base: 12 }])).toEqual({ status: 200, body: { ok: true } })
     expect(await rows()).toEqual([{ unit_name: 'caja', factor_to_base: '12.000000', is_active: true }])
-    expect(await listed()).toEqual([{ unit_name: 'caja', factor_to_base: 12, is_active: true }])
+    // F3-T8: the factor is a numeric string (D38); it was a JSON number.
+    expect(await listed()).toEqual([{ unit_name: 'caja', factor_to_base: '12.000000', is_active: true }])
   })
 
   it('V2/V3/V8: the base unit and blank names are skipped; is_active=false is kept', async () => {
@@ -37,17 +38,16 @@ describe.skipIf(!enabled)('characterization: unit conversions', () => {
     await replace([{ unit_name: 'caja', factor_to_base: 12 }])
     for (const factor of [0, -1, '']) {
       expect(await replace([{ unit_name: 'docena', factor_to_base: factor }])).toEqual({
-        status: 500,
+        status: 400, // F3-T8: was 500
         body: { statusMessage: 'Factor inválido para unidad "docena"' }
       })
     }
     expect(await rows()).toEqual([{ unit_name: 'caja', factor_to_base: '12.000000', is_active: true }])
   })
 
-  it('V5: caja and Cajas together collide on the unique index', async () => {
-    const res = await replace([{ unit_name: 'caja', factor_to_base: 12 }, { unit_name: 'Cajas', factor_to_base: 10 }])
-    expect(res.status).toBe(500)
-    expect(String(res.body.statusMessage)).toMatch(/duplicate key/)
+  it('V5: caja and Cajas together are a repeated unit (F3-T8: was a 500 of the unique index)', async () => {
+    expect(await replace([{ unit_name: 'caja', factor_to_base: 12 }, { unit_name: 'Cajas', factor_to_base: 10 }]))
+      .toEqual({ status: 400, body: { statusMessage: 'Unidad "caja" repetida' } })
   })
 
   it('V6: a payload that is not an array leaves the product without presentations', async () => {
@@ -58,7 +58,7 @@ describe.skipIf(!enabled)('characterization: unit conversions', () => {
 
   it('V7: an unknown unit fails with the catalog message', async () => {
     expect(await replace([{ unit_name: 'xyz', factor_to_base: 2 }])).toEqual({
-      status: 500,
+      status: 400, // F3-T8: was 500
       body: { statusMessage: 'Unidad "xyz" no existe en catálogo' }
     })
   })

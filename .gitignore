@@ -50,3 +50,4 @@ blob-report/
 
 # drizzle-kit scratch output (db:schema)
 .drizzle-pull
+coverage/

@@ -12,8 +12,8 @@
 --   cajero-b@seed.test   B cashier   (Cajera Ferretería)
 --   multi@seed.test      A manager + B cashier: picks a business after signing in
 --
--- Business data is created through the same RPCs the app uses (upsert_product_catalog, create_purchase,
--- create_sale, create_sales_order), so stock, FIFO layers and prices stay consistent. The RPCs need
+-- Products are inserted directly (pg_temp.product, F3-T10: the catalog is written by the app since F3-T8). The rest
+-- of the business data is created through the same RPCs the app uses (create_purchase, create_sale, create_sales_order), so stock, FIFO layers and prices stay consistent. The RPCs need
 -- auth.uid() and the session's business, so each call impersonates a user with pg_temp.act_as (JWT claims with
 -- tenant_id and a seed Auth session, role authenticated).
 -- Fixed UUIDs: users 0000000x, suppliers 5000000x, customers c000000x, school data 5c00000x.
@@ -76,8 +76,10 @@ select u.id, u.id from auth.users u where u.email like '%@seed.test' and u.email
 -- ---------------------------------------------------------------------------------------------------
 -- 2. Reference catalogs
 -- ---------------------------------------------------------------------------------------------------
-insert into public.uom_catalog (code, label) values
-  ('unidad', 'Unidad'), ('docena', 'Docena'), ('caja', 'Caja');
+-- rollo is inactive on purpose: the catalog characterization tests expect it to be rejected (F3-T3, case C5).
+insert into public.uom_catalog (code, label, active) values
+  ('unidad', 'Unidad', true), ('docena', 'Docena', true), ('caja', 'Caja', true), ('paquete', 'Paquete', true),
+  ('metro', 'Metro', true), ('rollo', 'Rollo', false);
 
 insert into public.payment_method_catalog (code, label, sort_order) values
   ('efectivo', 'Efectivo', 1), ('yape', 'Yape', 2), ('tarjeta', 'Tarjeta', 3);
@@ -121,15 +123,36 @@ language sql as $$
   join public.products pr on pr.sku = split_part(s, ':', 1) and pr.tenant_id = public.tenant_for_insert()
 $$;
 
+-- A product as saveProduct leaves it: category (by code, after the last one), balance and current retail price.
+create function pg_temp.product(p_tenant uuid, p_sku text, p_name text, p_brand text, p_category text,
+                                p_price numeric, p_min_stock numeric) returns void
+language plpgsql as $$
+declare
+  v_code text := lower(replace(p_category, ' ', '_'));
+  v_category uuid;
+  v_id uuid;
+begin
+  insert into public.product_categories (tenant_id, code, name, sort_order)
+  select p_tenant, v_code, p_category, coalesce(max(sort_order), 0) + 10
+  from public.product_categories where tenant_id = p_tenant
+  on conflict (tenant_id, code) do nothing;
+  select id into v_category from public.product_categories where tenant_id = p_tenant and code = v_code;
+
+  insert into public.products (tenant_id, sku, name, unit, brand, category_id, product_type, sale_price, min_stock)
+  values (p_tenant, p_sku, p_name, 'unidad', p_brand, v_category, p_category, p_price, p_min_stock)
+  returning id into v_id;
+  insert into public.inventory_balances (tenant_id, product_id, min_stock) values (p_tenant, v_id, p_min_stock);
+  insert into public.product_prices (tenant_id, product_id, regular_price, sale_price) values (p_tenant, v_id, p_price, p_price);
+end
+$$;
+
 -- ---------------------------------------------------------------------------------------------------
--- 4. Products (owner). The category comes from p_product_type; stock arrives through the purchases below.
+-- 4. Products of business A. Stock arrives through the purchases below.
 -- ---------------------------------------------------------------------------------------------------
 do $$
 declare
   r record;
 begin
-  perform pg_temp.act_as('00000001-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000001');
-
   for r in
     select * from (values
       ('SEED-001', 'Cuaderno A4 cuadriculado 100 hojas',  'Standford',  'Cuadernos',          5.00, 10),
@@ -164,11 +187,8 @@ begin
       ('SEED-030', 'Engrapador mediano',                  'Artesco',    'Oficina',           12.00, 3)
     ) as t(sku, name, brand, category, price, min_stock)
   loop
-    perform public.upsert_product_catalog(
-      null, r.sku, r.name, 'unidad', r.brand, r.category, null, true, r.price, r.min_stock);
+    perform pg_temp.product('00000000-0000-0000-0000-000000000001', r.sku, r.name, r.brand, r.category, r.price, r.min_stock);
   end loop;
-
-  execute 'reset role';
 end $$;
 
 -- ---------------------------------------------------------------------------------------------------
@@ -179,9 +199,16 @@ select p.id, c.unit_name, c.factor
 from (values
   ('SEED-006', 'docena', 12), ('SEED-007', 'docena', 12), ('SEED-011', 'docena', 12), ('SEED-012', 'docena', 12),
   ('SEED-021', 'docena', 12), ('SEED-018', 'docena', 12),
-  ('SEED-001', 'caja', 20),   ('SEED-002', 'caja', 20),   ('SEED-029', 'caja', 100), ('SEED-020', 'caja', 100)
+  ('SEED-001', 'caja', 20),   ('SEED-002', 'caja', 20),   ('SEED-029', 'caja', 100), ('SEED-020', 'caja', 100),
+  ('SEED-016', 'paquete', 10)
 ) c(sku, unit_name, factor)
 join public.products p on p.sku = c.sku;
+
+-- Catalog edge cases (F3-T3): an inactive presentation (case U3) and a product whose products.sale_price drifted
+-- from its current retail price in product_prices (the double source of D51).
+insert into public.product_unit_conversions (product_id, unit_name, factor_to_base, is_active)
+select p.id, 'caja', 10, false from public.products p where p.sku = 'SEED-030';
+update public.products set sale_price = 13.00 where sku = 'SEED-030';
 
 insert into public.product_presentation_prices (product_id, unit_name, customer_group, price_uom)
 select p.id, c.unit_name, c.grp, c.price
@@ -330,10 +357,10 @@ declare
   v_cashier uuid := '00000005-0000-4000-8000-000000000005';
   v_b       uuid := '00000000-0000-0000-0000-000000000002';
 begin
+  perform pg_temp.product(v_b, 'SEED-001', 'Martillo de uña 16 oz', 'Truper', 'Herramientas', 25.00, 3);
+  perform pg_temp.product(v_b, 'SEED-002', 'Clavo de 2 pulgadas (kg)', 'Aceros', 'Fijaciones', 8.00, 5);
+  perform pg_temp.product(v_b, 'SEED-003', 'Cinta métrica 5 m', 'Stanley', 'Herramientas', 18.00, 3);
   perform pg_temp.act_as(v_owner, v_b);
-  perform public.upsert_product_catalog(null, 'SEED-001', 'Martillo de uña 16 oz', 'unidad', 'Truper', 'Herramientas', null, true, 25.00, 3);
-  perform public.upsert_product_catalog(null, 'SEED-002', 'Clavo de 2 pulgadas (kg)', 'unidad', 'Aceros', 'Fijaciones', null, true, 8.00, 5);
-  perform public.upsert_product_catalog(null, 'SEED-003', 'Cinta métrica 5 m', 'unidad', 'Stanley', 'Herramientas', null, true, 18.00, 3);
   perform public.create_purchase('50000003-0000-4000-8000-000000000003', 'SEED-B001-0001',
     pg_temp.items(array['SEED-001:10:unidad:15.00', 'SEED-002:20:unidad:5.00', 'SEED-003:10:unidad:11.00'], true));
   execute 'reset role';

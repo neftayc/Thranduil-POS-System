@@ -23,9 +23,10 @@ jobs:
           version: 2.72.7
       - name: Nombres de migraciones
         run: bash scripts/db.sh check
+      # Base, Auth y API REST: la caracterización del catálogo (F3-T4) llama a las rutas con una sesión real del seed.
       - name: Aplicar todas las migraciones en una base temporal
         run: |
-          supabase db start
+          supabase start -x studio,imgproxy,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
           supabase db reset --local
       - name: Revisar errores en funciones SQL
         run: supabase db lint --local --level error --fail-on error
@@ -36,11 +37,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Pruebas de base de datos (integración y aislamiento)
+      - name: Pruebas de base de datos (integración, aislamiento y caracterización)
         run: |
           PW=$(openssl rand -hex 16)
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -qc "alter role app_backend password '$PW'"
-          DATABASE_URL="postgresql://app_backend:$PW@127.0.0.1:54322/postgres" pnpm test:integration
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          # db reset reinicia los servicios: esperar a que Auth responda antes de iniciar sesión en las pruebas.
+          for i in $(seq 1 30); do curl -sf "$API_URL/auth/v1/health" -H "apikey: $ANON_KEY" >/dev/null && break; sleep 2; done
+          APP_ENV=local SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" \
+            DATABASE_URL="postgresql://app_backend:$PW@127.0.0.1:54322/postgres" pnpm test:integration
 
   app:
     name: Build y tests

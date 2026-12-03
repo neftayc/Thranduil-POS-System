@@ -1,6 +1,6 @@
 # Fase 3 — Catálogo
 
-> **Estado:** Validada (2026-12-02) · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente al publicar: respaldo y migración de F3-T10 (§9). · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:** [`../arquitectura.md`](../arquitectura.md) — D2, D3, D35, D36, D37, D38; §5.1 (contexto `catalog`), §5.2, §6, §8.2, §18.1.
 > Las referencias `archivo:línea` de §3.0 son del 2026-11-18; las vigentes están en §2.1 (F3-T1).
 
@@ -62,7 +62,7 @@ La composición del kit pertenece a catálogo desde F3 (D50). F5 usa el desglose
 - **T8:** sin interruptor: las rutas llaman al caso de uso.
 - **T9:** no aplica en desarrollo. La prueba manual (alta, edición, Excel y conversiones) se hace con el E2E de §5 y, al publicar, en producción.
 - **T10:** dentro de la fase, después de T8.
-- **Orden de PR:** T2 → T3 → T4 → T5 → T6 → T7 → T8 → T10. Cada PR con migración regenera `schema.ts`.
+- **Orden:** T2 → T3 → T4 → T5 → T6 → T7 → T8 → T10. Desde T3, cada tarea es un commit de la rama `claude/fase-3-catalogo` y la fase sale en un solo PR (T1 y T2 salieron como PR propios, #42 y #44). Cada commit con migración regenera `schema.ts`.
 
 ---
 
@@ -233,6 +233,11 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   - productos con y sin conversiones;
   - un producto con `product_prices` vigente distinto de `products.sale_price`.
 - **Terminado cuando:** `supabase db reset` carga el seed y los tests de F3-T4 lo usan.
+- **Implementación (2026-12-02).** El seed ya tenía las categorías y productos con y sin conversiones. Se agregan al negocio A:
+  - las unidades `paquete`, `metro` y `rollo` (esta inactiva, para C5);
+  - la presentación `paquete` = 10 en SEED-016 y una presentación inactiva (`caja` = 10 en SEED-030, para U3);
+  - SEED-030 con `products.sale_price` 13.00 frente a 12.00 en el precio `retail` vigente.
+  - La categoría «Útiles escolares» ya existe, así que C6 (categoría nueva) usará otro nombre en T4.
 
 ### F3-T4 — Tests de caracterización (contra el motor actual)
 - **Archivos:** `tests/characterization/catalog/*.test.ts`.
@@ -268,6 +273,12 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
 | U4 | Factor de `docena` sin configurar | Error `no configurada` |
 
 - **Terminado cuando:** todos pasan con `ENGINE_CATALOG=db` en CI.
+- **Implementación (2026-12-02).** Sin interruptor (§2.1): los casos llaman a las rutas actuales y deben seguir en verde sin cambios después de T8.
+  - `tests/characterization/catalog/`: `catalogUpsert.test.ts` (C1–C14), `conversions.test.ts` (V1–V8 y U1–U4) y `harness.ts`. Las rutas se invocan con un evento falso (h3 está simulado en las pruebas, como en `writeRoutes`) y una sesión real del dueño del negocio A del seed. Al pasar a T8 solo cambian los imports del harness.
+  - Las rutas confirman sus cambios, así que cada archivo borra lo que creó: productos por id y categorías por nombre.
+  - C6 usa la categoría «Material de Arte», porque «Útiles escolares» ya está en el seed. U1–U4 consultan `resolve_product_uom_factor`, que sigue viva hasta la Fase 6.
+  - Comportamiento fijado tal cual, aunque no sea el deseable: una unidad desconocida o inactiva y un factor inválido responden **500** con el mensaje del SQL (no 400); «unidades» no se resuelve.
+  - CI: el job de migraciones levanta también Auth y la API REST, espera a que Auth responda y corre la caracterización con `pnpm test:integration`.
 
 ### F3-T5 — Dominio
 - **Archivos:** `layers/core/server/contexts/catalog/domain/{Product.ts, Sku.ts, UnitCatalog.ts, UnitConversion.ts, Category.ts, errors.ts}` + `*.test.ts`.
@@ -276,6 +287,18 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   2. Errores de dominio con código y mensaje en español (los mensajes de §3.0 se conservan textualmente).
   3. Tests unitarios de cada invariante y de `UnitCatalog.resolve` y `Category.codeFrom` con los mismos ejemplos de C5–C7.
 - **Terminado cuando:** dominio sin imports externos (lo verifica `dependency-cruiser`) y cobertura de ramas del dominio ≥ 90 %.
+- **Implementación (2026-12-02).**
+  - `contexts/catalog/domain/`: `Sku.ts`, `UnitCatalog.ts`, `UnitConversion.ts`, `Category.ts`, `Product.ts` y `errors.ts`; `index.ts` expone la API del contexto. Son funciones puras sobre datos, sin clases de agregado: `UnitCatalog` es la única clase, porque guarda la instantánea de unidades.
+  - Reglas reproducidas del SQL vigente (no del §3.0, que estaba desactualizado):
+    - la unidad se resuelve por código, etiqueta o cualquiera de los dos más «s», solo entre las activas;
+    - el factor resuelve la unidad contra el catálogo y el error nombra el código resuelto;
+    - la categoría se busca por código, no por nombre: `categoryCode` es igual a `normalize_category_code`, comprobado con los mismos ejemplos en la BD local.
+  - **Cambios de comportamiento, a confirmar en T8:**
+    - un nombre de categoría sin letras ni números se rechaza (el SQL guardaba un código vacío);
+    - una unidad repetida en las presentaciones da «Unidad "caja" repetida» (hoy es un error de índice único con 500);
+    - los errores del dominio son 400 (hoy son 500 con el mensaje del SQL).
+  - Kits: `kitComposition` exige `item_kind = kit`, al menos un componente, componentes `stock_item` del negocio, sin repetir ni contenerse a sí mismo, con cantidad mayor que 0.
+  - `tests/unit/catalog/domain.test.ts`: 17 casos con los ejemplos de C5–C7, V y U. Cobertura de ramas del dominio: 98,75 %, con `@vitest/coverage-v8` (dependencia de desarrollo nueva): `pnpm exec vitest run --project unit tests/unit/catalog --coverage --coverage.include='layers/core/server/contexts/catalog/**'`.
 
 ### F3-T6 — Aplicación y puertos
 - **Archivos:** `contexts/catalog/application/{ports.ts, saveProduct.ts, replaceConversions.ts, getConversions.ts, convertUnit.ts, findSimilarProducts.ts}`, `contexts/catalog/index.ts`.
@@ -286,6 +309,20 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   3. Guardar la composición de un kit dentro de la transacción de `saveProduct`. Exponer `getKitComponents` para que inventario y ventas obtengan el desglose. Validar venta y devolución con las cantidades efectivamente vendidas aunque cambie la composición.
   4. `index.ts` exporta `getKitComponents`, además de `saveProduct`, `replaceConversions`, `getConversions`, `convertUnit`, `resolveUnitCode`, `findSimilarProducts`.
 - **Terminado cuando:** hay tests de aplicación con repositorios en memoria para el flujo feliz y los errores.
+- **Implementación (2026-12-02).**
+  - `contexts/catalog/application/`: `ports.ts`, `saveProduct.ts`, `conversions.ts` (`replaceConversions`, `convertUnit`) y `queries.ts` (`getConversions`, `getKitComponents`, `findSimilarProducts`); `index.ts` los exporta. Los nombres nuevos se añadieron antes al glosario (arquitectura §18.1).
+  - **Puertos, versión mínima:**
+    - un solo `CatalogRepository` (productos, unidades, categorías, presentaciones y kits) en lugar de tres repositorios;
+    - `LegacyBasePricePort` y `LegacyStockOverridePort` (TEMPORAL), `CatalogEvents` y un proveedor del sufijo aleatorio del SKU.
+    - Sin `UnitOfWork`, `TenantContext` ni `Clock`: la ruta construye los puertos sobre la transacción de `uow`, que ya fija negocio y usuario, y las fechas las ponen las columnas.
+    - Sin `AttributeSchemaRegistry`: ningún negocio tiene módulos y el dominio exige `attributes = {}` (§8.2). Se añade con la Fase 8.
+    - `resolveUnitCode` no es un caso de uso: es `UnitCatalog.resolve`/`require`, ya público.
+  - **`saveProduct`:** valida con `productData`, busca el producto por `id` (404 si no existe) o por SKU (C4), genera el SKU solo al crear (hasta 5 intentos con `skuExists`), resuelve la categoría o conserva la anterior (C8), conserva el tipo si no viene, valida la composición del kit, guarda, llama a los puertos temporales y publica `ProductCreated` (con los datos) o `ProductUpdated` (con la lista de campos cambiados).
+  - **Kits:** sin `components` se conserva la composición; un producto nuevo o un cambio de tipo parte de una composición vacía, así un kit nunca queda sin componentes y un producto que deja de ser kit pierde la suya. Validar venta y devolución sigue en la Fase 6.
+  - **Cambio de comportamiento, a confirmar en T8:** editar con el SKU vacío conserva el SKU actual (hoy genera uno nuevo).
+  - `convertUnit` devuelve `{unit, factor}`; `factorFor` cambió para devolver lo mismo.
+  - `findSimilarProducts` conserva la regla de `verify-brand`: mismo nombre sin distinguir mayúsculas, la misma marca exacta (vacía = sin marca), activos primero y luego por nombre.
+  - `tests/unit/catalog/application.test.ts`: 9 casos con puertos falsos en memoria. Cobertura de ramas de la aplicación: 98 %.
 
 ### F3-T7 — Infraestructura
 - **Archivos:** `contexts/catalog/infrastructure/{drizzleProductRepository.ts, drizzleUnitCatalogRepository.ts, drizzleCategoryRepository.ts, legacy/legacyBasePrice.ts, legacy/legacyStockOverride.ts}`.
@@ -294,8 +331,17 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   2. Ante un choque de SKU automático (violación de unicidad), reintentar hasta 5 veces.
   3. `replaceConversions`: `DELETE` + `INSERT` en la misma transacción.
 - **Terminado cuando:** hay tests de integración contra Supabase local en verde.
+- **Implementación (2026-12-02).**
+  - `contexts/catalog/infrastructure/`: `drizzleCatalogRepository.ts` (el único repositorio de T6), `legacy/legacyBasePrice.ts` y `legacy/legacyStockOverride.ts` (con su comentario TEMPORAL) y `catalogPorts.ts`, que arma los puertos sobre la transacción de `uow` (`makeCatalogPorts(tx, tenantId)`, público en `index.ts`).
+  - Todas las consultas van a tablas y filtran por `current_tenant()`; la RLS queda como red de seguridad. Un id que no es UUID se trata como «no encontrado», no como error de Postgres.
+  - **SKU automático:** sufijo aleatorio de 8 caracteres hexadecimales; el caso de uso comprueba `skuExists` antes de guardar (hasta 5 intentos), así que no hace falta capturar la violación de unicidad.
+  - **Categoría:** misma regla que `ensure_product_category` (por código, orden = último + 10); ante una inserción simultánea del mismo código gana la existente.
+  - **Precio:** historial `retail` en PEN; solo se abre un precio nuevo si cambió. `created_by` es el usuario de la transacción (`current_app_user()`).
+  - **Stock:** crea o actualiza el saldo, copia el stock mínimo y, si vienen, sobrescribe stock y costo en el saldo y en `products`, sin movimiento.
+  - **Cambio menor de `findSimilarProducts`:** compara el nombre con `lower(name) = lower(...)` (antes `ilike`, donde `_` y `%` actuaban como comodines) y el costo sale del saldo, no del costo de compras que calcula la vista.
+  - `tests/integration/catalog/drizzleCatalog.test.ts`: 6 casos como `app_backend` sobre el seed, cada uno en una transacción revertida (alta con saldo, precio, índice y evento; edición por SKU; presentaciones; kits; aislamiento con B; similares).
 
-### F3-T8 — Adaptadores HTTP con interruptor
+### F3-T8 — Adaptadores HTTP (sin interruptor, §2.1)
 - **Archivos:**
   - `layers/core/server/api/products/catalog-upsert.post.ts`
   - `layers/core/server/api/products/conversions-replace.post.ts`
@@ -307,6 +353,19 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   2. `defineApiHandler({ permission: 'products.edit', body: schema })`.
   3. Según `ENGINE_CATALOG`, llamar al caso de uso (`domain`) o a la RPC (`db`).
 - **Terminado cuando:** los tests de F3-T4 pasan **con los dos motores**.
+
+- **Implementación (2026-12-02).**
+  - Sin `ENGINE_CATALOG` (decisión de §2.1): las cuatro rutas se reemplazaron directamente. Las de `server/api/products/` se borraron y las nuevas viven en `layers/core/server/api/products/`, con las mismas URL y los mismos payloads `p_*`. Las pantallas no cambian.
+  - `defineApiHandler`: `products.edit` para guardar y reemplazar presentaciones y `products.view` para leerlas y para `verify-brand`. Antes `verify-brand` y la lectura de presentaciones solo pedían sesión. Esquemas zod en `shared/schemas/catalog.ts`. La ruta de alta acepta además `p_item_kind` y `p_components` para guardar kits.
+  - Antes de reemplazar `verify-brand` se caracterizó (`verifyBrand.test.ts`, casos B1–B4). El harness importa ahora las rutas nuevas.
+  - **Cambios de comportamiento aprobados por el dueño (2026-12-02)**, marcados «F3-T8» en los tests de caracterización:
+    - los errores del catálogo responden 400 (antes 500): C5, V4 y V7;
+    - una unidad repetida en las presentaciones da «Unidad "caja" repetida» (antes, un 500 del índice único): V5;
+    - un nombre de categoría sin letras ni números se rechaza;
+    - editar con el SKU vacío conserva el SKU actual.
+  - **Formato (D38):** los montos y cantidades salen como texto numérico. Por ejemplo, `factor_to_base` vale `"12.000000"` en V1 y `stock_on_hand`, `avg_cost` y `sale_price` también son texto en `verify-brand`. Las pantallas ya los pasan por `Number(...)`.
+  - `tests/writeRoutes.test.mjs` apunta a las rutas nuevas: un cajero recibe 403 y el encargado y el dueño pasan.
+  - Comprobado en `pnpm dev` con la sesión del dueño del seed: alta, presentaciones, lectura, `verify-brand` y error 400 de unidad desconocida.
 
 ### F3-T9 — Activación gradual
 - **Pasos:**
@@ -324,6 +383,14 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   - `grep` de los nombres borrados no encuentra usos;
   - CI está en verde;
   - los tests de caracterización siguen en verde, ahora solo contra `domain`.
+- **Implementación (2026-12-02).**
+  - Migración `20261203002203_drop_legacy_catalog_functions.sql`: borra las cuatro funciones, los dos triggers y sus funciones. Ninguna otra función ni vista dependía de ellos. Las funciones de unidades siguen (§3.7).
+  - Vuelta atrás: `supabase/rollbacks/20261203002203_drop_legacy_catalog_functions_down.sql`, generado desde la base local con las definiciones, los triggers y los permisos.
+  - **Sin triggers de unidad y categoría**, el dominio es el único que valida `unit` y `category_id`/`product_type`. Los demás escritores de `products` (`create_purchase`, `create_sale`, `pay_sales_order`, `embed-catalog.mjs`) solo tocan stock, costo o el embedding.
+  - **Seed y E2E:** `supabase/seed.sql` crea los productos con `pg_temp.product` (inserciones directas, como las deja `saveProduct`). Comprobado: tras `db reset` los productos, categorías, saldos y precios de los dos negocios son idénticos a los de antes. El fixture E2E inserta con la clave de servicio.
+  - Borrados: `server/modules/products/app/{upsertCatalog,replaceConversions,getConversions}.ts`, sus métodos y tipos en el repositorio Supabase (con el SKU automático de TS) y `scripts/normalize-product-categories.mjs`, un script de mantenimiento puntual que usaba `ensure_product_category`. `getPage` sigue: la pantalla de productos lo usa.
+  - El paso 3 no aplica: no hubo `ENGINE_CATALOG` (§2.1).
+  - `git grep` de los nombres borrados solo los encuentra en migraciones, archivo, la vuelta atrás, documentos y comentarios que explican de dónde viene cada regla.
 
 ---
 
@@ -350,7 +417,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 - **Sin interruptor (§2.1):** se revierte el PR. Los tests de caracterización comprueban que el comportamiento vuelve a ser el anterior.
 - **F3-T2** es aditiva: las columnas nuevas no rompen nada si se vuelve al motor `db`.
-- **F3-T10** es irreversible en la práctica. Solo se ejecuta tras el periodo estable. Antes: `pnpm db:backup`. Si hiciera falta, las funciones se restauran desde `baseline.sql`.
+- **F3-T10:** antes de publicarla, `pnpm db:backup` (D44). Para volver atrás se copia `supabase/rollbacks/20261203002203_drop_legacy_catalog_functions_down.sql` a una migración nueva y se revierte el código de F3-T8.
 
 ---
 
@@ -379,8 +446,33 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | **F3-T5** implementada: dominio del catálogo con 98,75 % de ramas cubiertas; §3.0 corregido en la práctica por el SQL vigente (categoría por código, factor por catálogo). |
+| 2026-12-02 | **F3-T6** implementada: casos de uso del catálogo con un solo repositorio, puertos temporales de precio y stock, y tests con puertos falsos. |
+| 2026-12-02 | **F3-T7** implementada: adaptadores Drizzle del catálogo sobre tablas, puertos temporales de precio y stock, y tests de integración en verde. |
+| 2026-12-02 | **F3-T8** implementada: las rutas del catálogo usan los casos de uso; `verify-brand` caracterizado; cambios de comportamiento aprobados por el dueño. |
+| 2026-12-02 | **F3-T10** implementada: se retiran las RPC y triggers antiguos del catálogo; seed y E2E sin la RPC. Fase terminada en desarrollo (§9). |
+| 2026-12-02 | **F3-T4** implementada: 19 casos de caracterización del catálogo contra las rutas actuales, también en CI. |
+| 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |
 | 2026-12-02 | **Validación de inicio (F3-T1)**, §2.1: sin interruptor `ENGINE_CATALOG` (limpieza en la misma fase), kits con composición ahora y validación de venta en F6, referencias actualizadas. Estado: Validada. |
 | 2026-11-18 | Se fija el contrato de composición de kits y el vocabulario compartido con ventas e inventario. |
 | 2026-11-18 | Consolidación: el camino de las RPC antiguas con `auth.uid()` queda resuelto por D46 (el interruptor `db` usa el cliente de usuario); precio base en `product_prices` (D51); `min_stock` pasa a inventario por ubicación (D52); el cajero deja de editar productos (D45, adelantado en F0-T9). |
 | 2026-11-18 | Documento inicial, escrito antes de implementar. |
+
+---
+
+## 9. Cierre de la fase (2026-12-02)
+
+**Hecho en desarrollo:** T1 y T2 (PR #42 y #44) y T3–T8 y T10 como commits de `claude/fase-3-catalogo`, en un solo PR. T9 no aplica: no hubo interruptor (§2.1).
+
+**Estado verificado (local y CI de la rama):**
+- **Calidad:** lint, typecheck, dependency-cruiser y build en verde.
+- **Tests unitarios:** 26 de dominio y aplicación del catálogo, con más del 98 % de ramas cubiertas.
+- **Integración y caracterización:** 6 de integración Drizzle y 27 de caracterización (C1–C14, V1–V8, U1–U4 y B1–B4) contra las rutas nuevas, más los de aislamiento.
+- **Navegador:** las cuatro rutas, comprobadas en `pnpm dev` con la sesión del dueño.
+- **Cambios de comportamiento:** los aprobó el dueño el 2026-12-02 (F3-T8).
+
+**Pendiente:**
+- **Al publicar (requiere permiso):** `pnpm db:backup` y la migración de F3-T10. Hasta entonces, producción sigue con el código y las RPC anteriores.
+- **Prueba manual de §5:** importar un Excel de 3 filas no se probó en navegador. La importación llama a la misma ruta de alta, que cubren C1–C14.
+- **R1** ya no aplica: el dominio no llama a las RPC. **R4:** el SKU se comprueba antes de guardar; un choque simultáneo daría 500 por el índice único (improbable con 8 caracteres hexadecimales aleatorios).

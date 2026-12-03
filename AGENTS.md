@@ -6,7 +6,7 @@ Trabaja en la tarea solicitada. Contrasta las afirmaciones con el código y las 
 
 - Consulta la [arquitectura](docs/arquitectura.md) para el stack, los límites de cada contexto y la matriz de permisos. El [plan de fases](docs/fases/README.md) indica por dónde empezar y qué debe comprobar cada entrega.
 - Abre el documento de la fase correspondiente. Si encuentras una diferencia con el código, indica la versión y la evidencia y actualiza la tarea según su alcance. Un cambio de arquitectura requiere acordarlo con el equipo y registrar la decisión.
-- **Un PR por tarea.** Valida con los comandos de la sección «Comandos» antes de entregar.
+- **Un commit por tarea y un PR por fase:** una rama por fase con un commit por cada tarea (Tx) y un solo PR al cerrar la fase. Valida con los comandos de la sección «Comandos» antes de cada commit de tarea.
 - El refactor está **solo en desarrollo**: no se toca producción desde una tarea.
 - **No reescribas la historia remota:** nada de `git push --force` ni de reescribir ramas ya publicadas.
 - El servidor verifica la identidad y autoriza cada operación. Conserva el aislamiento por negocio y comprueba los consumidores antes de retirar una ruta, una RPC o una vista.

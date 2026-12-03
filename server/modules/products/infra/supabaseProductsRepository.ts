@@ -1,54 +1,10 @@
 import { createError } from 'h3'
-import { randomUUID } from 'node:crypto'
 
-import type { ProductsPageResult, ProductsRepository, ReplaceConversionsInput, UpsertProductCatalogInput } from '../ports'
+import type { ProductsPageResult, ProductsRepository } from '../ports'
 import { getSupabaseUserClient } from '../../../utils/supabase'
 
 export const makeSupabaseProductsRepository = (accessToken: string): ProductsRepository => {
   const supabase = getSupabaseUserClient(accessToken)
-  const normalizeSku = (value: unknown) =>
-    String(value || '')
-      .trim()
-      .toUpperCase()
-
-  const skuBaseFromName = (name: string) =>
-    String(name || '')
-      .toUpperCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^A-Z0-9]+/g, '')
-      .slice(0, 8) || 'ITEM'
-
-  const generateSkuCandidate = (name: string) => {
-    const base = skuBaseFromName(name)
-    const tail = randomUUID()
-      .split('-')[0]
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '')
-      .slice(0, 8)
-    return `SKU-${base}-${tail || Date.now().toString(36).toUpperCase()}`
-  }
-
-  const ensureAutoSku = async (name: string) => {
-    for (let attempt = 0; attempt < 30; attempt += 1) {
-      const candidate = normalizeSku(generateSkuCandidate(name))
-      if (!candidate) continue
-
-      const { data, error } = await supabase
-        .from('product_catalog')
-        .select('id')
-        .eq('sku', candidate)
-        .limit(1)
-
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
-      if (!Array.isArray(data) || !data.length) {
-        return candidate
-      }
-    }
-
-    // Último fallback improbable; deja traza SKU igualmente único por timestamp.
-    return normalizeSku(`SKU-${skuBaseFromName(name)}-${Date.now().toString(36).toUpperCase()}`)
-  }
 
   return {
     async getPage(): Promise<ProductsPageResult> {
@@ -216,74 +172,6 @@ export const makeSupabaseProductsRepository = (accessToken: string): ProductsRep
           fifo_has_pending: fifoPendingByProduct.get(String(item?.id || '').trim()) ?? false
         }))
       }
-    },
-
-    async upsertCatalog(input: UpsertProductCatalogInput) {
-      const name = String(input?.p_name || '').trim()
-      if (!name) {
-        throw createError({ statusCode: 400, statusMessage: 'Nombre obligatorio' })
-      }
-      const isCreate = !String(input?.p_id || '').trim()
-      let skuForPayload = normalizeSku(input?.p_sku)
-      if (isCreate && !skuForPayload) {
-        skuForPayload = await ensureAutoSku(name)
-      }
-
-      const payload = {
-        p_id: input?.p_id || null,
-        p_sku: skuForPayload || null,
-        p_name: name,
-        p_unit: input?.p_unit || 'unidad',
-        p_brand: input?.p_brand || null,
-        p_product_type: input?.p_category_name || null,
-        p_barcode: input?.p_barcode || null,
-        p_active: input?.p_active !== false,
-        p_sale_price: Number(input?.p_sale_price || 0),
-        p_min_stock: Number(input?.p_min_stock || 0),
-        p_stock_on_hand:
-          input?.p_stock_on_hand === null || typeof input?.p_stock_on_hand === 'undefined'
-            ? null
-            : Number(input?.p_stock_on_hand || 0),
-        p_avg_cost:
-          input?.p_avg_cost === null || typeof input?.p_avg_cost === 'undefined' ? null : Number(input?.p_avg_cost || 0),
-        p_currency: input?.p_currency || 'PEN'
-      }
-
-      const { data, error } = await supabase.rpc('upsert_product_catalog', payload)
-      if (error) throw createError({ statusCode: error.code === '42501' ? 403 : 500, statusMessage: error.message })
-
-      return { id: String(data) }
-    },
-
-    async replaceConversions(input: ReplaceConversionsInput) {
-      const productId = String(input?.p_product_id || '').trim()
-      if (!productId) {
-        throw createError({ statusCode: 400, statusMessage: 'Producto inválido' })
-      }
-
-      const { error } = await supabase.rpc('replace_product_unit_conversions', {
-        p_product_id: productId,
-        p_items: (input as any)?.p_items ?? []
-      })
-
-      if (error) throw createError({ statusCode: error.code === '42501' ? 403 : 500, statusMessage: error.message })
-      return { ok: true as const }
-    },
-
-    async getConversions(productId: string) {
-      const id = String(productId || '').trim()
-      if (!id) {
-        throw createError({ statusCode: 400, statusMessage: 'Producto inválido' })
-      }
-
-      const { data, error } = await supabase
-        .from('product_unit_conversions')
-        .select('unit_name, factor_to_base, is_active')
-        .eq('product_id', id)
-        .order('unit_name')
-
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
-      return { items: data || [] }
     }
   }
 }

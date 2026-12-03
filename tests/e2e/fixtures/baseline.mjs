@@ -85,12 +85,16 @@ export const seedBaseline = async (env = process.env) => {
   const session = must('owner sign-in', await ownerAuth.auth.signInWithPassword({ email: USERS.owner.email, password: E2E_PASSWORD })).session
   const owner = createClient(url, anonKey, { ...opts, accessToken: async () => session.access_token })
 
+  // Products as saveProduct leaves them (F3-T10: the catalog RPC is gone): row, balance and current retail price.
+  const tenant_id = '00000000-0000-0000-0000-000000000001'
   const productIds = {}
   for (const [key, p] of Object.entries(PRODUCTS)) {
-    productIds[key] = must(`product ${p.sku}`, await owner.rpc('upsert_product_catalog', {
-      p_id: null, p_sku: p.sku, p_name: p.name, p_unit: 'unidad', p_brand: 'E2E', p_product_type: null,
-      p_barcode: null, p_active: true, p_sale_price: p.price, p_min_stock: 5
-    }))
+    const product_id = must(`product ${p.sku}`, await admin.from('products').insert({
+      tenant_id, sku: p.sku, name: p.name, unit: 'unidad', brand: 'E2E', sale_price: p.price, min_stock: 5
+    }).select('id').single()).id
+    must(`balance ${p.sku}`, await admin.from('inventory_balances').insert({ tenant_id, product_id, min_stock: 5 }))
+    must(`price ${p.sku}`, await admin.from('product_prices').insert({ tenant_id, product_id, regular_price: p.price, sale_price: p.price }))
+    productIds[key] = product_id
   }
 
   const supplier = must('supplier', await admin.from('suppliers').insert({ name: 'Proveedor E2E' }).select('id').single())

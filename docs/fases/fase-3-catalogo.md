@@ -1,6 +1,6 @@
 # Fase 3 — Catálogo
 
-> **Estado:** Validada (2026-12-02) · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente al publicar: respaldo y migración de F3-T10 (§9). · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:** [`../arquitectura.md`](../arquitectura.md) — D2, D3, D35, D36, D37, D38; §5.1 (contexto `catalog`), §5.2, §6, §8.2, §18.1.
 > Las referencias `archivo:línea` de §3.0 son del 2026-11-18; las vigentes están en §2.1 (F3-T1).
 
@@ -383,6 +383,14 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   - `grep` de los nombres borrados no encuentra usos;
   - CI está en verde;
   - los tests de caracterización siguen en verde, ahora solo contra `domain`.
+- **Implementación (2026-12-02).**
+  - Migración `20261203002203_drop_legacy_catalog_functions.sql`: borra las cuatro funciones, los dos triggers y sus funciones. Ninguna otra función ni vista dependía de ellos. Las funciones de unidades siguen (§3.7).
+  - Vuelta atrás: `supabase/rollbacks/20261203002203_drop_legacy_catalog_functions_down.sql`, generado desde la base local con las definiciones, los triggers y los permisos.
+  - **Sin triggers de unidad y categoría**, el dominio es el único que valida `unit` y `category_id`/`product_type`. Los demás escritores de `products` (`create_purchase`, `create_sale`, `pay_sales_order`, `embed-catalog.mjs`) solo tocan stock, costo o el embedding.
+  - **Seed y E2E:** `supabase/seed.sql` crea los productos con `pg_temp.product` (inserciones directas, como las deja `saveProduct`). Comprobado: tras `db reset` los productos, categorías, saldos y precios de los dos negocios son idénticos a los de antes. El fixture E2E inserta con la clave de servicio.
+  - Borrados: `server/modules/products/app/{upsertCatalog,replaceConversions,getConversions}.ts`, sus métodos y tipos en el repositorio Supabase (con el SKU automático de TS) y `scripts/normalize-product-categories.mjs`, un script de mantenimiento puntual que usaba `ensure_product_category`. `getPage` sigue: la pantalla de productos lo usa.
+  - El paso 3 no aplica: no hubo `ENGINE_CATALOG` (§2.1).
+  - `git grep` de los nombres borrados solo los encuentra en migraciones, archivo, la vuelta atrás, documentos y comentarios que explican de dónde viene cada regla.
 
 ---
 
@@ -409,7 +417,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 
 - **Sin interruptor (§2.1):** se revierte el PR. Los tests de caracterización comprueban que el comportamiento vuelve a ser el anterior.
 - **F3-T2** es aditiva: las columnas nuevas no rompen nada si se vuelve al motor `db`.
-- **F3-T10** es irreversible en la práctica. Solo se ejecuta tras el periodo estable. Antes: `pnpm db:backup`. Si hiciera falta, las funciones se restauran desde `baseline.sql`.
+- **F3-T10:** antes de publicarla, `pnpm db:backup` (D44). Para volver atrás se copia `supabase/rollbacks/20261203002203_drop_legacy_catalog_functions_down.sql` a una migración nueva y se revierte el código de F3-T8.
 
 ---
 
@@ -442,6 +450,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 | 2026-12-02 | **F3-T6** implementada: casos de uso del catálogo con un solo repositorio, puertos temporales de precio y stock, y tests con puertos falsos. |
 | 2026-12-02 | **F3-T7** implementada: adaptadores Drizzle del catálogo sobre tablas, puertos temporales de precio y stock, y tests de integración en verde. |
 | 2026-12-02 | **F3-T8** implementada: las rutas del catálogo usan los casos de uso; `verify-brand` caracterizado; cambios de comportamiento aprobados por el dueño. |
+| 2026-12-02 | **F3-T10** implementada: se retiran las RPC y triggers antiguos del catálogo; seed y E2E sin la RPC. Fase terminada en desarrollo (§9). |
 | 2026-12-02 | **F3-T4** implementada: 19 casos de caracterización del catálogo contra las rutas actuales, también en CI. |
 | 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |
@@ -449,3 +458,21 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 | 2026-11-18 | Se fija el contrato de composición de kits y el vocabulario compartido con ventas e inventario. |
 | 2026-11-18 | Consolidación: el camino de las RPC antiguas con `auth.uid()` queda resuelto por D46 (el interruptor `db` usa el cliente de usuario); precio base en `product_prices` (D51); `min_stock` pasa a inventario por ubicación (D52); el cajero deja de editar productos (D45, adelantado en F0-T9). |
 | 2026-11-18 | Documento inicial, escrito antes de implementar. |
+
+---
+
+## 9. Cierre de la fase (2026-12-02)
+
+**Hecho en desarrollo:** T1 y T2 (PR #42 y #44) y T3–T8 y T10 como commits de `claude/fase-3-catalogo`, en un solo PR. T9 no aplica: no hubo interruptor (§2.1).
+
+**Estado verificado (local y CI de la rama):**
+- **Calidad:** lint, typecheck, dependency-cruiser y build en verde.
+- **Tests unitarios:** 26 de dominio y aplicación del catálogo, con más del 98 % de ramas cubiertas.
+- **Integración y caracterización:** 6 de integración Drizzle y 27 de caracterización (C1–C14, V1–V8, U1–U4 y B1–B4) contra las rutas nuevas, más los de aislamiento.
+- **Navegador:** las cuatro rutas, comprobadas en `pnpm dev` con la sesión del dueño.
+- **Cambios de comportamiento:** los aprobó el dueño el 2026-12-02 (F3-T8).
+
+**Pendiente:**
+- **Al publicar (requiere permiso):** `pnpm db:backup` y la migración de F3-T10. Hasta entonces, producción sigue con el código y las RPC anteriores.
+- **Prueba manual de §5:** importar un Excel de 3 filas no se probó en navegador. La importación llama a la misma ruta de alta, que cubren C1–C14.
+- **R1** ya no aplica: el dominio no llama a las RPC. **R4:** el SKU se comprueba antes de guardar; un choque simultáneo daría 500 por el índice único (improbable con 8 caracteres hexadecimales aleatorios).

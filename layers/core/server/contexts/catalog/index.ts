@@ -12,3 +12,4 @@ export type { CatalogEvents, CatalogPorts, CatalogRepository, LegacyBasePricePor
 export { findSimilarProducts, getConversions, getKitComponents } from './application/queries'
 export { saveProduct } from './application/saveProduct'
 export type { SaveProductInput } from './application/saveProduct'
+export { makeCatalogPorts } from './infrastructure/catalogPorts'

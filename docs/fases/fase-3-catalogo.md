@@ -331,6 +331,15 @@ Los dos se implementan en `infrastructure/legacy/` con un comentario `// TEMPORA
   2. Ante un choque de SKU automático (violación de unicidad), reintentar hasta 5 veces.
   3. `replaceConversions`: `DELETE` + `INSERT` en la misma transacción.
 - **Terminado cuando:** hay tests de integración contra Supabase local en verde.
+- **Implementación (2026-12-02).**
+  - `contexts/catalog/infrastructure/`: `drizzleCatalogRepository.ts` (el único repositorio de T6), `legacy/legacyBasePrice.ts` y `legacy/legacyStockOverride.ts` (con su comentario TEMPORAL) y `catalogPorts.ts`, que arma los puertos sobre la transacción de `uow` (`makeCatalogPorts(tx, tenantId)`, público en `index.ts`).
+  - Todas las consultas van a tablas y filtran por `current_tenant()`; la RLS queda como red de seguridad. Un id que no es UUID se trata como «no encontrado», no como error de Postgres.
+  - **SKU automático:** sufijo aleatorio de 8 caracteres hexadecimales; el caso de uso comprueba `skuExists` antes de guardar (hasta 5 intentos), así que no hace falta capturar la violación de unicidad.
+  - **Categoría:** misma regla que `ensure_product_category` (por código, orden = último + 10); ante una inserción simultánea del mismo código gana la existente.
+  - **Precio:** historial `retail` en PEN; solo se abre un precio nuevo si cambió. `created_by` es el usuario de la transacción (`current_app_user()`).
+  - **Stock:** crea o actualiza el saldo, copia el stock mínimo y, si vienen, sobrescribe stock y costo en el saldo y en `products`, sin movimiento.
+  - **Cambio menor de `findSimilarProducts`:** compara el nombre con `lower(name) = lower(...)` (antes `ilike`, donde `_` y `%` actuaban como comodines) y el costo sale del saldo, no del costo de compras que calcula la vista.
+  - `tests/integration/catalog/drizzleCatalog.test.ts`: 6 casos como `app_backend` sobre el seed, cada uno en una transacción revertida (alta con saldo, precio, índice y evento; edición por SKU; presentaciones; kits; aislamiento con B; similares).
 
 ### F3-T8 — Adaptadores HTTP con interruptor
 - **Archivos:**
@@ -418,6 +427,7 @@ Playwright: crear un producto con categoría nueva, editar su precio, configurar
 |---|---|
 | 2026-12-02 | **F3-T5** implementada: dominio del catálogo con 98,75 % de ramas cubiertas; §3.0 corregido en la práctica por el SQL vigente (categoría por código, factor por catálogo). |
 | 2026-12-02 | **F3-T6** implementada: casos de uso del catálogo con un solo repositorio, puertos temporales de precio y stock, y tests con puertos falsos. |
+| 2026-12-02 | **F3-T7** implementada: adaptadores Drizzle del catálogo sobre tablas, puertos temporales de precio y stock, y tests de integración en verde. |
 | 2026-12-02 | **F3-T4** implementada: 19 casos de caracterización del catálogo contra las rutas actuales, también en CI. |
 | 2026-12-02 | **F3-T3** implementada: unidades, presentación inactiva y precio desfasado en el seed. Desde aquí, un commit por tarea y un PR por fase (decisión del dueño; también en `AGENTS.md`). |
 | 2026-12-02 | **F3-T2** implementada: `item_kind`, `attributes` y `kit_components` por negocio. |

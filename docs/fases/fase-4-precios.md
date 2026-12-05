@@ -337,6 +337,18 @@ Aplicar la regla de `fases/README.md`. Además:
   - T-d: precio sin impuesto de 10,00 al 18 % → base 10,00, impuesto 1,80, total 11,80. Comprobar también el ejemplo de cinco líneas de §3.3.
   - T-c: venta de 3 líneas → totales iguales a la suma de líneas.
 - **Terminado cuando:** P1–P23 pasan contra la función SQL (llamada directa a `resolve_sale_item_pricing`).
+- **Implementación (2026-12-05).**
+  - `tests/characterization/pricing/resolvePrice.test.ts`: P1–P23 en 16 casos contra `resolve_sale_item_pricing`, llamada como el negocio A por `app_backend`. Todos en verde sin tocar el SQL.
+  - **Datos en una transacción, no en el seed (cambio respecto al plan).** P, P2, el grupo `institucional` inactivo y su cliente se crean en una transacción que se revierte al terminar el archivo, y cada caso agrega sus reglas bajo un `savepoint`. El seed y sus conteos (aislamiento, catálogo) no cambian, y los casos no se pisan entre sí.
+  - Fecha de venta fija (`2026-06-15T12:00Z`), así P9 no depende del reloj. P11 usa una unidad inactiva (`rollo`), porque la FK impide `Caja` (F4-T2). P23 usa `metro = 3`.
+  - Mensajes de error fijados: unidad inactiva da «Unidad "rollo" no existe en catálogo» (P11) y unidad sin configurar da «Unidad "docena" no configurada para este producto» (P22).
+  - `tests/characterization/pricing/resolvePricingRoute.test.ts` caracteriza la ruta `POST /api/sales/resolve-pricing` (R1–R4):
+    - la respuesta `{ pricing }` usa el precio vigente y no `sale_price` (SEED-030: 12 frente a 13);
+    - unidad vacía o cantidad 0 dan 400 «Datos inválidos» en la ruta, aunque el SQL las aceptaría;
+    - una unidad sin configurar da 500 con el mensaje del SQL;
+    - la ruta respeta el `sale_at` del cliente (T8 lo restringe al dueño).
+  - `tests/characterization/http.ts`: la llamada a una ruta con la sesión del dueño del seed, ahora común a catálogo y precios.
+  - **Ajuste manual (M-a–M-f) e impuestos (T-a–T-d)** no tienen equivalente consultable hoy: el ajuste vive dentro de `create_sale` y el IGV no existe. Pasan a T5 como tests unitarios de `applyManualAdjustment` y `computeLineTax`. El contraste con `create_sale` queda en la Fase 6.
 
 ### F4-T5 — Dominio
 - **Archivos:** `layers/core/server/contexts/pricing/domain/{rules.ts, resolvePrice.ts, manualAdjustment.ts, tax.ts, customerGroup.ts, errors.ts}` + tests.
@@ -457,6 +469,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T4:** caracterización P1–P23 contra `resolve_sale_item_pricing` (datos en una transacción revertida, no en el seed) y R1–R4 de la ruta `resolve-pricing`; M y T pasan a T5. |
 | 2026-12-05 | **F4-T3:** `products.tax_category` (desde `taxable`) y `tenant_settings.default_customer_group` (sin FK), con su vuelta atrás y tests. |
 | 2026-12-05 | **F4-T2:** auditoría de solo lectura `scripts/audit/pricing-rules.sql`, probada con un caso por comprobación; el seed está limpio. Las FK impiden unidades y grupos inexistentes, así que P11 se reformula. Falta correrla sobre producción (con permiso). |
 | 2026-12-05 | **F4-T1:** fase validada (§2.1). Sin interruptor (T7 de paridad se mantiene), IGV 18 % incluido, listas escolares con el grupo del cliente y §3.5 confirmado. Referencias al día y tareas ajustadas. |

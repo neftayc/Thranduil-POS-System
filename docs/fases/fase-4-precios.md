@@ -1,8 +1,8 @@
 # Fase 4 — Precios e impuestos
 
-> **Estado:** Por validar al iniciar · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Validada (2026-12-05) · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:** [`../arquitectura.md`](../arquitectura.md) — D2, D3, D9, D13, D35, D38, D45; §5.1 (contexto `pricing`), §6, §18.1.
-> Las referencias `archivo:línea` son del 2026-11-18 y se revalidan en F4-T1.
+> Las referencias `archivo:línea` de §3.0 son del 2026-11-18; las vigentes están en §2.1 (F4-T1).
 
 ---
 
@@ -33,6 +33,63 @@ Crear el contexto **`pricing`** y llevar al dominio TypeScript, como **función 
 - `tenant_settings` (Fase 2) con `currency`, `price_includes_tax`, `default_tax_rate`. Esta fase agrega `default_customer_group` si la Fase 2 no lo hizo.
 - `Money` y `Quantity` sobre la librería decimal (D38).
 - Permiso `pricing.edit` (D45: solo el dueño).
+
+### 2.1 Validación de inicio (2026-12-05)
+
+**Decisiones del dueño:**
+- **Sin interruptor `ENGINE_PRICING`**, como en la Fase 3:
+  - primero la caracterización contra el SQL (T4);
+  - luego las rutas y los consumidores pasan directo al dominio (T8, T9);
+  - la limpieza se hace dentro de la fase (T10);
+  - volver atrás es revertir el PR.
+
+  La **prueba de paridad TS = SQL (T7) se mantiene** hasta la Fase 6, porque `create_sale` y `create_sales_order` siguen calculando el precio con `resolve_sale_item_pricing`.
+- **IGV:** 18 %, con los precios de lista con IGV incluido. Son los valores por defecto que ya tiene `tenant_settings`.
+- **Listas escolares:** usan el grupo del cliente cuando se conoce y, si no, el grupo por defecto del negocio, igual que el POS.
+- **§3.5 confirmado tal cual:**
+  - el precio base sale solo de `product_prices`; `products.sale_price` queda como copia hasta la Fase 7;
+  - las reglas actuales se reproducen exactamente, incluidas las sorprendentes (R4, R7 y R8), que siguen como mejoras propuestas.
+
+**Cierre de la Fase 3 (lo que afecta aquí):**
+- `catalog.saveProduct` escribe el precio con `LegacyBasePricePort` (`contexts/catalog/infrastructure/legacy/legacyBasePrice.ts`): historial `retail` en PEN y copia en `products.sale_price`. T6 lo reemplaza por `pricing.setBasePrice`.
+- Las unidades se resuelven con `UnitCatalog` y `convertUnit` del índice de `catalog`. El `resolveUnitCode` del §2 es `UnitCatalog.resolve`/`require`.
+- Patrones reutilizables: un solo repositorio por contexto, `makeXPorts(tx, tenantId)`, rutas en `layers/core/server/api/` con `defineApiHandler` y un harness de caracterización con la sesión del seed.
+
+**Contraste con el código y la base (`main` al 2026-12-05):**
+- **`resolve_sale_item_pricing`:**
+  - la definición vigente está en `20261202122721_tenant_columns.sql`;
+  - R0–R12 coinciden con §3.0;
+  - las reglas se filtran solo por `product_id` (UUID global), sin `tenant_id`;
+  - la lee `create_sale` y `create_sales_order`.
+- **`customer_group_for_sale`:** devuelve `'minorista'` fijo y comprueba el grupo con `tenant_for_insert()`. Con la clave de servicio (el agente) no hay negocio en la sesión, así que usa el de respaldo de `platform_config`. El dominio lo corrige, porque recibe el negocio de `uow`.
+- **`tenant_settings`** ya tiene `currency`, `default_tax_rate` (0,18) y `price_includes_tax` (true). Falta `default_customer_group`; T3 lo agrega.
+- **`products.taxable` y `tax_code`** existen y ningún código los usa. Falta `tax_category`.
+- **Permisos:** `pricing.edit` (solo el dueño) y `sales.manual_discount` ya están en `permissions.ts`.
+- **Rutas de reglas:** 14 rutas en `server/api/pricing/` con `requireOwner` y el repositorio `server/modules/pricing/infra/supabasePricingRepository.ts` (más `app/*`, que solo reenvían).
+- **Lectura del precio:** `server/api/sales/resolve-pricing.post.ts` (solo sesión) llama a la RPC con `supabaseSalesRepository.ts:94`.
+  - El POS (`app/pages/sales.vue:487`) envía `sale_at` con la hora del navegador.
+  - `refreshCartPricing` (`:534`) hace una petición por línea, en serie.
+- **Agente:** `server/modules/agent/infra/supabaseAgentCatalog.ts:161` llama a la RPC con la clave de servicio.
+- **Listas escolares:**
+  - `server/api/school/all-lists-stock.get.ts:36-71`, `stock-analysis.get.ts:40-130` e `item-brands.ts:19` valoran con `products.sale_price`;
+  - las columnas `pricing_*` de `school_list_item_brands` no las usa ningún código y están vacías en el seed;
+  - los datos de producción se revisan en T2, con permiso para leerla.
+- **Reglas en el seed:** 1 de grupo, 9 de presentación, 4 tramos mayoristas y 1 promoción. Grupos `minorista` y `mayorista`, sin ninguno inactivo: T4 los agrega para P4–P23.
+- **Índices:** cada tabla de reglas tiene `(product_id)` y `(tenant_id)` por separado. R5 se resuelve en T6 si la medición lo pide.
+- **`pnpm test:agent`** (`node --test`) está roto desde que esos tests pasaron a Vitest. Los 136 tests del agente corren en `pnpm test` (proyecto `unit`).
+
+**Tareas ajustadas:**
+- **T2:** la auditoría corre en local. En producción solo con permiso para leerla (`db:refresh` o una consulta de solo lectura); hasta entonces el informe es del seed.
+- **T3:** agrega `products.tax_category` y `tenant_settings.default_customer_group`. Las demás columnas ya existen.
+- **T4:** caracteriza la función SQL (P1–P23) y la ruta `resolve-pricing`, con la sesión del seed.
+- **T6:** `setBasePrice` reemplaza a `LegacyBasePricePort` del catálogo, que se borra.
+- **T8:**
+  - sin interruptor: `resolve-pricing` llama al dominio;
+  - las 14 rutas de reglas pasan a `layers/core/server/api/pricing/` con `defineApiHandler({ permission: 'pricing.edit' })`;
+  - `sale_at` del cliente solo se respeta para el dueño.
+- **T9:** el criterio «`pnpm test:agent` en verde» pasa a «`pnpm test` en verde»; T10 retira o corrige el script.
+- **T10:** sin activación gradual. Borra `server/modules/pricing/` y la lectura por RPC de ventas y agente. **No** borra `resolve_sale_item_pricing` ni `customer_group_for_sale` (Fase 6).
+- **Orden:** T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10. Cada tarea es un commit de la rama `claude/fase-4-precios`, y la fase sale en un solo PR. Cada commit con migración regenera `schema.ts`.
 
 ---
 
@@ -143,7 +200,7 @@ resolveCustomerGroup(customer?, activeGroups, defaultGroup): string   // R2
 | V5 | `customerGroup` existe y está activo en el negocio | No se valida |
 | V6 | **Solapamiento:** se rechaza una regla del mismo tipo, producto y grupo (y unidad, o `minQtyBase` en mayorista) con **la misma prioridad** y vigencias que se cruzan. Con prioridad distinta se permite, porque el orden es explícito | No se valida (el empate se resuelve en silencio por `created_at`) |
 
-### 3.5 Decisiones de esta fase (por confirmar en F4-T1)
+### 3.5 Decisiones de esta fase (confirmadas en F4-T1, §2.1)
 
 - **Fuente única del precio base:** `product_prices` (historial), del contexto `pricing`.
   - `products.sale_price` queda como **copia derivada** hasta la Fase 7, porque la vista y `create_sale` la usan, y luego se elimina.
@@ -372,6 +429,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T1:** fase validada (§2.1). Sin interruptor (T7 de paridad se mantiene), IGV 18 % incluido, listas escolares con el grupo del cliente y §3.5 confirmado. Referencias al día y tareas ajustadas. |
 | 2026-11-18 | Se documentan ambos modos de precio y casos exactos de redondeo acumulado. |
 | 2026-11-18 | Consolidación: D51 (fuente única del precio, `tax_category`, `default_customer_group`) y D56 (diferencia de ±0,01 por redondeo por línea, tolerada en los tests). El precio manual queda sujeto a `sales.manual_discount`, concedible por usuario (D57). |
 | 2026-11-18 | Documento inicial, escrito antes de implementar. |

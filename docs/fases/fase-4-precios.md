@@ -282,6 +282,14 @@ Aplicar la regla de `fases/README.md`. Además:
   1. `products.tax_category text NOT NULL DEFAULT 'taxed' CHECK (...)`, inicializada desde `taxable`.
   2. Columnas de `tenant_settings` que falten (`price_includes_tax`, `default_tax_rate`, `default_customer_group`).
 - **Terminado cuando:** las migraciones aplican limpias y se hizo `pnpm db:backup` antes de producción.
+- **Implementación (2026-12-05).**
+  - Migración `20261205225708_pricing_tax_settings.sql` y su vuelta atrás en `supabase/rollbacks/`.
+    - `products.tax_category`: `text not null default 'taxed'`, solo con los valores `taxed`, `exempt` o `unaffected`. Los productos con `taxable = false` pasan a `exempt`; en el seed todos son gravados.
+    - `tenant_settings.default_customer_group`: `text not null default 'minorista'`, un código en minúsculas y no vacío.
+  - `default_customer_group` va **sin FK** a `customer_groups`, porque los ajustes de un negocio se crean antes que sus grupos (lo hace así el seed del negocio B). El dominio valida que el grupo exista y esté activo al cambiarlo, y `resolveCustomerGroup` (T5) recibe los grupos activos.
+  - `catalog.saveProduct` no escribe `tax_category`: un producto nuevo queda gravado. Editarla desde la pantalla de productos queda para cuando la use el cálculo de impuestos de la venta (Fase 6).
+  - `schema.ts` regenerado. Con cada `db reset`, drizzle-kit reordena las FK del archivo; la regeneración es estable mientras no se reinicie la base.
+  - `tests/integration/pricingTaxSettings.test.ts`: los valores por defecto y las restricciones, en transacciones revertidas.
 
 ### F4-T4 — Tests de caracterización (matriz de precios)
 - **Archivos:** `tests/characterization/pricing/resolvePrice.test.ts`, datos en `seed.sql`.
@@ -449,6 +457,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T3:** `products.tax_category` (desde `taxable`) y `tenant_settings.default_customer_group` (sin FK), con su vuelta atrás y tests. |
 | 2026-12-05 | **F4-T2:** auditoría de solo lectura `scripts/audit/pricing-rules.sql`, probada con un caso por comprobación; el seed está limpio. Las FK impiden unidades y grupos inexistentes, así que P11 se reformula. Falta correrla sobre producción (con permiso). |
 | 2026-12-05 | **F4-T1:** fase validada (§2.1). Sin interruptor (T7 de paridad se mantiene), IGV 18 % incluido, listas escolares con el grupo del cliente y §3.5 confirmado. Referencias al día y tareas ajustadas. |
 | 2026-11-18 | Se documentan ambos modos de precio y casos exactos de redondeo acumulado. |

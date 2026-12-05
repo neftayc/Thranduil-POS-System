@@ -107,7 +107,7 @@ Crear el contexto **`pricing`** y llevar al dominio TypeScript, como **función 
 | R3 | **Precio base por unidad base** = el precio `retail` vigente más reciente de `product_prices` (vía la vista `product_catalog`); si no hay, `products.sale_price`; si no, 0. **Moneda** = la de ese precio, o `PEN` |
 | R4 | **Precio por grupo de cliente** (`product_customer_group_prices`, por unidad base).<br>• Candidatas: activas; `customer_group` nulo **o** igual al del cliente; `starts_at` nulo o ≤ `sale_at`; `ends_at` nulo o ≥ `sale_at`.<br>• Orden: grupo exacto primero → `priority` asc → `starts_at` desc (nulos al final) → `created_at` desc.<br>• Gana la primera: `price_base = unit_price_base`.<br>• **Una regla con grupo nulo aplica a todos los clientes** |
 | R5 | `price_uom = price_base × factor` |
-| R6 | **Precio por presentación** (`product_presentation_prices`, por unidad de venta).<br>• Mismos filtros y orden que R4, más `unit_name = unidad resuelta` **por texto exacto**: una regla guardada como `Caja` en vez de `caja` nunca aplica.<br>• Si hay: `price_uom = price_uom de la regla`; `price_base = price_uom / factor` |
+| R6 | **Precio por presentación** (`product_presentation_prices`, por unidad de venta).<br>• Mismos filtros y orden que R4, más `unit_name = unidad resuelta` **por texto exacto**. La FK a `uom_catalog` impide guardar `Caja`, pero una regla con una unidad inactiva o no configurada nunca aplica (F4-T2).<br>• Si hay: `price_uom = price_uom de la regla`; `price_base = price_uom / factor` |
 | R7 | **Mayorista** (`product_wholesale_tiers`, por unidad base).<br>• Candidatas: activas, `min_qty_base ≤ qty_base` **de esta línea**, más los filtros de grupo y fechas.<br>• Orden: `min_qty_base` desc (el tramo más alto alcanzado) → grupo exacto → `priority` → `created_at` desc.<br>• Si hay: `price_base = tramo`; `price_uom = price_base × factor`.<br>• **Sobrescribe al precio por presentación aunque este sea más barato** |
 | R8 | **Promoción** (`product_promotions`).<br>• Candidatas: activas, `min_qty_base ≤ qty_base`, `starts_at ≤ sale_at` (obligatorio), `ends_at` nulo o ≥, grupo nulo o igual, `unit_name` nulo o igual.<br>• Orden: grupo exacto → unidad exacta → `priority` → `starts_at` desc → `created_at` desc.<br>• `percent`: `price_uom × (1 − v/100)`. `fixed_price_uom`: `price_uom = v`, **aunque sea mayor que el precio que había**.<br>• Luego `price_base = price_uom / factor` |
 | R9 | **Redondeo:** `price_uom` y `price_base` a **4 decimales**, mínimo 0. Un porcentaje > 100 da precio 0 |
@@ -255,6 +255,26 @@ Aplicar la regla de `fases/README.md`. Además:
   - empates de solapamiento;
   - reglas con moneda ≠ la del negocio.
 - **Terminado cuando:** existe un informe revisado con el dueño y los datos corregidos o aceptados. Las reglas con unidad mal escrita **hoy no aplican**: corregirlas **cambia precios**, y el dueño decide cada una.
+- **Implementación (2026-12-05).**
+  - `scripts/audit/pricing-rules.sql` corre en una transacción de solo lectura: `psql "$DATABASE_ADMIN_URL" -f scripts/audit/pricing-rules.sql`. Devuelve tres resultados:
+    - una fila por hallazgo;
+    - los clientes de grupos inactivos;
+    - un resumen de reglas por negocio y tipo.
+  - **Hallazgo: las FK ya cubren parte de V3 y V5.** `unit_name` (presentaciones y promociones) y `customer_group` (las cuatro tablas y `customers`) tienen FK compuestas a `uom_catalog` y `customer_groups`, desde el baseline. No se puede guardar `Caja` ni un grupo inexistente.
+    - Lo que sí puede pasar es una unidad o un grupo **inactivos**, o una unidad que el producto no tiene configurada.
+    - En los tres casos la regla no aplica hoy.
+    - P11 (§4, F4-T4) se reformula: presentación con una unidad inactiva.
+  - **Comprobaciones:**
+    - V2: porcentaje mayor que 100;
+    - V3: unidad inactiva o no configurada;
+    - V4: inicio mayor o igual que el fin;
+    - V5: grupo inactivo;
+    - V6: empate de solapamiento;
+    - R11: moneda distinta de la del negocio;
+    - R2: clientes de un grupo inactivo.
+  - **Prueba de la auditoría:** en una transacción revertida se insertó un caso de cada tipo y aparecieron los siete hallazgos más el cliente. Después no quedó nada en la base.
+  - **Resultado sobre el seed local:** sin hallazgos. El negocio A tiene 1 regla de grupo, 9 de presentación, 4 tramos mayoristas y 1 promoción, todas activas. El negocio B no tiene reglas.
+  - **Pendiente:** correrla sobre los datos de producción. Para eso hace falta tu permiso para leerla, con `pnpm db:refresh` o una consulta de solo lectura. Después, revisar contigo cada hallazgo. Hasta entonces el criterio de terminado queda abierto.
 
 ### F4-T3 — Migración de impuestos y configuración
 - **Archivos:** `supabase/migrations/<fecha>_pricing_tax_settings.sql`, esquema Drizzle.
@@ -282,7 +302,7 @@ Aplicar la regla de `fases/README.md`. Además:
 | P8 | Regla de grupo nulo a 1,30; cliente minorista | 1,3000 (aplica a todos) |
 | P9 | Regla vencida ayer / que empieza mañana / `ends_at = sale_at` | se ignora / se ignora / aplica |
 | P10 | Presentación caja 16,00 | 16,0000; `price_base` 1,3333 / presentation |
-| P11 | Presentación guardada como `Caja` | No aplica: 18,0000 |
+| P11 | Presentación con una unidad inactiva del catálogo (la FK impide guardar `Caja`, F4-T2) | Error de unidad al vender en esa unidad; en unidad base, 1,5000 |
 | P12 | Grupo 1,20 + presentación caja 16,00; 1 caja, cliente mayorista | 16,0000 (la presentación sobrescribe) |
 | P13 | Presentación caja 12,00 + tramo `min 24` a 1,10; 2 cajas | 13,2000 / wholesale (sobrescribe a la presentación más barata) |
 | P14 | Tramos `min 12` a 1,30 y `min 24` a 1,10; 20 u / 30 u | 1,3000 / 1,1000 |
@@ -429,6 +449,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T2:** auditoría de solo lectura `scripts/audit/pricing-rules.sql`, probada con un caso por comprobación; el seed está limpio. Las FK impiden unidades y grupos inexistentes, así que P11 se reformula. Falta correrla sobre producción (con permiso). |
 | 2026-12-05 | **F4-T1:** fase validada (§2.1). Sin interruptor (T7 de paridad se mantiene), IGV 18 % incluido, listas escolares con el grupo del cliente y §3.5 confirmado. Referencias al día y tareas ajustadas. |
 | 2026-11-18 | Se documentan ambos modos de precio y casos exactos de redondeo acumulado. |
 | 2026-11-18 | Consolidación: D51 (fuente única del precio, `tax_category`, `default_customer_group`) y D56 (diferencia de ±0,01 por redondeo por línea, tolerada en los tests). El precio manual queda sujeto a `sales.manual_discount`, concedible por usuario (D57). |

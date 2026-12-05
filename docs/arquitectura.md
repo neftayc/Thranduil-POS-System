@@ -567,7 +567,8 @@ Con un equipo pequeño y agentes de IA escribiendo buena parte del código, la a
 | RegistrarVenta / AnularVenta / RegistrarDevolucion | `registerSale` / `voidSale` / `registerReturn` |
 | CrearPedido / CobrarPedido | `createOrder` / `payOrder` |
 | AbrirCaja / CerrarCaja | `openCashSession` / `closeCashSession` |
-| ResolverPrecio | `resolvePrice` |
+| ResolverPrecio / ResolverGrupoDeCliente / ValidarRegla | `resolvePrice` / `resolveCustomerGroup` / `validateRule` |
+| AplicarAjusteManual / CalcularImpuestoDeLínea / ResumirImpuestos | `applyManualAdjustment` / `computeLineTax` / `summarizeTaxes` |
 | RegistrarCompra / CorregirCompra | `registerPurchase` / `correctPurchase` |
 | RegistrarMovimiento / ConsumirFIFO | `recordStockMovement` / `consumeFifo` |
 | ReservarStock / LiberarReserva / Transferir | `reserveStock` / `releaseReservation` / `transferStock` |

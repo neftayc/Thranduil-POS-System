@@ -357,6 +357,18 @@ Aplicar la regla de `fases/README.md`. Además:
   2. La matriz P1–P23 como tests unitarios de la función pura.
   3. Tests de propiedades: el precio nunca es negativo; la misma entrada da la misma salida.
 - **Terminado cuando:** el dominio no tiene imports externos y la matriz está en verde.
+- **Implementación (2026-12-05).**
+  - `contexts/pricing/domain/`, sin imports fuera de su dominio y `shared/domain` (`pnpm depcruise` en verde):
+    - `rules.ts`: tipos de regla de §3.1 (unión con `kind`), vigencia inclusiva (R12) y `validateRule` con V1–V6;
+    - `resolvePrice.ts`: R0 y R3–R12 en el mismo orden y con los mismos desempates que el SQL; además devuelve `appliedRuleIds`, la regla ganadora de cada paso;
+    - `customerGroup.ts`: `resolveCustomerGroup` (R2) con el grupo por defecto del negocio;
+    - `manualAdjustment.ts`: `applyManualAdjustment` (M1–M5), con los mensajes de `create_sale`;
+    - `tax.ts`: `computeLineTax` (§3.3) sobre `Money.lineTax` y `summarizeTaxes` para los totales del documento.
+  - **La unidad (R1) no se repite:** `resolvePrice` recibe la unidad y el factor ya resueltos por `catalog.factorFor`, que tiene los mismos mensajes de error. T6 las compone.
+  - **Precios como texto decimal exacto, no `Money` (cambio respecto a §3.1).** Los precios unitarios llevan 4 decimales y `qty_base` hasta 9 (cantidad × factor `numeric(12,6)`); `Money` sale con 2 y `Quantity` con 3. Se calcula con `parseBig` de `shared/domain`, sin `number`. Los importes de línea e impuestos sí usan `Money`.
+  - **Impuesto incluido:** `Money.lineTax` calcula `tax = round2(total × r / (1 + r))` y la base como resto. Da lo mismo que `round2(total / (1 + r))` salvo en empates exactos, que al 18 % no ocurren.
+  - `tests/unit/pricing/domain.test.ts` (32 tests): la matriz P1–P23 con los mismos valores que la caracterización; M-a–M-f; T-a–T-d y el ejemplo de cinco líneas; V1–V6; y propiedades con 300 entradas pseudoaleatorias reproducibles (precio nunca negativo y el mismo resultado con las reglas en otro orden).
+  - Glosario (§18.1 de la arquitectura): `resolveCustomerGroup`, `validateRule`, `applyManualAdjustment`, `computeLineTax` y `summarizeTaxes`.
 
 ### F4-T6 — Aplicación, puertos e infraestructura
 - **Archivos:** `contexts/pricing/application/*`, `contexts/pricing/infrastructure/drizzle*.ts`, `contexts/pricing/index.ts`.
@@ -469,6 +481,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T5:** dominio puro de precios (reglas y V1–V6, `resolvePrice`, grupo de cliente, ajuste manual e impuestos) con la matriz P1–P23, M, T y propiedades en verde. Precios como decimales exactos de 4 cifras; la unidad la resuelve `catalog.factorFor`. |
 | 2026-12-05 | **F4-T4:** caracterización P1–P23 contra `resolve_sale_item_pricing` (datos en una transacción revertida, no en el seed) y R1–R4 de la ruta `resolve-pricing`; M y T pasan a T5. |
 | 2026-12-05 | **F4-T3:** `products.tax_category` (desde `taxable`) y `tenant_settings.default_customer_group` (sin FK), con su vuelta atrás y tests. |
 | 2026-12-05 | **F4-T2:** auditoría de solo lectura `scripts/audit/pricing-rules.sql`, probada con un caso por comprobación; el seed está limpio. Las FK impiden unidades y grupos inexistentes, así que P11 se reformula. Falta correrla sobre producción (con permiso). |

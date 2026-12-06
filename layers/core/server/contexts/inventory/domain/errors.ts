@@ -1,0 +1,6 @@
+import { ConflictError, ValidationError } from '../../../shared/domain/errors'
+
+// Inventory errors. «Stock insuficiente para …» is the message create_sale raises today.
+export const insufficientStock = (product: string) => new ConflictError(`Stock insuficiente para ${product}`, 'insufficient_stock')
+export const notAStockItem = (kind: string) =>
+  new ValidationError(kind === 'service' ? 'Un servicio no tiene stock' : 'Un kit se mueve por sus componentes')

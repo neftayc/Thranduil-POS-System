@@ -332,6 +332,12 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   3. Reglas INV3–INV10 con `Money`/`Quantity`.
   4. Tests por invariante, más casos con cantidades fraccionadas y varios lotes.
 - **Terminado cuando:** cobertura de 100% de ramas en `domain/` y ningún import fuera de `shared/domain`.
+- **Implementado (2026-12-05):** en `contexts/inventory/domain/` hay tres archivos en lugar de uno por entidad:
+  - `model.ts`: tipos `StockBalance`, `CostLayer`, `Allocation`, `MovementType` e `ItemKind`;
+  - `stock.ts`: `applyInbound` (P5), `applyOutbound` (INV3), `consumeFifo` (INV5), `assertAvailable` (INV4), `assertStockItem` (INV9) y `countDelta` (D59);
+  - `errors.ts`: «Stock insuficiente para …», el mensaje de `create_sale`.
+  - Los costos unitarios son cadenas numéricas con 4 decimales y redondeo half-up, como `numeric(12,4)`. Las reservas, los conteos y `StockLow` se modelan en sus tareas (T9, T10 y T12).
+  - Tests: `tests/unit/inventory/domain.test.ts`, con 100 % de ramas.
 
 ### F5-T6 — Adaptador de inventario y bloqueos
 - **Objetivo:** persistir con Drizzle dentro del `UnitOfWork`, con el diseño de §4.

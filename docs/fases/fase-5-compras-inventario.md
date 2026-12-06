@@ -481,6 +481,18 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   3. Eliminar `server/modules/purchases/**` y `server/modules/inventory/**` (los reemplazan los contextos).
   4. Ejecutar a diario §5.3 y alertar por negocio y ubicación. Probar un recorrido de compra → venta directa → cobro de pedido que conserve INV1–INV3 y el costo FIFO de las salidas.
 - **Terminado cuando:** `create_purchase` no existe en la BD y el job de invariantes lleva 7 días sin alertas.
+- **Implementado (2026-12-06):**
+  - Se eliminaron `server/modules/purchases/**` y `server/modules/inventory/**`.
+  - Las lecturas de página pasan a `inventoryPage` y `purchasesPage` (infraestructura de cada contexto) con la misma forma de datos.
+    - `GET /api/inventory/page` exige `inventory.count`.
+    - `GET /api/purchases/page` exige `purchases.register`, como su pantalla.
+    - Las prueba `tests/integration/inventory/pages.test.ts`.
+  - Se borró `purchase_items_sync_base_fields` (migración `20261206163722`).
+  - `product_catalog` y `findByName` leen el saldo de la ubicación principal: con dos ubicaciones ya no duplican productos.
+  - **Se hace al publicar**, con permiso:
+    - borrar `create_purchase` en una migración aparte y última, cuando producción use `registerPurchase`. Hasta entonces sostiene los tests de paridad;
+    - programar a diario la consulta de §5.3 (`scripts/audit/stock-reconciliation.sql`) con alerta por negocio y ubicación;
+    - el recorrido compra → venta → cobro con FIFO, junto con la Fase 6.
 
 ### F5-T15 — Cierre de fase
 - **Pasos:** completar el «Registro de cambios»; actualizar `arquitectura.md` si hubo decisiones nuevas; pasar el estado a **Terminada**; validar la Fase 6.

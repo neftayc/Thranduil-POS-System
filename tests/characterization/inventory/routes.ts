@@ -1,8 +1,10 @@
 import applyRoute from '../../../layers/core/server/api/inventory/apply.post'
 import closeRoute from '../../../layers/core/server/api/inventory/close.post'
+import inventoryPageRoute from '../../../layers/core/server/api/inventory/page.get'
 import startRoute from '../../../layers/core/server/api/inventory/start.post'
 import correctPurchaseRoute from '../../../layers/core/server/api/purchases/items.patch'
 import createPurchaseRoute from '../../../layers/core/server/api/purchases/create.post'
+import purchasesPageRoute from '../../../layers/core/server/api/purchases/page.get'
 
 import { callRoute, type Route } from '../http'
 import { A, db } from './harness'
@@ -14,7 +16,9 @@ const routes = {
   correctPurchase: correctPurchaseRoute,
   start: startRoute,
   apply: applyRoute,
-  close: closeRoute
+  close: closeRoute,
+  inventoryPage: inventoryPageRoute,
+  purchasesPage: purchasesPageRoute
 } as unknown as Record<string, Route>
 
 export const api = (route: keyof typeof routes, body?: unknown, as?: string) => callRoute(routes[route]!, body, {}, { as })

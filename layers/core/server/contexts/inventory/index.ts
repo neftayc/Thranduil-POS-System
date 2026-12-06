@@ -2,3 +2,7 @@
 export * from './domain/errors'
 export * from './domain/model'
 export * from './domain/stock'
+export * from './application/ports'
+export * from './application/stock'
+export * from './infrastructure/drizzleInventoryRepository'
+export * from './infrastructure/inventoryPorts'

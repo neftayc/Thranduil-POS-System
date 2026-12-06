@@ -344,6 +344,14 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
 - **Archivos:** `contexts/inventory/infrastructure/drizzleInventoryRepository.ts`, `contexts/inventory/application/ports.ts`, `tests/integration/inventory/concurrency.test.ts`.
 - **Pasos:** bloqueos ordenados; métodos `lockBalances(productIds, locationId)`, `lockLayers`, `appendMovement`, `appendLayer`, `updateLayerRemaining`, `saveBalance`; todos los tests de concurrencia de §4.
 - **Terminado cuando:** los 5 tests de concurrencia pasan 20 veces seguidas sin fallos intermitentes.
+- **Implementado (2026-12-05):**
+  - `application/ports.ts`: `InventoryRepository` con los métodos del plan, más `defaultLocation`.
+  - `application/stock.ts`: `receive` (lote, movimiento y promedio) e `issue` (INV3, FIFO y movimiento al costo FIFO). Son los bloques internos `receiveIntoLayer`, `recordStockMovement` y `consumeFifo` de §3.4.
+  - `infrastructure/drizzleInventoryRepository.ts`:
+    - `lockBalances` crea los saldos que faltan y los bloquea ordenados por producto;
+    - `lockLayers` bloquea en orden FIFO;
+    - `saveBalance` mantiene la copia en `products` para la ubicación principal hasta la Fase 6.
+  - `tests/integration/inventory/concurrency.test.ts` cubre 3 de los 5 tests de §4: 20 salidas sobre 10, entrada y salida a la vez, y orden inverso sin deadlock. Pasó 20 veces seguidas. La carrera de reservas va en T10 y la de sesiones abiertas en T9, con sus casos de uso.
 
 ### F5-T7 — `registerPurchase`
 - **Objetivo:** reemplazar `create_purchase` con paridad total, más el permiso y la idempotencia.

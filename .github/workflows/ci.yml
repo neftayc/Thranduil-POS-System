@@ -90,7 +90,11 @@ jobs:
         run: |
           supabase status -o env > /tmp/sb.env
           . /tmp/sb.env
+          # The routes moved to the domain use the database through uow as app_backend (random per-run password).
+          PW=$(openssl rand -hex 16)
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -qc "alter role app_backend password '$PW'"
           {
+            echo "DATABASE_URL=postgresql://app_backend:$PW@127.0.0.1:54322/postgres"
             echo "APP_ENV=local"
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"

@@ -442,6 +442,11 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
 - **Objetivo:** capacidad del núcleo (D7), sin interfaz visible mientras cada negocio tenga una sola ubicación.
 - **Archivos:** `contexts/inventory/application/transferStock.ts`, `api/inventory/transfer.post.ts`.
 - **Pasos:** en una transacción: `consumeFifo` en origen + `transfer_out`; en destino, un lote **por cada asignación** (conserva el costo exacto de cada lote) + `transfer_in`. Recalcula el promedio en destino. Publica `StockTransferred`.
+- **Implementado (2026-12-06):**
+  - `transferStock` valida que ambas ubicaciones estén activas, sean del negocio y sean distintas.
+  - Bloquea los dos saldos en orden de id de ubicación (§4.1), y los movimientos comparten `ref_table = 'stock_transfer'` y un `transferId`.
+  - La ruta `POST /api/inventory/transfer` exige `inventory.apply`.
+  - `tests/integration/inventory/transfers.test.ts` cubre INV1, INV2 y el valor en ambas ubicaciones, transferencias opuestas a la vez y ubicaciones inválidas.
 - **Terminado cuando:** test de integración con dos ubicaciones: INV1 e INV2 se cumplen en ambas y el valor total del inventario no cambia.
 
 ### F5-T12 — Evento `StockLow`

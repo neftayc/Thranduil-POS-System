@@ -19,3 +19,11 @@ export const applyCountSchema = z.object({
   active: z.boolean().nullish()
 })
 
+
+/** POST /api/inventory/transfer (F5-T11). */
+export const transferStockSchema = z.object({
+  product_id: z.uuid(),
+  from_location_id: z.uuid(),
+  to_location_id: z.uuid(),
+  qty: quantitySchema
+})

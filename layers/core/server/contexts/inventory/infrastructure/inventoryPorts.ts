@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
+
 import { eventPublisher } from '../../../shared/infrastructure/outbox'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
-import type { CountPorts, InventoryPorts, ReservationPorts } from '../application/ports'
+import type { CountPorts, InventoryPorts, ReservationPorts, TransferPorts } from '../application/ports'
 import { makeDrizzleCountRepository } from './drizzleCountRepository'
 import { makeDrizzleInventoryRepository } from './drizzleInventoryRepository'
 import { makeDrizzleReservationRepository } from './drizzleReservationRepository'
@@ -20,4 +22,11 @@ export const makeCountPorts = (tx: Tx, tenantId: string): CountPorts => ({
 export const makeReservationPorts = (tx: Tx): ReservationPorts => ({
   ...makeInventoryPorts(tx),
   reservations: makeDrizzleReservationRepository(tx)
+})
+
+/** Inventory ports plus events, for transfers. */
+export const makeTransferPorts = (tx: Tx, tenantId: string): TransferPorts => ({
+  ...makeInventoryPorts(tx),
+  events: { publish: async (type, payload) => void (await eventPublisher.publish(tx, { tenantId, type, payload })) },
+  newId: randomUUID
 })

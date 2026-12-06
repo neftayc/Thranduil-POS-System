@@ -41,6 +41,8 @@ export interface PurchaseLayer {
 
 export interface InventoryRepository {
   defaultLocation(): Promise<string>
+  /** True if the location is an active one of the business. */
+  activeLocation(id: string): Promise<boolean>
   /**
    * Locks the balances of `productIds` in `locationId`, ordered by product id (§4.1: no deadlocks), creating the
    * missing ones at 0. Fails with NotFound if a product is not of the business.
@@ -58,6 +60,11 @@ export interface InventoryRepository {
 
 export interface InventoryPorts {
   repo: InventoryRepository
+}
+
+export interface TransferPorts extends InventoryPorts {
+  events: { publish(type: 'StockTransferred', payload: Record<string, unknown>): Promise<void> }
+  newId: () => string
 }
 
 export type Issued = { allocations: Allocation[]; unitCost: string }

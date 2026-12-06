@@ -20,7 +20,7 @@ describe.skipIf(!url)('stock reservations', () => {
   const admin = postgres(process.env.DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres', { max: 1 })
   const created: string[] = []
 
-  const run = <T>(fn: (_ports: ReservationPorts) => Promise<T>) =>
+  const run = <T>(fn: (ports: ReservationPorts) => Promise<T>) =>
     uow.run({ tenantId: A, userId: OWNER }, (tx) => fn(makeReservationPorts(tx)))
   const reserve = (productId: string, qty: string, expiresAt: Date | null = null) =>
     run((p) => reserveStock(p, { productId, qty: Quantity.of(qty), sourceType: 'quote', sourceId: crypto.randomUUID(), expiresAt }))

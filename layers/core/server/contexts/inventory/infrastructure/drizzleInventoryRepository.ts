@@ -2,7 +2,7 @@ import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
 
 import { NotFoundError } from '../../../shared/domain/errors'
 import { Quantity } from '../../../shared/domain/quantity'
-import { inventoryBalances, products, stockCostLayers, stockMovements } from '../../../shared/infrastructure/db/schema'
+import { inventoryBalances, locations, products, stockCostLayers, stockMovements } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { InventoryRepository, LockedBalance } from '../application/ports'
 import type { ItemKind } from '../domain/model'
@@ -16,6 +16,12 @@ export const makeDrizzleInventoryRepository = (tx: Tx): InventoryRepository => (
   async defaultLocation() {
     const [row] = await tx.execute<{ id: string }>(sql`select public.default_location_id(${tenant}) as id`)
     return row!.id
+  },
+
+  async activeLocation(id) {
+    const rows = await tx.select({ id: locations.id }).from(locations)
+      .where(and(eq(locations.tenantId, tenant), eq(locations.id, id), eq(locations.active, true)))
+    return rows.length > 0
   },
 
   async lockBalances(productIds, locationId) {

@@ -1,6 +1,16 @@
+import { eventPublisher } from '../../../shared/infrastructure/outbox'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
-import type { InventoryPorts } from '../application/ports'
+import type { CountPorts, InventoryPorts } from '../application/ports'
+import { makeDrizzleCountRepository } from './drizzleCountRepository'
 import { makeDrizzleInventoryRepository } from './drizzleInventoryRepository'
 
 /** Ports of inventory on the request's transaction (inside `uow.run`). */
 export const makeInventoryPorts = (tx: Tx): InventoryPorts => ({ repo: makeDrizzleInventoryRepository(tx) })
+
+/** Inventory ports plus counts and events, for the count use cases. */
+export const makeCountPorts = (tx: Tx, tenantId: string): CountPorts => ({
+  ...makeInventoryPorts(tx),
+  counts: makeDrizzleCountRepository(tx),
+  events: { publish: async (type, payload) => void (await eventPublisher.publish(tx, { tenantId, type, payload })) },
+  now: () => new Date()
+})

@@ -407,6 +407,18 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   6. Publica `StockAdjusted` y, si corresponde, `StockLow`.
   7. Invertir los tests de defecto I2, I4 e I5.
 - **Terminado cuando:** un conteo aplicado mantiene INV1–INV3 con cantidades fraccionadas, y el test de «venta entre el conteo y la aplicación» da el resultado de §4.4.
+- **Implementado (2026-12-05), sin migración (las columnas del conteo ya eran `numeric(12,3)`):**
+  - `contexts/inventory/application/counts.ts` contiene `startCount`, `applyCount` y `closeCount`. `infrastructure/drizzleCountRepository.ts` implementa la persistencia; `makeCountPorts` suma el conteo y los eventos a los puertos de inventario.
+  - **`startCount`** usa `ON CONFLICT DO NOTHING` sobre el índice parcial: de dos aperturas simultáneas solo una crea la sesión.
+  - **`applyCount`** bloquea el saldo y aplica `counted − system_qty_at_count` (D59). Si la pantalla no envía ese valor, usa el stock actual.
+    - Un faltante sale por FIFO (`adjustment_out`); un sobrante entra como lote `adjustment` al último costo de compra o, si no lo hay, al promedio (D41), con `adjustment_in`.
+    - Lo no vendible sale después con `adjustment_out` (DP5-3).
+    - Publica `StockAdjusted`.
+  - **Cambio de comportamiento.** Cada aplicación guarda la línea aunque la diferencia sea 0; antes respondía `changed: false`.
+  - **Rutas** en `layers/core/server/api/inventory/`: `start` con `inventory.count`, y `apply` y `close` con `inventory.apply`. Se borran las heredadas; el módulo heredado solo conserva `getPage`.
+  - **Pantalla.** `app/pages/inventory.vue` envía `system_qty_at_count` con el stock que mostró y conserva 3 decimales.
+  - **Tests.** I2–I6 quedan invertidos en `inventoryCount.test.ts`: decimales, FIFO, §4.4, D41, no vendible y la carrera de dos aperturas. Es el test 5 de §4.
+  - `StockLow` llega en T12.
 
 ### F5-T10 — Reservas persistentes
 - **Objetivo:** reemplazar las reservas en memoria del agente (`agent/app/reservations.ts`, usadas en `salesAgent.ts`, `llmSalesSelector.ts` y `utils/agent.ts`).

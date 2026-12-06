@@ -1,6 +1,6 @@
-import applyRoute from '../../../server/api/inventory/apply.post'
-import closeRoute from '../../../server/api/inventory/close.post'
-import startRoute from '../../../server/api/inventory/start.post'
+import applyRoute from '../../../layers/core/server/api/inventory/apply.post'
+import closeRoute from '../../../layers/core/server/api/inventory/close.post'
+import startRoute from '../../../layers/core/server/api/inventory/start.post'
 import correctPurchaseRoute from '../../../layers/core/server/api/purchases/items.patch'
 import createPurchaseRoute from '../../../layers/core/server/api/purchases/create.post'
 

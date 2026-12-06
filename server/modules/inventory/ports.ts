@@ -42,38 +42,6 @@ export type InventoryPageResult = {
   sessionItems: InventoryCountItem[]
 }
 
-export type StartInventorySessionResult = {
-  session: InventoryCountSession
-  alreadyOpen: boolean
-}
-
-export type ApplyInventoryAdjustmentInput = {
-  session_id: string
-  product_id: string
-  stock_final: number
-  non_sellable: number
-  reason: string
-  reconfirmed: boolean
-  active: boolean | null
-}
-
-export type ApplyInventoryAdjustmentResult =
-  | { ok: true; changed: false }
-  | { ok: true; changed: true; item: InventoryCountItem }
-
-export type CloseInventorySessionInput = {
-  session_id: string
-  notes: string | null
-}
-
-export type CloseInventorySessionResult = {
-  ok: true
-  closedAt: string
-}
-
 export type InventoryRepository = {
   getPage(): Promise<InventoryPageResult>
-  startSession(input: { userId: string; notes: string | null }): Promise<StartInventorySessionResult>
-  applyAdjustment(input: ApplyInventoryAdjustmentInput & { userId: string }): Promise<ApplyInventoryAdjustmentResult>
-  closeSession(input: CloseInventorySessionInput & { userId: string }): Promise<CloseInventorySessionResult>
 }

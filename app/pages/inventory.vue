@@ -45,10 +45,11 @@ const normalizeNumber = (value: any) => {
   return Number.isFinite(num) ? num : 0
 }
 
+// F5-T9: counts keep up to 3 decimals (meters, kilos); they were truncated to integers (I2).
 const normalizeUnits = (value: any) => {
   const num = Number(value)
   if (!Number.isFinite(num)) return 0
-  return Math.max(0, Math.trunc(num))
+  return Math.max(0, Math.round(num * 1000) / 1000)
 }
 
 const normalizeSignedUnits = (value: any) => {
@@ -299,6 +300,8 @@ const applyAdjustment = async (product: any, silent = false) => {
         session_id: session.value.id,
         product_id: product.id,
         stock_final: newStock,
+        // D59: the stock shown when counting; the server applies the difference to it, not an absolute value.
+        system_qty_at_count: systemStock(product),
         non_sellable: nonSellableStock(product),
         reason: reasonText,
         reconfirmed: requiresReconfirm(product) ? draft.reconfirm : false,
@@ -316,7 +319,8 @@ const applyAdjustment = async (product: any, silent = false) => {
       }
     }
 
-    product.stock_on_hand = newStock
+    // DP5-3: the non-sellable units leave the stock after the count.
+    product.stock_on_hand = Math.max(0, normalizeUnits(newStock - nonSellableStock(product)))
     product.active = !draft.deactivate
     resetDraft(product)
 

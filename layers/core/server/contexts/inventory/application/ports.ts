@@ -61,3 +61,40 @@ export interface InventoryPorts {
 }
 
 export type Issued = { allocations: Allocation[]; unitCost: string }
+
+export interface CountSession {
+  id: string
+  code: string
+  status: 'open' | 'closed'
+  locationId: string
+}
+
+export interface CountLineWrite {
+  sessionId: string
+  productId: string
+  systemQtyAtCount: Quantity
+  counted: Quantity
+  nonSellable: Quantity
+  delta: Quantity
+  avgCost: string
+  reason: string
+  reconfirmed: boolean
+}
+
+export interface CountRepository {
+  /** Opens a session in the location unless one is open there (unique partial index); returns the open one. */
+  openSession(locationId: string, code: string, notes: string | null): Promise<{ session: CountSession; alreadyOpen: boolean }>
+  /** The session, locked for the count line (FOR SHARE), or null. */
+  session(id: string): Promise<CountSession | null>
+  saveLine(line: CountLineWrite): Promise<Record<string, unknown>>
+  closeSession(id: string, notes: string | null): Promise<string | null>
+  /** D41: last purchase cost of the product in the location, or null if it was never bought there. */
+  lastPurchaseCost(productId: string, locationId: string): Promise<string | null>
+  setProductActive(productId: string, active: boolean): Promise<void>
+}
+
+export interface CountPorts extends InventoryPorts {
+  counts: CountRepository
+  events: { publish(type: 'StockAdjusted', payload: Record<string, unknown>): Promise<void> }
+  now: () => Date
+}

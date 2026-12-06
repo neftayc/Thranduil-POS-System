@@ -42,8 +42,8 @@ const RESTRICTED = {
   // F3-T8: the catalog routes live in the core layer (defineApiHandler with products.edit).
   '../layers/core/server/api/products/catalog-upsert.post.ts': 'POST',
   '../layers/core/server/api/products/conversions-replace.post.ts': 'POST',
-  'inventory/apply.post.ts': 'POST',
-  'inventory/close.post.ts': 'POST',
+  '../layers/core/server/api/inventory/apply.post.ts': 'POST',
+  '../layers/core/server/api/inventory/close.post.ts': 'POST',
   'suppliers/save.post.ts': 'POST',
   'suppliers/quotes/create.post.ts': 'POST',
   'suppliers/quotes/[id].patch.ts': 'PATCH',

@@ -1,6 +1,6 @@
 # Fase 5 — Compras e inventario
 
-> **Estado:** Validada (2026-12-05) · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Terminada en desarrollo (2026-12-06); conciliación, borrado de `create_purchase` y job diario al publicar · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:** D7 (ubicaciones), D20 (stock con una sola fuente), D23 (`pg_cron`), D38 (decimales), D39 (stock negativo bloqueado), D41 (ajuste positivo), §5, §6.3, §8.3, §10.1.
 > Las referencias `archivo:línea` de §1.1 son del 2026-11-18; las vigentes están en §2.1.
 
@@ -522,7 +522,7 @@ Se resuelven antes del PR de la fase. El supervisor revisa una sola vez, al cerr
    - El reintento de la corrección ya estaba cubierto. El test de venta frente a corrección queda para la Fase 6, cuando la venta pase al dominio.
    - T9 tampoco repite un ajuste: el reintento de una línea de conteo responde la línea aplicada.
 
-**Menores:**
+**Menores (abiertos al cerrar la fase; ya resueltos: `receive` e `issue` en el glosario e INV4 pospuesto a la Fase 6):**
 7. **T1.**
    - P10 no discrimina el redondeo por línea: usar tres líneas de 0,004, que dan 0,00 frente a 0,01.
    - P8 sin `layer_date` y P9 sin `ref_id`.
@@ -604,6 +604,7 @@ for i in $(seq 20); do pnpm vitest run tests/integration/inventory || break; don
 
 | Fecha | Cambio | Motivo |
 |---|---|---|
+| 2026-12-06 | Cierre en desarrollo (T9 a T15).<ul><li>Pendientes importantes del supervisor resueltos.</li><li>Reservas, transferencias, `StockLow` y stock inicial como ajuste.</li><li>Retiro de los módulos heredados.</li><li>D68 «sin interruptor».</li><li>Al publicar, con permiso: conciliación, borrado de `create_purchase` y job diario de §5.3.</li><li>Los pendientes menores 7 a 11 quedan para la revisión del PR o una tarea de limpieza.</li></ul> | F5-T15 |
 | 2026-12-05 | Validación de inicio (§2.1): sin interruptor, DP5-3 y DP5-4 resueltas, referencias al código vigente y tareas ajustadas. | F5-T0 |
 | 2026-11-18 | Se corrige FIFO en el cobro heredado antes de la conciliación y se especifican las correcciones trazables de compras. | Revisión de arquitectura v1.4 |
 | 2026-11-18 | Consolidación: DP5-1 y DP5-2 resueltas (D58, D59). **F6-T1 (tests de caracterización de ventas y pedidos) se ejecuta al inicio de esta fase**, antes de cambiar la clave de `inventory_balances`. `create_purchase` ya exige dueño o encargado desde F0-T9. | Decisiones del usuario y orden entre fases |

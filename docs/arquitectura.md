@@ -91,6 +91,7 @@ La papelería actual pasa a ser el **primer negocio** y su lógica propia el **p
 | D65 | Cada contexto tiene un responsable de escritura (§5.1). El caso de uso que inicia la operación comparte la misma transacción con los contextos participantes. | Adoptada para el desarrollo |
 | D66 | Un pedido conserva el precio pactado. Cobrarlo toma la instantánea guardada por el servidor. La clave de idempotencia identifica el cobro lógico a través de sus reintentos y canales. | Adoptada para el desarrollo |
 | D67 | La aplicación raíz compone los módulos. El núcleo define sus contratos. Los adaptadores compartidos de búsqueda e IA se inyectan en los módulos que los necesitan. | Adoptada para el desarrollo |
+| D68 | **Sin interruptor de motor** en las fases que aún no se publican: la ruta pasa al dominio de una vez, y la paridad la prueban los tests contra la RPC heredada. Antes de publicar se ejecuta `reconcile_stock()`, y la RPC se borra en una migración aparte y última (F5) | Adoptada para el desarrollo |
 
 ### 2.1 Stack tecnológico
 

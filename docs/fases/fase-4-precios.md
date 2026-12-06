@@ -406,6 +406,16 @@ Aplicar la regla de `fases/README.md`. Además:
   2. Comparar los campos de R10.
   3. Afirmar por separado el resultado exacto de impuestos y redondeo de §3.3 tanto para el cálculo vigente como para el nuevo.
 - **Terminado cuando:** la prueba es obligatoria en CI. **Se elimina en la Fase 6**, junto con la función SQL.
+- **Implementación (2026-12-05).**
+  - `tests/parity/pricing.test.ts`, dentro del proyecto `integration` de Vitest. Corre en el trabajo «Migraciones aplican limpio» del CI, que es un check obligatorio de `main`. Todo pasa como `app_backend` del negocio A, en transacciones revertidas.
+  - **Matriz:** el producto P de T4 (más `metro = 3`) y P2, con las reglas de P1–P23 agrupadas en 10 escenarios. Cada escenario se evalúa con 6 unidades (vacía, base, presentaciones, una inactiva y una sin configurar), 6 cantidades (incluidas 0 y negativas) y 3 clientes. Compara los diez campos de R10, o el mensaje de error cuando falla.
+  - **Muestra aleatoria reproducible:** 40 escenarios con hasta 6 reglas al azar sobre los productos del seed. Varían el tipo, el grupo, la prioridad, las fechas, si está activa, la unidad, la cantidad mínima y el valor. Cada uno se evalúa con todas las unidades del producto, 4 cantidades y 3 clientes.
+  - **`created_at` distinto por regla:** las reglas insertadas en una misma transacción comparten `now()`, y entonces el orden del SQL entre ellas queda indefinido. El test les da segundos distintos. En producción, dos reglas con el mismo instante de creación podrían desempatar distinto (T6).
+  - **Impuestos y redondeo (§3.3), cada uno exacto:**
+    - cálculo vigente: el SQL de `create_sale` (`numeric(12,2)` por línea y la suma sin redondear redondeada al final) y `Money.sumThenRound`;
+    - cálculo nuevo: `computeLineTax` y `summarizeTaxes`;
+    - casos: cinco líneas de 1,004 (5,02 frente a 5,00, IGV 0,75), T-a y T-c.
+  - Resultado: las dos implementaciones coinciden en todos los casos, sin tocar el SQL. Tarda unos 27 s en local.
 
 ### F4-T8 — Rutas HTTP
 - **Archivos:**
@@ -500,6 +510,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T7:** prueba de paridad TS frente a SQL (matriz P1–P23, 40 escenarios aleatorios del seed, impuestos y redondeo de §3.3), obligatoria en CI hasta la Fase 6. |
 | 2026-12-05 | **F4-T6:** puertos, casos de uso (`resolvePrices`, `listPriceOptions`, `setBasePrice`, `saveRule`, `deleteRule`, `getRules`) y adaptadores Drizzle. El catálogo guarda el precio con `pricing.setBasePrice`. Coincide con el SQL en todo el seed y 20 líneas tardan menos de 150 ms. |
 | 2026-12-05 | **F4-T5:** dominio puro de precios (reglas y V1–V6, `resolvePrice`, grupo de cliente, ajuste manual e impuestos) con la matriz P1–P23, M, T y propiedades en verde. Precios como decimales exactos de 4 cifras; la unidad la resuelve `catalog.factorFor`. |
 | 2026-12-05 | **F4-T4:** caracterización P1–P23 contra `resolve_sale_item_pricing` (datos en una transacción revertida, no en el seed) y R1–R4 de la ruta `resolve-pricing`; M y T pasan a T5. |

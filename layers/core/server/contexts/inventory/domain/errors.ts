@@ -8,3 +8,4 @@ export const purchaseLayerConsumed = () =>
   new ConflictError('Esta compra ya se vendió o se ajustó en parte: corrige el stock con un ajuste de inventario', 'purchase_consumed')
 export const countSessionUnavailable = () => new ValidationError('Sesión no disponible')
 export const countReasonRequired = () => new ValidationError('Motivo obligatorio')
+export const reservationUnavailable = () => new ConflictError('La reserva ya no está activa', 'reservation_unavailable')

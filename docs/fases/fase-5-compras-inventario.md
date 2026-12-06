@@ -430,6 +430,13 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   4. `getStock` devuelve `onHand`, `reserved` y `available`.
   5. **El agente adopta las reservas persistentes en la Fase 6 (F6-T10)**, junto con `registerSale`. Aquí solo se construye y prueba la capacidad.
 - **Terminado cuando:** test de carrera de reservas en verde; una reserva vencida libera stock en menos de 2 minutos.
+- **Implementado (2026-12-06):**
+  - `application/reservations.ts` reúne `reserveStock`, `releaseReservation`, `consumeReservation`, `expireReservations` y `getStock`; el adaptador es `drizzleReservationRepository.ts`.
+  - `reserveStock` bloquea el saldo y valida `available` (INV4). `reserved` suma las reservas activas que aún no vencen, así que **una reserva vencida libera el stock en el acto**, sin esperar al barrido.
+  - Barrido (`reservationSweep.ts`): `expire_due_reservations()`, con `security definer` porque el tick no tiene usuario de ningún negocio, marca `expired` y el backend publica `ReservationExpired` en la misma transacción.
+    - No crea un job nuevo: lo llama cada minuto el tick de pg_cron que ya llega a `/api/internal/outbox/dispatch`.
+  - `issue` todavía no descuenta lo reservado: la venta consumirá su propia reserva (INV4) en la Fase 6, cuando pase al dominio.
+  - Tests en `tests/integration/inventory/reservations.test.ts`: carrera por el último disponible, liberar y consumir, vencimiento y servicio.
 
 ### F5-T11 — Transferencias entre ubicaciones
 - **Objetivo:** capacidad del núcleo (D7), sin interfaz visible mientras cada negocio tenga una sola ubicación.

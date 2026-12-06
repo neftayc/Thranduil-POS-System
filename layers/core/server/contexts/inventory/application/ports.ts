@@ -100,3 +100,45 @@ export interface CountPorts extends InventoryPorts {
   events: { publish(type: 'StockAdjusted', payload: Record<string, unknown>): Promise<void> }
   now: () => Date
 }
+
+export type ReservationSource = 'sales_order' | 'quote' | 'agent_operation' | 'work_order'
+
+export interface ReservationWrite {
+  productId: string
+  locationId: string
+  qty: Quantity
+  sourceType: ReservationSource
+  sourceId: string
+  expiresAt: Date | null
+}
+
+export interface ExpiredReservation {
+  id: string
+  tenantId: string
+  productId: string
+  locationId: string
+  qty: string
+  sourceType: string
+  sourceId: string
+}
+
+export interface ReservationRepository {
+  /** Active reservations not yet past their expiry (an expired one stops counting at once, before the sweep). */
+  reserved(productId: string, locationId: string): Promise<Quantity>
+  /** Plain read (no lock) of the balance and its reservations; 0 when the product never had stock there. */
+  stock(productId: string, locationId: string): Promise<{ onHand: Quantity; reserved: Quantity }>
+  insert(reservation: ReservationWrite): Promise<string>
+  /** Moves an active reservation to `status`; false if it was not active. */
+  close(id: string, status: 'released' | 'consumed'): Promise<boolean>
+}
+
+export interface ReservationPorts extends InventoryPorts {
+  reservations: ReservationRepository
+}
+
+/** The minute sweep runs over every business at once (no user, so outside RLS). */
+export interface ReservationSweepPorts {
+  /** Marks the active reservations past their expiry as expired and returns them. */
+  expireDue(): Promise<ExpiredReservation[]>
+  publishExpired(reservation: ExpiredReservation): Promise<void>
+}

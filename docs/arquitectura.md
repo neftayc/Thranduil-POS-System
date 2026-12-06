@@ -574,6 +574,8 @@ Con un equipo pequeño y agentes de IA escribiendo buena parte del código, la a
 | RegistrarCompra / CorregirCompra | `registerPurchase` / `correctPurchase` |
 | RegistrarMovimiento / ConsumirFIFO | `recordStockMovement` / `consumeFifo` |
 | ReservarStock / LiberarReserva / Transferir | `reserveStock` / `releaseReservation` / `transferStock` |
+| ConsumirReserva / VencerReservas / VerStock | `consumeReservation` / `expireReservations` / `getStock` |
+| RecibirStock / SacarStock (internos del inventario) | `receive` / `issue` |
 | IniciarConteo / AplicarConteo / CerrarConteo | `startCount` / `applyCount` / `closeCount` |
 | GuardarProducto / ReemplazarConversiones / ConvertirUnidad | `saveProduct` / `replaceConversions` / `convertUnit` |
 | VerConversiones / VerComponentesDeKit / BuscarSimilares | `getConversions` / `getKitComponents` / `findSimilarProducts` |

@@ -56,6 +56,8 @@ export interface InventoryRepository {
   appendLayer(layer: LayerWrite): Promise<string>
   updateLayerRemaining(layerId: string, remaining: Quantity): Promise<void>
   saveBalance(productId: string, locationId: string, balance: StockBalance): Promise<void>
+  /** Copies the product's minimum stock to its balance (F5-T13). */
+  saveMinStock(productId: string, locationId: string, minStock: Quantity): Promise<void>
 }
 
 export type InventoryEvent = 'StockLow' | 'StockAdjusted' | 'StockTransferred'

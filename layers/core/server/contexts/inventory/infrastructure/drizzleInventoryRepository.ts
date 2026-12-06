@@ -97,5 +97,10 @@ export const makeDrizzleInventoryRepository = (tx: Tx): InventoryRepository => (
     // products.stock_on_hand/avg_cost stay a copy of the main location until Phase 6 drops them (§5.2).
     await tx.update(products).set({ stockOnHand: onHand.toNumericString(), avgCost })
       .where(and(eq(products.tenantId, tenant), eq(products.id, productId), sql`${locationId}::uuid = public.default_location_id(${tenant})`))
+  },
+
+  async saveMinStock(productId, locationId, minStock) {
+    await tx.update(inventoryBalances).set({ minStock: minStock.toNumericString(), updatedAt: sql`now()` })
+      .where(and(eq(inventoryBalances.tenantId, tenant), eq(inventoryBalances.productId, productId), eq(inventoryBalances.locationId, locationId)))
   }
 })

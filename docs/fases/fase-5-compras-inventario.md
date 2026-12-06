@@ -466,6 +466,12 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   1. Quitar `p_stock_on_hand` y `p_avg_cost` del guardado de producto.
   2. El stock inicial de un producto nuevo se registra como **ajuste de entrada** (lote + movimiento), con el costo indicado.
 - **Terminado cuando:** buscar escrituras a `stock_on_hand` fuera de `contexts/inventory` y de las RPC heredadas de venta no da resultados.
+- **Implementado (2026-12-06):**
+  - `saveProduct` recibe `initialStock` e `initialCost` (`p_initial_stock` y `p_initial_cost`) y solo los usa al crear.
+  - `catalog/infrastructure/productStock.ts` copia el mínimo al saldo y registra el stock inicial con `receive` (`adjustment_in` con lote `adjustment`) del contexto `inventory`. Se borró `legacyStockOverride.ts`.
+  - En `products.vue` el stock y el costo quedan de solo lectura al editar («se corrige con un conteo»). `QuotesView.vue` deja de enviar un costo sin stock.
+  - La búsqueda de escrituras de `stock_on_hand` fuera de `contexts/inventory` solo encuentra las RPC heredadas de venta y pedido (Fase 6).
+  - Tests: C10/C11 invertidos, B2, `drizzleCatalog.test.ts` y la unidad de `saveProduct`.
 
 ### F5-T14 — Retiro de lo reemplazado
 - **Objetivo:** que no quede lógica de compras o inventario fuera del dominio.

@@ -95,15 +95,17 @@ describe.skipIf(!enabled)('characterization: catalog-upsert', () => {
     expect((await product(id)).sale_price).toBe('6.00')
   })
 
-  it('C10/C11: stock and cost overwrite the balance without a stock movement; null leaves them as they are', async () => {
-    const id = await create({ p_sku: 'CHAR-C10', p_name: 'Caracterización C10' })
-    await create({ p_id: id, p_sku: 'CHAR-C10', p_name: 'Caracterización C10', p_stock_on_hand: 7, p_avg_cost: 1.5 })
+  it('C10/C11 inverted (F5-T13): the opening stock enters as an adjustment with its layer; an edit never writes stock', async () => {
+    const id = await create({ p_sku: 'CHAR-C10', p_name: 'Caracterización C10', p_initial_stock: 7, p_initial_cost: '1.5' })
     const balance = () => db`select stock_on_hand::text, avg_cost::text from public.inventory_balances where product_id = ${id}`
     expect(await balance()).toEqual([{ stock_on_hand: '7.000', avg_cost: '1.5000' }])
     expect(await product(id)).toMatchObject({ stock_on_hand: '7.000', avg_cost: '1.5000' })
-    expect(await db`select count(*)::int as n from public.stock_movements where product_id = ${id}`).toEqual([{ n: 0 }])
+    expect(await db`select movement_type, qty::text from public.stock_movements where product_id = ${id}`)
+      .toEqual([{ movement_type: 'adjustment_in', qty: '7.000' }])
+    expect(await db`select source, qty_remaining::text from public.stock_cost_layers where product_id = ${id}`)
+      .toEqual([{ source: 'adjustment', qty_remaining: '7.000' }])
 
-    await create({ p_id: id, p_sku: 'CHAR-C10', p_name: 'Caracterización C10', p_stock_on_hand: null, p_avg_cost: null })
+    await create({ p_id: id, p_sku: 'CHAR-C10', p_name: 'Caracterización C10', p_initial_stock: 3, p_initial_cost: '9' })
     expect(await balance()).toEqual([{ stock_on_hand: '7.000', avg_cost: '1.5000' }])
   })
 

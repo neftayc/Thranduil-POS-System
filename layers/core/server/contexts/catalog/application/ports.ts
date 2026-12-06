@@ -60,13 +60,12 @@ export interface BasePricePort {
   setRetailPrice(productId: string, price: Money): Promise<void>
 }
 
-// TEMPORAL: se elimina en la Fase 5 (stock inicial y ajustes como movimientos, D20/D41). Creates the balance row if
-// missing, copies the minimum stock and overwrites stock and average cost when given, without a stock movement (R3).
-// avgCost has 4 decimals.
-export type StockOverride = { minStock: Quantity; stockOnHand: Quantity | null; avgCost: string | null }
-
-export interface LegacyStockOverridePort {
-  apply(productId: string, override: StockOverride): Promise<void>
+/**
+ * Inventory side of a product (F5-T13, INV7): copies the minimum stock to its balance and, on creation only, enters
+ * the initial stock as an adjustment (layer and movement). The catalog never writes stock or cost directly.
+ */
+export interface ProductStockPort {
+  save(productId: string, minStock: Quantity, initial: { qty: Quantity; unitCost: string } | null): Promise<void>
 }
 
 /** Writes a catalog event to the outbox in the request's transaction. */
@@ -77,7 +76,7 @@ export interface CatalogEvents {
 export type CatalogPorts = {
   repo: CatalogRepository
   basePrice: BasePricePort
-  stock: LegacyStockOverridePort
+  stock: ProductStockPort
   events: CatalogEvents
   /** Random suffix for automatic SKUs. */
   skuSuffix: () => string

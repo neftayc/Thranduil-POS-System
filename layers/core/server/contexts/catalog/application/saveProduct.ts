@@ -9,18 +9,15 @@ import type { CatalogPorts, CatalogRepository, ProductWrite } from './ports'
 
 export type SaveProductInput = ProductInput & {
   salePrice?: MoneyInput | null
-  stockOnHand?: QuantityInput | null
-  avgCost?: string | number | null
+  /** Only on creation: the opening stock enters as an adjustment at this unit cost (F5-T13). */
+  initialStock?: QuantityInput | null
+  initialCost?: string | number | null
   /** Kit composition; omitted keeps the current one unless the kind changes (then it is cleared). */
   components?: { productId: string; qty: QuantityInput }[] | null
 }
 
 const SKU_ATTEMPTS = 5
-const AVG_COST_SCALE = 4
 const EVENT_FIELDS = ['sku', 'name', 'baseUnit', 'brand', 'barcode', 'categoryName', 'active', 'itemKind'] as const
-
-const optional = <T, R>(value: T | null | undefined, map: (value: T) => R) =>
-  value === null || value === undefined ? null : map(value)
 
 export const requireProduct = async (repo: CatalogRepository, id: string) => {
   const product = await repo.findProduct(id)
@@ -38,7 +35,7 @@ const newSku = async ({ repo, skuSuffix }: CatalogPorts, name: string) => {
 
 // GuardarProducto (upsert_product_catalog): creates or edits a product of the business. Without id, an existing SKU
 // edits that product (C4). An empty SKU is generated on creation and kept on edit; no category keeps the previous one
-// (C8). The retail price goes to pricing; the stock/cost override through a temporary legacy port.
+// (C8). The retail price goes to pricing; the minimum and the opening stock to inventory.
 export const saveProduct = async (ports: CatalogPorts, input: SaveProductInput) => {
   const { repo } = ports
   const data = productData(input, new UnitCatalog(await repo.units()))
@@ -66,11 +63,10 @@ export const saveProduct = async (ports: CatalogPorts, input: SaveProductInput) 
   const id = await repo.saveProduct(write)
   if (components) await repo.replaceKitComponents(id, components)
   await ports.basePrice.setRetailPrice(id, Money.of(input.salePrice ?? 0).round())
-  await ports.stock.apply(id, {
-    minStock: data.minStock,
-    stockOnHand: optional(input.stockOnHand, Quantity.of),
-    avgCost: optional(input.avgCost, (v) => parseBig(v).toFixed(AVG_COST_SCALE))
-  })
+  const opening = existing ? null : Quantity.of(input.initialStock ?? 0)
+  await ports.stock.save(id, data.minStock, opening && !opening.isZero()
+    ? { qty: opening, unitCost: parseBig(input.initialCost ?? 0).toFixed() }
+    : null)
 
   const saved = { ...write, id }
   await ports.events.publish(existing ? 'ProductUpdated' : 'ProductCreated', {

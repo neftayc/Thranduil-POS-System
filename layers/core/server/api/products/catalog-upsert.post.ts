@@ -16,8 +16,8 @@ export default defineApiHandler({ permission: 'products.edit', body: catalogUpse
       active: b.p_active,
       salePrice: b.p_sale_price,
       minStock: b.p_min_stock,
-      stockOnHand: b.p_stock_on_hand,
-      avgCost: b.p_avg_cost,
+      initialStock: b.p_initial_stock,
+      initialCost: b.p_initial_cost,
       itemKind: b.p_item_kind,
       components: b.p_components?.map((c) => ({ productId: c.product_id, qty: c.qty }))
     })

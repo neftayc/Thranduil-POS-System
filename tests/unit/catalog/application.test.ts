@@ -12,21 +12,20 @@ import {
   type KitComponent,
   type ProductRecord,
   type SimilarProduct,
-  type StockOverride,
   type UnitConversion
 } from '../../../layers/core/server/contexts/catalog'
 import { NotFoundError, ValidationError } from '../../../layers/core/server/shared/domain/errors'
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
 
-// In-memory catalog of one business: products, categories, presentations, kits and what the legacy ports received.
+// In-memory catalog of one business: products, categories, presentations, kits and what the other ports received.
 const fakePorts = (suffixes = ['A1B2']) => {
   const products = new Map<string, ProductRecord>()
   const categories = new Map<string, { id: string; name: string }>([['oficina', { id: 'cat-1', name: 'Oficina' }]])
   const conversions = new Map<string, UnitConversion[]>()
   const kits = new Map<string, KitComponent[]>()
   const prices: [string, string][] = []
-  const stock: [string, StockOverride][] = []
+  const stock: [string, Quantity, { qty: Quantity; unitCost: string } | null][] = []
   const events: [string, Record<string, unknown>][] = []
   const similar: SimilarProduct[] = []
   let next = 0
@@ -54,7 +53,7 @@ const fakePorts = (suffixes = ['A1B2']) => {
       findByName: async (name) => similar.filter((p) => p.name.toLowerCase() === name.toLowerCase())
     },
     basePrice: { setRetailPrice: async (id, price) => void prices.push([id, price.toNumericString()]) },
-    stock: { apply: async (id, override) => void stock.push([id, override]) },
+    stock: { save: async (id, minStock, initial) => void stock.push([id, minStock, initial]) },
     events: { publish: async (type, payload) => void events.push([type, payload]) },
     skuSuffix: () => suffixes.shift() ?? 'LAST'
   }
@@ -67,7 +66,7 @@ describe('saveProduct', () => {
     const { id } = await saveProduct(f.ports, { name: 'Cuaderno A4' })
     expect(f.products.get(id)).toMatchObject({ sku: 'SKU-CUADERNO-A1B2', baseUnit: 'unidad', active: true, itemKind: 'stock_item', categoryId: null })
     expect(f.prices).toEqual([[id, '0.00']])
-    expect(f.stock).toEqual([[id, { minStock: Quantity.of(0), stockOnHand: null, avgCost: null }]])
+    expect(f.stock).toEqual([[id, Quantity.of(0), null]])
     expect(f.events).toEqual([['ProductCreated', expect.objectContaining({ productId: id, sku: 'SKU-CUADERNO-A1B2' })]])
   })
 
@@ -90,14 +89,16 @@ describe('saveProduct', () => {
     expect(f.events.at(-1)).toEqual(['ProductUpdated', { productId: id, changed: ['name', 'baseUnit'] }])
   })
 
-  it('creates a new category and passes price, stock and cost to the legacy ports', async () => {
+  it('creates a new category, passes the price and the opening stock; an edit passes no opening stock (F5-T13)', async () => {
     const f = fakePorts()
     const { id } = await saveProduct(f.ports, {
-      name: 'Témperas', categoryName: 'Material de Arte', salePrice: '4.505', minStock: 2, stockOnHand: '7', avgCost: 1.5
+      name: 'Témperas', categoryName: 'Material de Arte', salePrice: '4.505', minStock: 2, initialStock: '7', initialCost: '1.5'
     })
     expect(f.products.get(id)).toMatchObject({ categoryId: 'cat-material_de_arte', categoryName: 'Material de Arte' })
     expect(f.prices).toEqual([[id, '4.51']])
-    expect(f.stock).toEqual([[id, { minStock: Quantity.of(2), stockOnHand: Quantity.of(7), avgCost: '1.5000' }]])
+    expect(f.stock).toEqual([[id, Quantity.of(2), { qty: Quantity.of(7), unitCost: '1.5' }]])
+    await saveProduct(f.ports, { id, name: 'Témperas', initialStock: '3', initialCost: '9' })
+    expect(f.stock.at(-1)).toEqual([id, Quantity.of(0), null])
   })
 
   it('rejects an unknown id, a blank name and an unknown unit before writing', async () => {

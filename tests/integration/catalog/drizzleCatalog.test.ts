@@ -59,20 +59,21 @@ describe.skipIf(!url)('catalog over Drizzle', () => {
         .toEqual([{ type: 'BasePriceChanged', tenant_id: A }, { type: 'ProductCreated', tenant_id: A }])
     }))
 
-  it('edits by SKU, keeps the category, closes the old price and overwrites stock and cost without a movement', () =>
+  it('edits by SKU, keeps the category, closes the old price and copies the minimum; stock only enters on creation (F5-T13)', () =>
     inA(async (tx) => {
       const ports = makeCatalogPorts(tx, A)
-      const { id } = await saveProduct(ports, { sku: 't7-a', name: 'T7 A', categoryName: 'oficina', salePrice: 5 })
-      expect(await saveProduct(ports, { sku: 'T7-A', name: 'T7 A bis', salePrice: '6', stockOnHand: 7, avgCost: '1.5', minStock: 2 }))
+      const { id } = await saveProduct(ports, { sku: 't7-a', name: 'T7 A', categoryName: 'oficina', salePrice: 5, initialStock: 7, initialCost: '1.5' })
+      expect(await saveProduct(ports, { sku: 'T7-A', name: 'T7 A bis', salePrice: '6', initialStock: 3, initialCost: '9', minStock: 2 }))
         .toEqual({ id })
       expect(await row(tx, sql`select name, product_type, sale_price::text, stock_on_hand::text, avg_cost::text, min_stock::text
         from public.products where id = ${id}`))
         .toEqual({ name: 'T7 A bis', product_type: 'Oficina', sale_price: '6.00', stock_on_hand: '7.000', avg_cost: '1.5000', min_stock: '2.000' })
       expect(await tx.execute(sql`select sale_price::text, is_current from public.product_prices where product_id = ${id} order by is_current`))
         .toEqual([{ sale_price: '5.00', is_current: false }, { sale_price: '6.00', is_current: true }])
-      expect(await row(tx, sql`select stock_on_hand::text, avg_cost::text from public.inventory_balances where product_id = ${id}`))
-        .toEqual({ stock_on_hand: '7.000', avg_cost: '1.5000' })
-      expect(await row(tx, sql`select count(*)::int as n from public.stock_movements where product_id = ${id}`)).toEqual({ n: 0 })
+      expect(await row(tx, sql`select stock_on_hand::text, avg_cost::text, min_stock::text from public.inventory_balances where product_id = ${id}`))
+        .toEqual({ stock_on_hand: '7.000', avg_cost: '1.5000', min_stock: '2.000' })
+      expect(await tx.execute(sql`select movement_type, qty::text from public.stock_movements where product_id = ${id}`))
+        .toEqual([{ movement_type: 'adjustment_in', qty: '7.000' }])
     }))
 
   it('replaces, reads and converts presentations', () =>

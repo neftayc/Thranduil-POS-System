@@ -462,6 +462,63 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
 ### F5-T15 — Cierre de fase
 - **Pasos:** completar el «Registro de cambios»; actualizar `arquitectura.md` si hubo decisiones nuevas; pasar el estado a **Terminada**; validar la Fase 6.
 
+### Pendientes de la revisión del supervisor (2026-12-05)
+
+Se resuelven antes del PR de la fase. El supervisor revisa una sola vez, al cerrar la fase.
+
+**Importantes:**
+1. **T5 `applyInbound`, paridad P5.** Ponderar con el costo base exacto (`costo_uom / factor` sin redondear) y la cantidad sin redondear (`qty × factor`, con factores de 6 decimales). Redondear solo al guardar.
+   - Ejemplo: saldo 10 a 2,0000 + 24 unidades a 10/12. SQL da 1,1765 y el dominio con '0.8333' da 1,1764.
+   - `registerPurchase` ya pasa el costo exacto.
+   - Falta añadir el caso al test unitario y a la paridad de T7.
+2. **T6, orden de despliegue.** `issue` no crea lote `auto-balance`: rechaza si los lotes no cubren aunque el saldo alcance. **`reconcile_stock()` debe ejecutarse antes de pasar rutas al dominio** (T7, T9 y la Fase 6). Falta un test de integración: rechazo con lotes insuficientes y éxito tras conciliar.
+3. **T4 `reconcile_stock`.**
+   - Lock de tabla al inicio, `share row exclusive` sobre saldos, lotes y movimientos.
+   - `revoke execute` también a `app_backend` y `service_role`; `revoke all` del registro a `anon`, `authenticated` y `service_role`.
+   - `run_id` en el registro, sin reinsertar filas informativas ya registradas.
+   - `product_copy` pasa a llamarse `product_stock_diff`, y el saldo ausente tiene acción propia (`missing_balance`).
+   - Opcional: `p_tenant` y `p_products`, para excluir productos en conteo físico.
+4. **T3, riesgo en producción.**
+   - El índice de una sesión abierta por ubicación falla si hoy hay dos abiertas.
+   - Los `CHECK` de `movement_type` y `source` validan las filas existentes: crearlos `not valid` y validarlos después, o ampliar la consulta de T2 con un conteo de sesiones abiertas y un `select distinct` de ambos campos.
+   - Revocar `stock_reservations` a `anon` y `authenticated`.
+   - `set_default_location` con `search_path = public`.
+5. **T2, consulta.**
+   - `keys` debe incluir productos con `products.stock_on_hand` o `avg_cost` distintos de 0, aunque no tengan saldo.
+   - «fraccionado» debe marcar la diferencia fraccionaria con movimientos o lotes (I2), no un saldo fraccionado.
+   - El anexo: solo `pnpm db:refresh` con permiso, y seguir el plan en los lotes sobrantes.
+6. **T7 y T8.**
+   - T7: falta un test de idempotencia concurrente, y `purchases.vue` todavía no envía `client_request_id`.
+   - `refreshTotal` debe sumar `qty_uom × cost_unit_uom` sin redondear (P10).
+   - Bloquear los saldos en la ubicación del lote.
+   - `FOR UPDATE` al leer las líneas.
+   - `ON DELETE RESTRICT` y `revoke` en `purchase_item_corrections`.
+   - Faltan tests de reintento y de venta frente a corrección.
+
+**Menores:**
+7. **T1.**
+   - P10 no discrimina el redondeo por línea: usar tres líneas de 0,004, que dan 0,00 frente a 0,01.
+   - P8 sin `layer_date` y P9 sin `ref_id`.
+   - Barrido por prefijo de SKU en `beforeAll` e `if (product)` en `afterAll`.
+   - Fila P1 de §1.1, que ya valida el rol.
+   - I7 debe restaurar la sesión del seed con sus valores originales.
+8. **T0.**
+   - Alinear con §2.1 el cuerpo de T7 y T14 y el riesgo que aún menciona interruptor, 2 semanas y 7 días.
+   - Registrar una decisión Dxx «sin interruptor antes de publicar» en `arquitectura.md`.
+   - La migración que borra `create_purchase` (T14) va última y aparte, y solo se marca al publicar.
+9. **T6.**
+   - `receive` e `issue` no están en el glosario: añadirlos o renombrarlos.
+   - Validar `qty > 0` y costo `>= 0`.
+   - El índice de `inventory` exporta de la infraestructura solo `makeInventoryPorts`, y quitar `BasePricePort` si no tiene uso.
+   - El orden de bloqueo de las RPC heredadas es distinto: anotarlo como riesgo transitorio.
+   - Faltan tests: producto de otro negocio, servicio o kit, copia en `products` solo en la ubicación principal, entrada fraccionada.
+10. **T5.**
+    - `consumeFifo` reordena por fecha en milisegundos, y el SQL usa microsegundos: que ordene solo el adaptador.
+    - INV4, «un documento consume su propia reserva», está sin modelar.
+    - Falta `adjust` heredado en `MovementType`.
+    - `cost()` está duplicado con `pricing`: moverlo a `shared/domain`.
+11. **T9 (autorrevisión pedida).** D59 bajo bloqueo, D41 por ubicación, DP5-3 después del delta y coherente con la pantalla, línea en snake_case, permisos y filtros por negocio.
+
 ---
 
 ## 7. Cómo verificar

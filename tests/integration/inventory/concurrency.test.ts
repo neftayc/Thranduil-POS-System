@@ -47,6 +47,7 @@ describe.skipIf(!url)('inventory concurrency', () => {
   }
 
   afterAll(async () => {
+    await admin`delete from public.stock_reconciliation_log where product_id = any(${created}::uuid[])`
     for (const t of ['stock_movements', 'stock_cost_layers', 'inventory_balances']) {
       await admin.unsafe(`delete from public.${t} where product_id = any($1::uuid[])`, [created])
     }
@@ -82,5 +83,16 @@ describe.skipIf(!url)('inventory concurrency', () => {
     await Promise.all(Array.from({ length: 5 }, () => [stockOut([a, b], '1'), stockOut([b, a], '1')]).flat())
     expect(await state(a)).toMatchObject({ balance: '0.000', movements: '0.000', layers: '0.000' })
     expect(await state(b)).toMatchObject({ balance: '0.000', movements: '0.000', layers: '0.000' })
+  })
+
+  it('deployment order: issue rejects when the layers do not cover the balance, and works after reconcile_stock()', async () => {
+    const id = await product()
+    await stockIn(id, '10', '2')
+    // A legacy write raised the balance without a layer (I4): 15 on hand, 10 in layers.
+    await admin`update public.inventory_balances set stock_on_hand = 15 where product_id = ${id}`
+    await expect(stockOut([id], '12')).rejects.toThrow('Stock insuficiente para Concurrencia')
+    await admin`select public.reconcile_stock()`
+    await stockOut([id], '12')
+    expect(await state(id)).toMatchObject({ balance: '3.000', movements: '3.000', layers: '3.000' })
   })
 })

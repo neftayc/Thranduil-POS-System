@@ -1,4 +1,7 @@
+import { and, eq, sql } from 'drizzle-orm'
+
 import { makeInventoryPorts, receive, reverseReceipt } from '../../inventory'
+import { purchases } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { StockReceiver } from '../application/ports'
 
@@ -17,14 +20,17 @@ export const makeStockReceiver = (tx: Tx): StockReceiver => ({
 
   async correctPurchase(purchaseId, lines) {
     const ports = makeInventoryPorts(tx)
-    const location = await ports.repo.defaultLocation()
+    // The balances of the location the purchase entered, not the current main one.
+    const [purchase] = await tx.select({ location: purchases.locationId }).from(purchases)
+      .where(and(eq(purchases.tenantId, sql`public.current_tenant()`), eq(purchases.id, purchaseId)))
+    const location = purchase!.location
     const balances = await ports.repo.lockBalances(lines.map((l) => l.productId), location)
     const ref = { type: 'purchase_correction' as const, refTable: 'purchases', refId: purchaseId }
     for (const l of lines) {
       const balance = balances.get(l.productId)!
       const layer = await ports.repo.lockPurchaseLayer(l.purchaseItemId)
       await reverseReceipt(ports, balance, layer, ref)
-      await receive(ports, balance, layer!.locationId, l.qtyBase, l.unitCostBase, ref,
+      await receive(ports, balance, location, l.qtyBase, l.unitCostBase, ref,
         { source: 'purchase', layerDate: layer!.layerDate, purchaseId, purchaseItemId: l.purchaseItemId })
     }
   }

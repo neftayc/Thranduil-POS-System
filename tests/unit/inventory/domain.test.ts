@@ -32,6 +32,12 @@ describe('inventory domain', () => {
       expect(applyInbound({ onHand: q('1.5'), avgCost: '0.333' }, q('24'), '0.8333').avgCost).toBe('0.8039')
     })
 
+    it('P5 parity: weights with the exact base cost (10/12), not the one rounded to 4 decimals', () => {
+      // (10 × 2 + 24 × 10/12) / 34 = 1.17647… as create_purchase; with '0.8333' it would give 1.1764.
+      const exact = applyInbound({ onHand: q('10'), avgCost: '2' }, q('24'), '0.83333333333333333333')
+      expect(exact.avgCost).toBe('1.1765')
+    })
+
     it('a zero resulting stock leaves the average at 0', () => {
       expect(applyInbound({ onHand: q('0'), avgCost: '5' }, q('0'), '9')).toEqual({ onHand: q('0'), avgCost: '0.0000' })
     })

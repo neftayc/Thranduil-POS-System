@@ -17,7 +17,7 @@ create table public.purchase_item_corrections (
   previous jsonb not null,
   corrected_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
-  foreign key (tenant_id, purchase_item_id) references public.purchase_items (tenant_id, id) on delete cascade
+  foreign key (tenant_id, purchase_item_id) references public.purchase_items (tenant_id, id) on delete restrict
 );
 create index purchase_item_corrections_item_idx on public.purchase_item_corrections (purchase_item_id);
 alter table public.purchase_item_corrections enable row level security;
@@ -25,4 +25,5 @@ create policy tenant_guard on public.purchase_item_corrections as restrictive fo
   using (tenant_id = public.current_tenant() and public.can_access_tenant())
   with check (tenant_id = public.current_tenant() and public.can_access_tenant());
 create policy app_backend_all on public.purchase_item_corrections for all to app_backend using (true) with check (true);
+revoke all on public.purchase_item_corrections from anon, authenticated, service_role;
 grant select, insert on public.purchase_item_corrections to app_backend;

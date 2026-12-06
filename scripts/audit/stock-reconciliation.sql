@@ -13,6 +13,7 @@ with bal as (
   from public.stock_cost_layers group by 1, 2
 ), keys as (
   select tenant_id, product_id from bal union select tenant_id, product_id from mov union select tenant_id, product_id from lay
+  union select tenant_id, id from public.products where stock_on_hand <> 0 or avg_cost <> 0
 ), report as (
   select k.tenant_id, p.sku, p.name,
          p.stock_on_hand as stock_producto, b.stock_on_hand as saldo,
@@ -33,7 +34,9 @@ select r.*,
          case when r.movimientos is distinct from r.saldo then 'movimientos ≠ saldo' end,
          case when r.saldo < 0 then 'saldo negativo' end,
          case when r.prom_producto is distinct from r.prom_saldo then 'promedio producto ≠ saldo' end,
-         case when r.saldo <> trunc(r.saldo) then 'fraccionado' end) as casos,
+         -- I2: a fractional difference with movements or layers (decimals lost by the legacy count).
+         case when (coalesce(r.saldo, 0) - r.movimientos) <> trunc(coalesce(r.saldo, 0) - r.movimientos)
+                or (coalesce(r.saldo, 0) - r.lotes) <> trunc(coalesce(r.saldo, 0) - r.lotes) then 'fraccionado' end) as casos,
        round((coalesce(r.saldo, 0) - r.lotes) * coalesce(r.prom_saldo, 0), 2) as valor_lotes,
        round((coalesce(r.saldo, 0) - r.movimientos) * coalesce(r.prom_saldo, 0), 2) as valor_movimientos
 from report r
@@ -44,5 +47,15 @@ where r.saldo is null
    or r.saldo < 0
    or r.prom_producto is distinct from r.prom_saldo
 order by r.tenant_id, r.name;
+
+-- F5-T3 en producción: el índice de una sesión abierta por ubicación falla si hay más de una (cerrarlas antes).
+select tenant_id, count(*) as sesiones_abiertas from public.inventory_count_sessions where status = 'open' group by 1 having count(*) > 1;
+-- Los CHECK de T3 se crean `not valid`: estos valores deben corregirse antes de `validate constraint`.
+select 'movement_type' as campo, movement_type as valor, count(*) from public.stock_movements
+where movement_type not in ('purchase', 'purchase_correction', 'sale', 'sale_void', 'return', 'adjustment_in', 'adjustment_out',
+                            'transfer_out', 'transfer_in', 'reconciliation', 'adjust') group by 2
+union all
+select 'source', source, count(*) from public.stock_cost_layers
+where source not in ('purchase', 'adjustment', 'return', 'transfer', 'reconciliation', 'auto-balance') group by 2;
 
 rollback;

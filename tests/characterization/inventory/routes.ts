@@ -32,6 +32,7 @@ export const removeProduct = async (id: string) => {
   await db`delete from public.inventory_count_items where product_id = ${id}`
   await db`delete from public.stock_movements where product_id = ${id}`
   await db`delete from public.stock_cost_layers where product_id = ${id}`
+  await db`delete from public.purchase_item_corrections where purchase_item_id in (select id from public.purchase_items where product_id = ${id})`
   const purchases = await db`delete from public.purchase_items where product_id = ${id} returning purchase_id`
   await db`delete from public.purchases where id = any(${purchases.map((p) => p.purchase_id)}::uuid[])`
   await db`delete from public.inventory_balances where product_id = ${id}`

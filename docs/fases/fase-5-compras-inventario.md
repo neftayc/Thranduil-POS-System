@@ -466,34 +466,26 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
 
 Se resuelven antes del PR de la fase. El supervisor revisa una sola vez, al cerrar la fase.
 
-**Importantes:**
-1. **T5 `applyInbound`, paridad P5.** Ponderar con el costo base exacto (`costo_uom / factor` sin redondear) y la cantidad sin redondear (`qty × factor`, con factores de 6 decimales). Redondear solo al guardar.
-   - Ejemplo: saldo 10 a 2,0000 + 24 unidades a 10/12. SQL da 1,1765 y el dominio con '0.8333' da 1,1764.
-   - `registerPurchase` ya pasa el costo exacto.
-   - Falta añadir el caso al test unitario y a la paridad de T7.
-2. **T6, orden de despliegue.** `issue` no crea lote `auto-balance`: rechaza si los lotes no cubren aunque el saldo alcance. **`reconcile_stock()` debe ejecutarse antes de pasar rutas al dominio** (T7, T9 y la Fase 6). Falta un test de integración: rechazo con lotes insuficientes y éxito tras conciliar.
+**Importantes (resueltos el 2026-12-06):**
+1. **T5 `applyInbound`, paridad P5.** Ya pondera con el costo base exacto. Lo cubre un caso unitario: 10 a 2 + 24 a 10/12 da 1,1765.
+2. **T6, orden de despliegue.** `issue` rechaza si los lotes no cubren aunque el saldo alcance: **`reconcile_stock()` se ejecuta antes de pasar rutas al dominio**. Está anotado en la migración y lo prueba `concurrency.test.ts` (rechazo y éxito tras conciliar).
 3. **T4 `reconcile_stock`.**
-   - Lock de tabla al inicio, `share row exclusive` sobre saldos, lotes y movimientos.
-   - `revoke execute` también a `app_backend` y `service_role`; `revoke all` del registro a `anon`, `authenticated` y `service_role`.
-   - `run_id` en el registro, sin reinsertar filas informativas ya registradas.
-   - `product_copy` pasa a llamarse `product_stock_diff`, y el saldo ausente tiene acción propia (`missing_balance`).
-   - Opcional: `p_tenant` y `p_products`, para excluir productos en conteo físico.
-4. **T3, riesgo en producción.**
-   - El índice de una sesión abierta por ubicación falla si hoy hay dos abiertas.
-   - Los `CHECK` de `movement_type` y `source` validan las filas existentes: crearlos `not valid` y validarlos después, o ampliar la consulta de T2 con un conteo de sesiones abiertas y un `select distinct` de ambos campos.
-   - Revocar `stock_reservations` a `anon` y `authenticated`.
-   - `set_default_location` con `search_path = public`.
-5. **T2, consulta.**
-   - `keys` debe incluir productos con `products.stock_on_hand` o `avg_cost` distintos de 0, aunque no tengan saldo.
-   - «fraccionado» debe marcar la diferencia fraccionaria con movimientos o lotes (I2), no un saldo fraccionado.
-   - El anexo: solo `pnpm db:refresh` con permiso, y seguir el plan en los lotes sobrantes.
+   - Bloquea saldos, lotes y movimientos (`share row exclusive`).
+   - Revoca la función a `app_backend` y `service_role`, y el registro a `anon`, `authenticated` y `service_role`.
+   - Registra `run_id`, `missing_balance` y `product_stock_diff`. Las filas informativas ya registradas no se repiten.
+   - Pendiente opcional: filtros `p_tenant` y `p_products`.
+4. **T3.**
+   - Los `CHECK` de `movement_type` y `source` se crean `not valid`.
+   - La consulta de T2 lista las sesiones abiertas duplicadas y los valores fuera de los `CHECK`.
+   - `stock_reservations` revocada a `anon` y `authenticated`; `set_default_location` con `search_path`.
+5. **T2.** `keys` incluye productos con stock o costo en `products`. «Fraccionado» marca la diferencia fraccionaria con movimientos o lotes. El anexo ya exigía permiso para `db:refresh`.
 6. **T7 y T8.**
-   - T7: falta un test de idempotencia concurrente, y `purchases.vue` todavía no envía `client_request_id`.
-   - `refreshTotal` debe sumar `qty_uom × cost_unit_uom` sin redondear (P10).
-   - Bloquear los saldos en la ubicación del lote.
-   - `FOR UPDATE` al leer las líneas.
-   - `ON DELETE RESTRICT` y `revoke` en `purchase_item_corrections`.
-   - Faltan tests de reintento y de venta frente a corrección.
+   - Hay test de idempotencia simultánea, y `purchases.vue` envía `client_request_id`.
+   - `refreshTotal` suma sin redondear por línea (P10).
+   - La corrección bloquea saldos en la ubicación de la compra y la fila de la compra (`FOR UPDATE`).
+   - `purchase_item_corrections` con `ON DELETE RESTRICT` y revocada.
+   - El reintento de la corrección ya estaba cubierto. El test de venta frente a corrección queda para la Fase 6, cuando la venta pase al dominio.
+   - T9 tampoco repite un ajuste: el reintento de una línea de conteo responde la línea aplicada.
 
 **Menores:**
 7. **T1.**

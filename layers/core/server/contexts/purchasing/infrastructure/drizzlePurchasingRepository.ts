@@ -37,7 +37,9 @@ export const makeDrizzlePurchasingRepository = (tx: Tx): PurchasingRepository =>
   },
 
   async lines(purchaseId) {
-    const [purchase] = await tx.select({ id: purchases.id }).from(purchases).where(and(eq(purchases.tenantId, tenant), eq(purchases.id, purchaseId)))
+    // The purchase row lock serializes corrections of the same purchase.
+    const [purchase] = await tx.select({ id: purchases.id }).from(purchases)
+      .where(and(eq(purchases.tenantId, tenant), eq(purchases.id, purchaseId))).for('update')
     if (!purchase) return null
     const rows = await tx.select({
       id: purchaseItems.id, productId: purchaseItems.productId, unitName: purchaseItems.unitName, qtyUom: purchaseItems.qtyUom,
@@ -58,7 +60,9 @@ export const makeDrizzlePurchasingRepository = (tx: Tx): PurchasingRepository =>
 
   async refreshTotal(purchaseId) {
     const [row] = await tx.update(purchases)
-      .set({ totalCost: sql`(select coalesce(sum(total_cost), 0) from public.purchase_items where purchase_id = ${purchaseId})` })
+      // P10: the unrounded lines, rounded once (as purchaseTotal).
+      .set({ totalCost: sql`(select round(coalesce(sum(coalesce(qty_uom, qty) * coalesce(cost_unit_uom, cost_unit)), 0), 2)
+                             from public.purchase_items where purchase_id = ${purchaseId})` })
       .where(and(eq(purchases.tenantId, tenant), eq(purchases.id, purchaseId))).returning({ total: purchases.totalCost })
     return row!.total
   }

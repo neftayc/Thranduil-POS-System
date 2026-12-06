@@ -21,12 +21,19 @@ describe.skipIf(!enabled)('POST /api/purchases/create', () => {
     expect(await api('createPurchase', { items: [line()] }, 'encargado@seed.test')).toMatchObject({ status: 200, body: { ok: true } })
   })
 
-  it('repeating a client_request_id returns the same purchase without a second entry', async () => {
+  it('repeating a client_request_id, one after another or at once, returns the same purchase without a second entry', async () => {
     const body = { client_request_id: crypto.randomUUID(), items: [line({ qty: 2 })] }
     const [first, second] = [await api('createPurchase', body), await api('createPurchase', body)]
     expect(second.body.id).toBe(first.body.id)
     const [n] = await db`select count(*)::int as n from public.stock_movements where ref_id = ${String(first.body.id)}`
     expect(n!.n).toBe(1)
+    // At the same time too: the second waits on the unique index and returns the first one.
+    const twin = { client_request_id: crypto.randomUUID(), items: [line()] }
+    const both = await Promise.all([api('createPurchase', twin), api('createPurchase', twin)])
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+    expect(both[1].body.id).toBe(both[0].body.id)
+    const [m] = await db`select count(*)::int as n from public.stock_movements where ref_id = ${String(both[0].body.id)}`
+    expect(m!.n).toBe(1)
   })
 
   it('P11: a past date is kept and dates the layer; a future date is rejected', async () => {

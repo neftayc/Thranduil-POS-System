@@ -18,7 +18,7 @@ revoke execute on function public.default_location_id(uuid) from public;
 grant execute on function public.default_location_id(uuid) to authenticated, app_backend, service_role;
 
 create function public.set_default_location() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
   if new.location_id is null then
     new.location_id := public.default_location_id(new.tenant_id);
@@ -54,9 +54,10 @@ create index stock_movements_key_idx on public.stock_movements (tenant_id, produ
 alter table public.stock_movements drop constraint stock_movements_movement_type_check;
 alter table public.stock_movements add constraint stock_movements_movement_type_check check (movement_type in (
   'purchase', 'purchase_correction', 'sale', 'sale_void', 'return', 'adjustment_in', 'adjustment_out',
-  'transfer_out', 'transfer_in', 'reconciliation', 'adjust'));
+  'transfer_out', 'transfer_in', 'reconciliation', 'adjust')) not valid;
 alter table public.stock_cost_layers add constraint stock_cost_layers_source_check check (source in (
-  'purchase', 'adjustment', 'return', 'transfer', 'reconciliation', 'auto-balance'));
+  'purchase', 'adjustment', 'return', 'transfer', 'reconciliation', 'auto-balance')) not valid;
+-- Not valid: they hold for new rows; the existing ones are validated after the T2 audit (validate constraint).
 
 -- 4. Reservas persistentes (F5-T10). `reserved` del saldo se calcula desde las activas.
 create table public.stock_reservations (
@@ -82,6 +83,7 @@ create policy tenant_guard on public.stock_reservations as restrictive for all t
   using (tenant_id = public.current_tenant() and public.can_access_tenant())
   with check (tenant_id = public.current_tenant() and public.can_access_tenant());
 create policy app_backend_all on public.stock_reservations for all to app_backend using (true) with check (true);
+revoke all on public.stock_reservations from anon, authenticated;
 grant select, insert, update on public.stock_reservations to app_backend;
 
 -- 5. Compras: idempotencia y estado.

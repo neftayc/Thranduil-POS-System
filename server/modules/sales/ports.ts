@@ -7,14 +7,6 @@ export type SalesPageResult = {
   salesHistory: any[]
 }
 
-export type ResolvePricingInput = {
-  product_id: string
-  unit_name: string
-  qty_uom: number
-  customer_id: string | null
-  sale_at: string
-}
-
 export type HoldOrderItem = {
   product_id: string
   qty: number
@@ -48,7 +40,6 @@ export type CreateSaleInput = {
 
 export type SalesRepository = {
   getPage(): Promise<SalesPageResult>
-  resolvePricing(input: ResolvePricingInput): Promise<{ pricing: any }>
   holdOrder(input: HoldOrderInput): Promise<{ ok: true; orderId: any }>
   listHeld(): Promise<{ orders: any[] }>
   deleteHeld(orderId: string): Promise<{ ok: true }>

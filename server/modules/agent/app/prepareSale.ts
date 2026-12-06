@@ -67,7 +67,7 @@ const describe = (p: Product) => `${p.name}${p.brand ? ` / ${p.brand}` : ''}${p.
 
 /**
  * Agent 1: turns the interpreted order into a proposal with real product IDs, live price
- * (resolve_sale_item_pricing) and stock, a confidence level and the reasons for any doubt.
+ * (pricing.resolvePrices) and stock, a confidence level and the reasons for any doubt.
  * `draft` is returned only when everything is `high`; `items` are the fully resolved lines.
  * `reserved` = base units held by other "ventas por confirmar"; they are not available.
  */

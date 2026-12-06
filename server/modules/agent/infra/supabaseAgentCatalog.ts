@@ -35,7 +35,8 @@ export const searchAutoindexIntervalMs = ({ autoindex, dryRun }: { autoindex: bo
 const CACHE_MS = 60_000
 const isMissingFunction = (error: any) => ['PGRST202', '42883', '42P01'].includes(String(error?.code || ''))
 
-export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): AgentCatalog & ValidationCatalog & {
+// Without quote: the official price is per request, with the seller's identity (makeAgentQuote).
+export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omit<AgentCatalog & ValidationCatalog, 'quote'> & {
   stockLevels(ids: string[]): Promise<StockLevel[]>
   reindex(all?: boolean): Promise<{ embedded: number; skipped: number }>
 } => {
@@ -156,14 +157,6 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Age
       const { data, error } = await db.from('product_catalog').select('id, name, unit, stock_on_hand, min_stock').in('id', ids)
       if (error) throw error
       return (data || []).map((row: any) => ({ id: row.id, name: row.name, unit: row.unit, stock: Number(row.stock_on_hand), min_stock: Number(row.min_stock || 0) }))
-    },
-    async quote(item, qty, unit, customerId) {
-      const { data, error } = await db.rpc('resolve_sale_item_pricing', {
-        p_product_id: item.id, p_unit_name: unit || item.unit, p_qty_uom: qty,
-        p_customer_id: customerId, p_sale_at: new Date().toISOString()
-      })
-      if (error || !data) throw error || new Error('Precio no disponible')
-      return { unit_name: String(data.unit_name), price: Number(data.price_uom), factor: Number(data.factor), currency: String(data.currency).trim() }
     }
   }
 }

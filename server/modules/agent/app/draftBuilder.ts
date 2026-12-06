@@ -12,7 +12,7 @@ const MAX = { items: 20, doubts: 10, candidates: 8, query: 500, source: 5000 }
 /**
  * Converts agent 1's proposal into the contract with process 2 (sale-draft/1).
  * A line is `high` only with a single product and no doubt; anything else carries coded doubts.
- * `price_unit` is the price agent 1 read from resolve_sale_item_pricing (process 2 recomputes it).
+ * `price_unit` is the price agent 1 read from the official price (process 2 recomputes it).
  */
 export const toSaleDraft = (proposal: SaleProposal, sourceText: string, intent: SaleDraftV1['intent'] = 'sale'): SaleDraftV1 => {
   const items = proposal.items.slice(0, MAX.items).map(line => {

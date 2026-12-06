@@ -42,7 +42,7 @@ describe.skipIf(!url)('catalog over Drizzle', () => {
 
   const row = async (tx: Tx, query: ReturnType<typeof sql>) => (await tx.execute<Record<string, unknown>>(query))[0]
 
-  it('creates a product with balance, retail price, search index and a ProductCreated event', () =>
+  it('creates a product with balance, retail price, search index and its events', () =>
     inA(async (tx) => {
       const ports = makeCatalogPorts(tx, A)
       const { id } = await saveProduct(ports, { name: 'Integración T7', categoryName: 'Material de Arte T7' })
@@ -55,8 +55,8 @@ describe.skipIf(!url)('catalog over Drizzle', () => {
         .toEqual({ sale_price: '0.00', created_by: OWNER_A })
       expect(await row(tx, sql`select search_text from public.product_search_index where product_id = ${id}`))
         .toEqual({ search_text: expect.stringMatching(/integracion t7/) })
-      expect(await row(tx, sql`select type, tenant_id from public.outbox_events where payload->>'productId' = ${id}`))
-        .toEqual({ type: 'ProductCreated', tenant_id: A })
+      expect(await tx.execute(sql`select type, tenant_id from public.outbox_events where payload->>'productId' = ${id} order by type`))
+        .toEqual([{ type: 'BasePriceChanged', tenant_id: A }, { type: 'ProductCreated', tenant_id: A }])
     }))
 
   it('edits by SKU, keeps the category, closes the old price and overwrites stock and cost without a movement', () =>

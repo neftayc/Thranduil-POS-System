@@ -1,6 +1,7 @@
-import { defineEventHandler, createError } from 'h3'
+import { createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
-import { requireAccessToken } from '../../utils/auth'
+import { defineApiHandler } from '../../../layers/core/server/shared/http/defineApiHandler'
+import { priceSchoolItems } from '../../utils/schoolPricing'
 
 const MISSING_ITEMS_TOLERANCE_PCT = 0.2
 
@@ -17,9 +18,9 @@ const calculateCompletableSetsWithTolerance = (
   return Math.max(0, sortedSets[allowedMissingItems] ?? 0)
 }
 
-export default defineEventHandler(async (event) => {
-  // S1: any verified session, before the admin client or any early return.
-  await requireAccessToken(event)
+// Any session of the business (checked before the admin client); lists and prices of that business only.
+export default defineApiHandler({ permission: 'products.view' }, async (ctx) => {
+  const { tenantId } = ctx
   const supabase = getSupabaseAdminClient()
 
   const { data: lists, error } = await supabase
@@ -37,9 +38,11 @@ export default defineEventHandler(async (event) => {
         )
       )
     `)
+    .eq('tenant_id', tenantId)
     .eq('active', true)
 
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
+  await priceSchoolItems(ctx, (lists ?? []).flatMap((list) => list.items ?? []))
 
   const result = (lists || []).map((list: any) => {
     let price_min = 0 // Sum of the cheapest product for each item

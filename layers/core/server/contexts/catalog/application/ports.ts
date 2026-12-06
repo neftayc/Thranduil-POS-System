@@ -55,9 +55,8 @@ export interface CatalogRepository {
   findByName(name: string): Promise<SimilarProduct[]>
 }
 
-// TEMPORAL: se elimina en la Fase 4 (pricing.setBasePrice). Retail price history in product_prices plus the copy in
-// products.sale_price: a new current price only when it changed.
-export interface LegacyBasePricePort {
+// Retail price of a product, owned by pricing (setBasePrice, §3.5 of fase-4-precios).
+export interface BasePricePort {
   setRetailPrice(productId: string, price: Money): Promise<void>
 }
 
@@ -77,7 +76,7 @@ export interface CatalogEvents {
 
 export type CatalogPorts = {
   repo: CatalogRepository
-  basePrice: LegacyBasePricePort
+  basePrice: BasePricePort
   stock: LegacyStockOverridePort
   events: CatalogEvents
   /** Random suffix for automatic SKUs. */

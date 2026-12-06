@@ -19,7 +19,7 @@ export const phraseInDictation = (dictation: string, phrase: string) => {
  *   1. product_id exists and is active; the presentation (unit) is valid for it (it can be priced);
  *   2. quantity present, > 0 and whole in presentations sold by unit (a dozen allows 0.5). The
  *      selector's quantity is accepted as is: reading it from the words is step 2's job;
- *   3. OFFICIAL price (resolve_sale_item_pricing); price_said ≠ list → price_modified (option A);
+ *   3. OFFICIAL price (pricing.resolvePrices); price_said ≠ list → price_modified (option A);
  *      official 0 → price_unavailable;
  *   4. available stock (minus reservations) and an active payment method;
  *   5. the selector's payment method is accepted as is (efectivo when none); it only has to exist and be

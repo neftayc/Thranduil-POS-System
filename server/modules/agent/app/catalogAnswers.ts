@@ -9,7 +9,7 @@ const round = (value: number) => Number(value.toFixed(4))
 /**
  * Answers catalog questions ("¿tenemos cuadernos Marking cuadriculados?", "¿cuánto cuesta?",
  * "¿cuántos quedan?") with real data only: products from the catalog, price from
- * resolve_sale_item_pricing and live stock. Nothing is invented; unknown values are said so.
+ * pricing.resolvePrices and live stock. Nothing is invented; unknown values are said so.
  * Sales reports with calculations are out of scope (they come from predefined queries).
  */
 export const makeCatalogAnswerer = (catalog: AgentCatalog, options: { reservedStock?: () => Promise<Map<string, number>> } = {}) => {

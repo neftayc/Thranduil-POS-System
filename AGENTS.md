@@ -85,7 +85,6 @@ Copia la forma correcta en vez de inventarla ([índice](docs/plantillas/README.m
 | `pnpm depcruise` | reglas de capas | No |
 | `pnpm build` | compila la aplicación | No |
 | `pnpm e2e` | Playwright contra la app local | No |
-| `pnpm test:agent` | suite heredada del agente (`node --test`) | No |
 | `pnpm security:sweep` | llama a cada ruta de `server/api` sin sesión y marca lo que no sea 401/404 (por defecto `localhost:3000`) | Solo si le pasas una URL de producción |
 | `pnpm db:start` / `db:stop` / `db:status` | Supabase local | No |
 | `pnpm db:reset --empty` | reconstruye y **borra la base local** desde las migraciones (con seed sintético) | No |

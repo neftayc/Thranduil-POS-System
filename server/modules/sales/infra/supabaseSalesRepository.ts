@@ -3,7 +3,6 @@ import { createError } from 'h3'
 import type {
   CreateSaleInput,
   HoldOrderInput,
-  ResolvePricingInput,
   SalesPageResult,
   SalesRepository
 } from '../ports'
@@ -79,28 +78,6 @@ export const makeSupabaseSalesRepository = (accessToken: string): SalesRepositor
         customerGroups: customerGroupsRes.data || [],
         salesHistory: historyRes.data || []
       }
-    },
-
-    async resolvePricing(input: ResolvePricingInput) {
-      const productId = String(input?.product_id || '').trim()
-      const unitName = String(input?.unit_name || '').trim()
-      const qtyUom = Number(input?.qty_uom || 0)
-      const saleAt = String(input?.sale_at || new Date().toISOString())
-
-      if (!productId || !unitName || !Number.isFinite(qtyUom) || qtyUom <= 0) {
-        throw createError({ statusCode: 400, statusMessage: 'Datos inválidos' })
-      }
-
-      const { data, error } = await supabase.rpc('resolve_sale_item_pricing', {
-        p_product_id: productId,
-        p_unit_name: unitName,
-        p_qty_uom: qtyUom,
-        p_customer_id: input?.customer_id || null,
-        p_sale_at: saleAt
-      })
-
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
-      return { pricing: data || null }
     },
 
     async holdOrder(input: HoldOrderInput) {

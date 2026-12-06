@@ -85,7 +85,6 @@ const latestReceipt = ref<{
 const message = ref("");
 const loading = ref(false);
 const pricingLoading = ref(false);
-const pricingResolverUnavailable = ref(false);
 
 // Sales History State
 const salesHistory = ref<any[]>([]);
@@ -472,6 +471,41 @@ const applyFallbackPricing = (item: CartItem, product: any) => {
   recomputeLineFinalPrice(item, true);
 };
 
+// R10 as the pricing routes answer it (amounts as numeric strings).
+type LinePricing = { unit_name?: string; factor?: string; price_uom?: string; source?: string };
+
+// Line as the pricing routes take it; the quantity is normalized to a whole number of at least 1.
+const pricingLine = (item: CartItem) => {
+  item.qty = Math.max(1, Math.trunc(toNumber(item.qty, 1)));
+  return {
+    product_id: item.product_id,
+    unit_name: normalizeUnitName(item.unit_name),
+    qty_uom: item.qty,
+  };
+};
+
+const applyPricing = (
+  item: CartItem,
+  pricing: LinePricing,
+  index: number | undefined,
+  silent: boolean,
+) => {
+  const resolvedUnit = normalizeUnitName(pricing.unit_name || item.unit_name);
+  item.unit_name = resolvedUnit;
+  item.factor_to_base = Math.max(
+    toNumber(pricing.factor, getFactor(item.product_id, resolvedUnit)),
+    0.000001,
+  );
+  item.auto_price_unit = round4(pricing.price_uom);
+  item.pricing_source = String(pricing.source || "base");
+  item.pricing_detail = pricing;
+
+  if (!normalizeQtyByStock(item, index, silent)) {
+    return;
+  }
+  recomputeLineFinalPrice(item, silent);
+};
+
 const resolveItemPricing = async (
   item: CartItem,
   index?: number,
@@ -481,67 +515,40 @@ const resolveItemPricing = async (
   if (!product) return;
 
   try {
-    const qty = Math.max(1, Math.trunc(toNumber(item.qty, 1)));
-    item.qty = qty;
-
-    const res = await $fetch<{ pricing: any }>("/api/sales/resolve-pricing", {
+    const res = await $fetch<{ pricing: LinePricing }>("/api/sales/resolve-pricing", {
       method: "POST",
-      body: {
-        product_id: item.product_id,
-        unit_name: normalizeUnitName(item.unit_name),
-        qty_uom: qty,
-        customer_id: customerId.value,
-        sale_at: new Date().toISOString(),
-      },
+      body: { ...pricingLine(item), customer_id: customerId.value },
     });
-
-    const pricing = res?.pricing || {};
-    const resolvedUnit = normalizeUnitName(pricing.unit_name || item.unit_name);
-    item.unit_name = resolvedUnit;
-    item.factor_to_base = Math.max(
-      toNumber(pricing.factor, getFactor(item.product_id, resolvedUnit)),
-      0.000001,
-    );
-    item.auto_price_unit = round4(pricing.price_uom);
-    item.pricing_source = String(pricing.source || "base");
-    item.pricing_detail = pricing;
-
-    if (!normalizeQtyByStock(item, index, silent)) {
-      return;
-    }
-    recomputeLineFinalPrice(item, silent);
+    applyPricing(item, res?.pricing || {}, index, silent);
   } catch (err: any) {
     applyFallbackPricing(item, product);
     if (!normalizeQtyByStock(item, index, true)) {
       return;
     }
-    if (!pricingResolverUnavailable.value) {
-      const text = String(err?.data?.statusMessage || err?.message || "");
-      if (text.toLowerCase().includes("resolve_sale_item_pricing")) {
-        pricingResolverUnavailable.value = true;
-        if (!silent) {
-          message.value =
-            "No se encontró la función de precios automáticos en base de datos. Se usará precio base hasta aplicar el patch.";
-        }
-      } else if (!silent) {
-        message.value =
-          text || "No se pudo resolver precio automático del producto.";
-      }
+    if (!silent) {
+      message.value =
+        String(err?.data?.statusMessage || err?.message || "") ||
+        "No se pudo resolver precio automático del producto.";
     }
   }
 };
 
+// Reprices the whole cart in one request (F4-T9). If the batch fails (for example one line with a unit the product
+// no longer has), each line is priced on its own, so only the bad line falls back to the base price.
 const refreshCartPricing = async (silent = true) => {
   if (!cart.value.length) return;
   pricingLoading.value = true;
   try {
-    let index = 0;
-    while (index < cart.value.length) {
-      const item = cart.value[index];
-      await resolveItemPricing(item, index, silent);
-      if (cart.value[index] === item) {
-        index += 1;
-      }
+    const items = [...cart.value];
+    const pricing = await $fetch<{ pricing: LinePricing[] }>("/api/pricing/resolve-batch", {
+      method: "POST",
+      body: { lines: items.map(pricingLine), customer_id: customerId.value },
+    }).then((res) => res?.pricing ?? [], () => []);
+    for (const [i, item] of items.entries()) {
+      const index = cart.value.indexOf(item);
+      if (index < 0) continue;
+      if (pricing[i]) applyPricing(item, pricing[i], index, silent);
+      else await resolveItemPricing(item, index, silent);
     }
   } finally {
     pricingLoading.value = false;

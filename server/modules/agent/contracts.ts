@@ -84,7 +84,7 @@ export const REVIEW_REASONS = [
   'product_unresolved',   // a line has no product_id (several candidates or not found)
   'product_inactive',     // the product_id does not exist or is inactive
   'missing_quantity',     // quantity missing, not positive or out of range
-  'price_unavailable',    // resolve_sale_item_pricing failed for the requested unit
+  'price_unavailable',    // the official price (pricing.resolvePrices) failed for the requested unit
   'price_changed',        // the official price differs from the price agent 1 saw
   'insufficient_stock',   // stock_on_hand − pending reservations < requested
   'missing_payment',      // no payment method (cash is never assumed)

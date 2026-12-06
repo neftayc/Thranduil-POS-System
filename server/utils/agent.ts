@@ -4,6 +4,7 @@ import { createError, getHeader, getRequestURL, setHeader, type H3Event } from '
 import { makeSalesAgent } from '../modules/agent/app/salesAgent'
 import { makeDraftValidator } from '../modules/agent/app/validateDraft'
 import { makeHybridDraftBuilder } from '../modules/agent/app/draftBuilder'
+import { makeAgentQuote } from '../modules/agent/infra/agentQuote'
 import { makeSealer, makeSellerSessions, SellerRejectedError, type ActiveSeller, type SellerSessions } from '../modules/agent/app/sellerSessions'
 import { makeFileAgentStore } from '../modules/agent/infra/fileAgentStore'
 import { makeFileSellerSessionStore } from '../modules/agent/infra/fileSellerSessionStore'
@@ -92,7 +93,7 @@ export const getAgentHandler = (event: H3Event, seller: ActiveSeller) => {
   if (!key) throw createError({ statusCode: 503, statusMessage: 'Intérprete de ventas no configurado' })
   const embeddingModel = embeddingModelName(String(config.posAgentEmbeddingModel || ''))
   const { dryRun, autoindex } = getAgentModes(event)
-  const catalog = getCatalog(key, embeddingModel, autoindex, dryRun)
+  const catalog = { ...getCatalog(key, embeddingModel, autoindex, dryRun), quote: makeAgentQuote(seller.user_id) }
   // Dry-run keeps its own idempotency records and simulated reservations, apart from the real ones.
   const store = makeFileAgentStore(dryRun ? join(String(config.posAgentStorageDir), 'dry-run') : String(config.posAgentStorageDir))
   // POS_AGENT_SELECTOR=llm: step 2 = selector agent (Agent 1, salesSelector.ts) → sale-consolidated/1 →

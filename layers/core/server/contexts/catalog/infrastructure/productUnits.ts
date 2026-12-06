@@ -1,18 +1,25 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 
-import { UnitCatalog, factorFor, type UnitConversion } from '../../catalog'
 import { products, productUnitConversions, uomCatalog } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
-import type { ProductUnits, UnitsPort } from '../application/ports'
-import { uuids } from './drizzlePricingRepository'
+import { UnitCatalog } from '../domain/UnitCatalog'
+import { factorFor, type UnitConversion } from '../domain/UnitConversion'
 
 const tenant = sql`public.current_tenant()`
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// R1 with the catalog's own rules (UnitCatalog, factorFor), reading units and presentations of the whole batch in
-// three queries. Reads only: the catalog owns these tables.
-export const makeProductUnits = (tx: Tx): UnitsPort => ({
-  async forProducts(productIds) {
-    const ids = uuids(productIds)
+/** Units of a product: its base unit, the units it can be sold or bought in, and the factor of a unit text. */
+export type ProductUnits = {
+  baseUnit: string
+  units: string[]
+  resolve(text: string | null | undefined): { unit: string; factor: string }
+}
+
+// Units of a batch of products with the catalog's own rules (UnitCatalog, factorFor), in three queries. Used by pricing
+// and purchasing.
+export const makeProductUnits = (tx: Tx) => ({
+  async forProducts(productIds: readonly string[]): Promise<Map<string, ProductUnits>> {
+    const ids = productIds.filter((id) => UUID.test(id))
     if (!ids.length) return new Map()
     const [units, rows, conversions] = await Promise.all([
       tx.select({ code: uomCatalog.code, label: uomCatalog.label, active: uomCatalog.active }).from(uomCatalog)

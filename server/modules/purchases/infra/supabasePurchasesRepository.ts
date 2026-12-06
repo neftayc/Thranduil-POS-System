@@ -1,7 +1,6 @@
 import { createError } from 'h3'
 
 import type {
-  CreatePurchaseInput,
   PurchasesPageResult,
   PurchasesRepository,
   UpdatePurchaseItemsInput
@@ -62,22 +61,6 @@ export const makeSupabasePurchasesRepository = (accessToken: string): PurchasesR
         conversions: conversionsRes.data || [],
         history: historyRes.data || []
       }
-    },
-
-    async createPurchase(input: CreatePurchaseInput) {
-      const items = Array.isArray(input?.items) ? input.items : []
-      if (!items.length) {
-        throw createError({ statusCode: 400, statusMessage: 'Items inválidos' })
-      }
-
-      const { error } = await supabase.rpc('create_purchase', {
-        p_supplier_id: input?.supplier_id || null,
-        p_invoice_no: input?.invoice_no || null,
-        p_items: items
-      })
-
-      if (error) throw createError({ statusCode: error.code === '42501' ? 403 : 500, statusMessage: error.message })
-      return { ok: true as const }
     },
 
     async updatePurchaseItems(input: UpdatePurchaseItemsInput) {

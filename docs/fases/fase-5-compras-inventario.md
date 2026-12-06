@@ -362,6 +362,18 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   3. Los tests P2–P10 corren contra ambos motores y dan el mismo resultado.
   4. Cambios intencionales: P1 pasa a exigir permiso; P11 admite fecha de compra opcional (no futura).
 - **Terminado cuando:** paridad P2–P10 en verde con `domain`; en producción con `domain` durante al menos 2 semanas sin incidentes.
+- **Implementado (2026-12-05), sin interruptor (§2.1):**
+  - **Contexto `purchasing`.**
+    - `domain/purchase.ts`: líneas como P3, P7 y P10. El costo base va a precisión completa y `numeric(12,4)` lo redondea al guardarlo; el promedio lo usa sin redondear, igual que la RPC. La fecha no puede ser futura.
+    - `application/registerPurchase.ts`: idempotencia por `client_request_id`, también ante dos peticiones simultáneas (`ON CONFLICT DO NOTHING`).
+    - `infrastructure/`: el repositorio Drizzle y `StockReceiver`, que entra el stock con `receive` del contexto `inventory` (un lote y un movimiento por línea, con saldos bloqueados en orden). Publica `PurchaseRegistered`.
+  - **Unidades.** `makeProductUnits` pasa de `pricing` al catálogo, su dueño, y precios y compras lo importan por el índice de `catalog`.
+  - **Ruta.** `layers/core/server/api/purchases/create.post.ts` con `purchases.register` y `shared/schemas/purchasing.ts` (costo con hasta 4 decimales). Se borran la ruta heredada y `createPurchase` del módulo. La respuesta agrega `id`.
+  - **Tests.**
+    - `tests/integration/purchasing/parity.test.ts`: la RPC y el dominio dejan las mismas líneas, totales, lotes, movimientos, saldo y copia en `products` (P2–P10).
+    - `route.test.ts`: permiso, idempotencia, fecha pasada y futura, servicios (INV9), producto ajeno y entrada inválida.
+    - La caracterización de corrección y conteo ya compra con la ruta nueva.
+  - **Mensajes.** Los de validación cambian a la forma con tilde: «Cantidad inválida» y «Costo inválido».
 
 ### F5-T8 — `correctPurchase`
 - **Objetivo:** corregir compras sin descuadrar nada (reemplaza PC1–PC3).

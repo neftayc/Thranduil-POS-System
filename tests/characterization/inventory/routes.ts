@@ -1,8 +1,8 @@
 import applyRoute from '../../../server/api/inventory/apply.post'
 import closeRoute from '../../../server/api/inventory/close.post'
 import startRoute from '../../../server/api/inventory/start.post'
-import createPurchaseRoute from '../../../server/api/purchases/create.post'
 import correctPurchaseRoute from '../../../server/api/purchases/items.patch'
+import createPurchaseRoute from '../../../layers/core/server/api/purchases/create.post'
 
 import { callRoute, type Route } from '../http'
 import { A, db } from './harness'
@@ -38,10 +38,9 @@ export const removeProduct = async (id: string) => {
   await db`delete from public.products where id = ${id}`
 }
 
-/** Registers a purchase through the legacy route and returns its id (the route only answers { ok: true }). */
+/** Registers a purchase through POST /api/purchases/create (registerPurchase since F5-T7) and returns its id. */
 export const buyThroughRoute = async (items: unknown[]) => {
-  const invoice = 'CHAR-' + crypto.randomUUID()
-  const r = await api('createPurchase', { invoice_no: invoice, items })
+  const r = await api('createPurchase', { invoice_no: 'CHAR-F1', items })
   if (r.status !== 200) throw new Error(JSON.stringify(r))
-  return String((await db`select id from public.purchases where invoice_no = ${invoice}`)[0]!.id)
+  return String(r.body.id)
 }

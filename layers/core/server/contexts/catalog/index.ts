@@ -13,3 +13,4 @@ export { findSimilarProducts, getConversions, getKitComponents } from './applica
 export { saveProduct } from './application/saveProduct'
 export type { SaveProductInput } from './application/saveProduct'
 export { makeCatalogPorts } from './infrastructure/catalogPorts'
+export { makeProductUnits } from './infrastructure/productUnits'

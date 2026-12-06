@@ -37,7 +37,7 @@ const status = async (handler, method, token) => {
 }
 
 const RESTRICTED = {
-  'purchases/create.post.ts': 'POST',
+  '../layers/core/server/api/purchases/create.post.ts': 'POST',
   'purchases/items.patch.ts': 'PATCH',
   // F3-T8: the catalog routes live in the core layer (defineApiHandler with products.edit).
   '../layers/core/server/api/products/catalog-upsert.post.ts': 'POST',

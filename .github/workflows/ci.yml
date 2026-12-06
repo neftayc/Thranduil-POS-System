@@ -41,10 +41,10 @@ jobs:
         run: |
           PW=$(openssl rand -hex 16)
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -qc "alter role app_backend password '$PW'"
-          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
           # db reset reinicia los servicios: esperar a que Auth responda antes de iniciar sesión en las pruebas.
           for i in $(seq 1 30); do curl -sf "$API_URL/auth/v1/health" -H "apikey: $ANON_KEY" >/dev/null && break; sleep 2; done
-          APP_ENV=local SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" \
+          APP_ENV=local SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE="$SERVICE_ROLE_KEY" \
             DATABASE_URL="postgresql://app_backend:$PW@127.0.0.1:54322/postgres" pnpm test:integration
 
   app:

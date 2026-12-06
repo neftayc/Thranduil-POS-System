@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!isOperationId(id)) throw createError({ statusCode: 404, statusMessage: 'Venta por confirmar no encontrada.' })
   const body = (await readBody(event)) || {}
-  const { desk } = getReviewDesk(event, reviewer.accessToken)
+  const { desk } = getReviewDesk(event, reviewer)
   try {
     return await desk.preview(id!, { lines: Array.isArray(body.lines) ? body.lines : [], payment_method: String(body.payment_method || '') })
   } catch (error) {

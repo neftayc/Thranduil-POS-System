@@ -4,7 +4,7 @@ import { getReviewDesk, requireReviewer, reviewHttpError, sellerNames } from '..
 // Ventas por confirmar left by the voice sales agent. ?filter=pending (default) | expired | all. Owner or manager.
 export default defineEventHandler(async (event) => {
   const reviewer = await requireReviewer(event)
-  const { desk, dryRun, ttlHours } = getReviewDesk(event, reviewer.accessToken)
+  const { desk, dryRun, ttlHours } = getReviewDesk(event, reviewer)
   try {
     const raw = String(getQuery(event).filter || 'pending')
     const filter = raw === 'expired' || raw === 'all' ? raw : 'pending'

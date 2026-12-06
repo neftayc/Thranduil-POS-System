@@ -468,6 +468,24 @@ Aplicar la regla de `fases/README.md`. Además:
   - `pnpm test:agent` está en verde;
   - un cambio de regla se ve **al momento** en la cotización escolar;
   - el repreciado del carrito usa una sola petición.
+- **Implementación (2026-12-05).**
+  - **Agente:** `server/modules/agent/infra/agentQuote.ts` (`makeAgentQuote`) cotiza con `pricing.resolvePrices` en lugar de la RPC.
+    - Sigue verificando cada precio dictado contra el oficial.
+    - Como el agente aún no tiene negocio en su sesión, usa el negocio de respaldo (`platform_config.fallback_tenant_id`), igual que hacía la RPC.
+    - El usuario es el vendedor (o el revisor en la mesa de revisión), porque las políticas RLS piden un miembro del negocio.
+    - `makeSupabaseAgentCatalog` ya no cotiza. `server/utils/agent.ts` y `agentReview.ts` añaden la cotización por petición, y `getReviewDesk` recibe al revisor completo.
+  - **Listas escolares:** `server/utils/schoolPricing.ts` (`priceSchoolItems`) pone en cada marca el precio que cobraría el POS: su unidad base, la cantidad del ítem, el grupo por defecto del negocio y el momento actual. Así el cálculo de las rutas no cambia.
+    - `all-lists-stock.get.ts` y `stock-analysis.get.ts` pasan a `defineApiHandler` (`products.view`).
+    - **Corrección de aislamiento:** estas rutas leían con el cliente de servicio las listas de **todos** los negocios. Ahora filtran por el negocio de la sesión.
+    - `pricing_unit_name` / `pricing_rule_id` (presentación preferida) siguen sin usarse: están vacías en el seed y no tienen pantalla. Usarlas queda para cuando la papelería sea un módulo vertical (Fase 8).
+    - `item-brands.ts` sigue mostrando `sale_price` como referencia en la edición de la lista; no valora nada.
+  - **POS** (`app/pages/sales.vue`): `refreshCartPricing` reprecia el carrito con **una** llamada a `resolve-batch`. Si el lote falla (por ejemplo, una línea con una unidad que el producto ya no tiene), cada línea se cotiza por separado, y solo esa cae al precio base. Al agregar o cambiar una línea se sigue usando `resolve-pricing`. Se quita el aviso de «función de precios no encontrada», que ya no aplica.
+  - **CI:** el trabajo de integración recibe `SUPABASE_SERVICE_ROLE` para probar las rutas escolares, y el de E2E recibe `DATABASE_URL` (corregido en T8).
+  - **Tests:**
+    - `tests/integration/pricing/agentQuote.test.ts`: la cotización del agente coincide con el SQL y conserva los errores de unidad;
+    - `tests/integration/pricing/schoolPricing.test.ts`: un ítem con una promoción vigente se valora al precio del POS para su cantidad, no a `sale_price`;
+    - `pnpm test` en verde, incluidos los 327 tests del agente y de rutas heredadas.
+  - **Criterio de «un cambio de regla se ve al momento»:** no hay caché. Cada cotización escolar consulta las reglas al calcular, como prueba `schoolPricing.test.ts`.
 
 ### F4-T10 — Activación gradual y limpieza
 - **Pasos:**
@@ -531,6 +549,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T9:** agente, listas escolares y POS sobre `pricing` (cotización del agente por dominio, valoración escolar al precio del POS y aislada por negocio, carrito en una sola petición). |
 | 2026-12-05 | **F4-T8:** rutas de precios con `defineApiHandler` sobre el dominio (`resolve-pricing` compatible, `resolve-batch` nueva, reglas en 3 archivos por tipo, catálogos y reglas). Se borran las 15 rutas antiguas. |
 | 2026-12-05 | **F4-T7:** prueba de paridad TS frente a SQL (matriz P1–P23, 40 escenarios aleatorios del seed, impuestos y redondeo de §3.3), obligatoria en CI hasta la Fase 6. |
 | 2026-12-05 | **F4-T6:** puertos, casos de uso (`resolvePrices`, `listPriceOptions`, `setBasePrice`, `saveRule`, `deleteRule`, `getRules`) y adaptadores Drizzle. El catálogo guarda el precio con `pricing.setBasePrice`. Coincide con el SQL en todo el seed y 20 líneas tardan menos de 150 ms. |

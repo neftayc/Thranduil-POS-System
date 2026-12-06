@@ -6,6 +6,7 @@ import { getAgentModes } from './agent'
 import { makeFileAgentStore } from '../modules/agent/infra/fileAgentStore'
 import { makeSupabaseAgentCatalog } from '../modules/agent/infra/supabaseAgentCatalog'
 import { makeSupabaseSaleExecutor } from '../modules/agent/infra/supabaseSaleExecutor'
+import { makeAgentQuote } from '../modules/agent/infra/agentQuote'
 import { memoizeByKey } from '../modules/agent/app/runtimeModes'
 import {
   makeReviewDesk, ReviewConflictError, ReviewInvalidError, ReviewNotFoundError, ReviewPendingError, type Reviewer
@@ -28,7 +29,7 @@ const catalogFor = memoizeByKey(() => makeSupabaseAgentCatalog())
  * Same store as the sales agent (dry-run keeps its own folder) and the same executor (create_sale),
  * but registering with the REVIEWER's token: a price ≠ list needs owner/manager in create_sale.
  */
-export const getReviewDesk = (event: H3Event, accessToken: string) => {
+export const getReviewDesk = (event: H3Event, { id, accessToken }: Reviewer & { accessToken: string }) => {
   const config = useRuntimeConfig(event)
   const { dryRun } = getAgentModes(event)
   const dir = String(config.posAgentStorageDir)
@@ -37,7 +38,7 @@ export const getReviewDesk = (event: H3Event, accessToken: string) => {
     ttlHours: Number(config.posAgentReviewTtlHours || 48),
     desk: makeReviewDesk({
       store: makeFileAgentStore(dryRun ? join(dir, 'dry-run') : dir),
-      catalog: catalogFor('review'),
+      catalog: { ...catalogFor('review'), quote: makeAgentQuote(id) },
       dryRun,
       reviewTtlMs: Number(config.posAgentReviewTtlHours || 48) * 60 * 60 * 1000,
       // In dry-run the desk never calls execute; this is a second barrier.

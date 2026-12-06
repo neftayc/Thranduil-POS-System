@@ -1,6 +1,7 @@
-import { defineEventHandler, getQuery, createError } from 'h3'
+import { getQuery, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
-import { requireAccessToken } from '../../utils/auth'
+import { defineApiHandler } from '../../../layers/core/server/shared/http/defineApiHandler'
+import { priceSchoolItems } from '../../utils/schoolPricing'
 
 type VariantType = 'default' | 'economic' | 'premium'
 const MISSING_ITEMS_TOLERANCE_PCT = 0.2
@@ -18,9 +19,9 @@ const calculateCompletableSetsWithTolerance = (
   return Math.max(0, sortedSets[allowedMissingItems] ?? 0)
 }
 
-export default defineEventHandler(async (event) => {
-  // S1: any verified session, before the admin client or any early return.
-  await requireAccessToken(event)
+// Any session of the business (checked before the admin client); lists and prices of that business only.
+export default defineApiHandler({ permission: 'products.view' }, async (ctx) => {
+  const { event, tenantId } = ctx
   const query = getQuery(event)
   if (!query.list_id) throw createError({ statusCode: 400, statusMessage: 'list_id requerido' })
 
@@ -41,10 +42,12 @@ export default defineEventHandler(async (event) => {
         )
       )
     `)
+    .eq('tenant_id', tenantId)
     .eq('id', query.list_id)
     .single()
 
   if (error || !listData) throw createError({ statusCode: 404, statusMessage: 'Lista no encontrada' })
+  await priceSchoolItems(ctx, listData.items || [])
 
   let total_price = { default: 0, economic: 0, premium: 0 }
   let completable_sets_arr = { default: [] as number[], economic: [] as number[], premium: [] as number[] }

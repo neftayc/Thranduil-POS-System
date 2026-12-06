@@ -7,7 +7,7 @@ export interface ValidationCatalog {
   getProduct(id: string): Promise<Product | null>
   paymentMethods(): Promise<Array<{ code: string; label: string }>>
   customerExists(id: string): Promise<boolean>
-  /** Official price via resolve_sale_item_pricing. */
+  /** Official price via pricing.resolvePrices (makeAgentQuote). */
   quote(product: Product, qty: number, unit: string | null, customerId: string | null): Promise<{
     unit_name: string; price: number; factor: number; currency: string
   }>

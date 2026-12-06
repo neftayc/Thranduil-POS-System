@@ -480,7 +480,7 @@ compartido (sesiones incluidas); no desplegar así.
 
 ```bash
 node scripts/agent-dry-run-e2e.mjs  # dry-run de punta a punta con mocks (sin base ni OpenAI)
-pnpm test:agent              # agente + sesiones de vendedor, con dobles; sin ventas reales
+pnpm test:unit               # incluye el agente y las sesiones de vendedor, con dobles; sin ventas reales
 node scripts/check-agent.mjs # POS en marcha: credencial, rechazo sin vendedor, inicio de vinculación
 ```
 

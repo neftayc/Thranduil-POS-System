@@ -493,6 +493,11 @@ Aplicar la regla de `fases/README.md`. Además:
   2. Borrar `server/modules/pricing/app/*` (solo reenvían) y el repositorio antiguo.
   3. **No** borrar `resolve_sale_item_pricing` ni `customer_group_for_sale`: van en la lista de limpieza de la Fase 6.
 - **Terminado cuando:** CI está en verde, la paridad está en verde y nada de TS llama a la RPC.
+- **Implementación (2026-12-05).** Sin activación gradual (§2.1).
+  - Se borran `server/modules/pricing/` (puertos, repositorio Supabase y los `app/*` que solo reenviaban), `server/modules/sales/app/resolvePricing.ts` y la lectura por RPC `resolvePricing` de `supabaseSalesRepository.ts` y su puerto.
+  - Ningún código TS llama a `resolve_sale_item_pricing`. Los comentarios del agente nombran ahora `pricing.resolvePrices`. La función SQL y `customer_group_for_sale` siguen, porque las usan `create_sale` y `create_sales_order` (limpieza de la Fase 6), y la paridad (T7) las vigila.
+  - Se retira el script `pnpm test:agent`, roto desde que sus archivos pasaron a Vitest; esos tests corren en `pnpm test` (proyecto `unit`). Se actualizan `AGENTS.md` y `docs/yachay-agent-api.md`.
+  - Se eliminan 72 avisos de ESLint del código heredado.
 
 ---
 
@@ -549,6 +554,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T10:** limpieza: se borran `server/modules/pricing/` y la lectura por RPC de ventas; nada de TS llama a `resolve_sale_item_pricing`; se retira `pnpm test:agent`. |
 | 2026-12-05 | **F4-T9:** agente, listas escolares y POS sobre `pricing` (cotización del agente por dominio, valoración escolar al precio del POS y aislada por negocio, carrito en una sola petición). |
 | 2026-12-05 | **F4-T8:** rutas de precios con `defineApiHandler` sobre el dominio (`resolve-pricing` compatible, `resolve-batch` nueva, reglas en 3 archivos por tipo, catálogos y reglas). Se borran las 15 rutas antiguas. |
 | 2026-12-05 | **F4-T7:** prueba de paridad TS frente a SQL (matriz P1–P23, 40 escenarios aleatorios del seed, impuestos y redondeo de §3.3), obligatoria en CI hasta la Fase 6. |

@@ -7,7 +7,8 @@ import {
   assertAvailable,
   assertStockItem,
   consumeFifo,
-  countDelta
+  countDelta,
+  crossesMinStock
 } from '../../../layers/core/server/contexts/inventory'
 import type { CostLayer } from '../../../layers/core/server/contexts/inventory'
 import { ConflictError, ValidationError } from '../../../layers/core/server/shared/domain/errors'
@@ -119,6 +120,15 @@ describe('inventory domain', () => {
       expect(countDelta(q('8'), q('10')).toString()).toBe('-2.000')
       expect(countDelta(q('10.75'), q('10.5')).toString()).toBe('0.250')
       expect(countDelta(q('3'), q('3')).isZero()).toBe(true)
+    })
+  })
+
+  describe('F5-T12: crossesMinStock', () => {
+    it('fires only when the stock goes from above the minimum to it or below', () => {
+      expect(crossesMinStock(q('6'), q('5'), q('5'))).toBe(true)
+      expect(crossesMinStock(q('6'), q('5.5'), q('5'))).toBe(false)
+      expect(crossesMinStock(q('4'), q('3'), q('5'))).toBe(false)
+      expect(crossesMinStock(q('4'), q('0'), q('0'))).toBe(false)
     })
   })
 })

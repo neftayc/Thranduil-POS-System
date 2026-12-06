@@ -1,6 +1,7 @@
 import { Quantity } from '../../../shared/domain/quantity'
 import { purchaseLayerConsumed } from '../domain/errors'
 import { applyInbound, applyOutbound, assertStockItem, consumeFifo, reverseInbound } from '../domain/stock'
+import { crossesMinStock } from '../domain/stockLow'
 import type { InventoryPorts, Issued, LayerWrite, LockedBalance, MovementWrite, PurchaseLayer } from './ports'
 
 // Internal building blocks of the inventory use cases (receiveIntoLayer, recordStockMovement and consumeFifo of §3.4).
@@ -21,7 +22,7 @@ export const receive = async (
 }
 
 /** Outbound: never below zero (INV3), consumes layers in FIFO order (INV5) and records the movement at the FIFO cost. */
-export const issue = async ({ repo }: InventoryPorts, balance: LockedBalance, locationId: string, qty: Quantity, ref: Ref): Promise<Issued> => {
+export const issue = async ({ repo, events }: InventoryPorts, balance: LockedBalance, locationId: string, qty: Quantity, ref: Ref): Promise<Issued> => {
   assertStockItem(balance.kind)
   const next = applyOutbound(balance, qty, balance.name)
   const layers = await repo.lockLayers(balance.productId, locationId)
@@ -31,8 +32,14 @@ export const issue = async ({ repo }: InventoryPorts, balance: LockedBalance, lo
     await repo.updateLayerRemaining(a.layerId, layer.qtyRemaining.minus(a.qty))
   }
   await repo.appendMovement({ ...ref, productId: balance.productId, locationId, qty: Quantity.zero().minus(qty, { allowNegative: true }), unitCost: issued.unitCost })
+  const before = balance.onHand
   Object.assign(balance, next)
   await repo.saveBalance(balance.productId, locationId, balance)
+  if (crossesMinStock(before, balance.onHand, balance.minStock)) {
+    await events.publish('StockLow', {
+      productId: balance.productId, locationId, onHand: balance.onHand.toNumericString(), minStock: balance.minStock.toNumericString()
+    })
+  }
   return issued
 }
 

@@ -19,7 +19,7 @@ describe.skipIf(!url)('stock transfers', () => {
   let [store, warehouse, product] = ['', '', '']
 
   const run = <T>(fn: (ports: TransferPorts) => Promise<T>) =>
-    uow.run({ tenantId: A, userId: OWNER }, (tx) => fn(makeTransferPorts(tx, A)))
+    uow.run({ tenantId: A, userId: OWNER }, (tx) => fn(makeTransferPorts(tx)))
   const transfer = (from: string, to: string, qty: string) => run((p) => transferStock(p, { productId: product, from, to, qty: Quantity.of(qty) }))
   /** INV1 and INV2 in one location, plus the value of its layers. */
   const at = async (location: string) => {

@@ -4,8 +4,8 @@ import { Quantity } from '../../shared/domain/quantity'
 import { defineApiHandler } from '../../shared/http/defineApiHandler'
 
 // Applies one count line with a relative delta, FIFO and decimals (F5-T9).
-export default defineApiHandler({ permission: 'inventory.apply', body: applyCountSchema }, async ({ body, tenantId, uow }) =>
-  uow.run((tx) => applyCount(makeCountPorts(tx, tenantId), {
+export default defineApiHandler({ permission: 'inventory.apply', body: applyCountSchema }, async ({ body, uow }) =>
+  uow.run((tx) => applyCount(makeCountPorts(tx), {
     sessionId: body.session_id,
     productId: body.product_id,
     counted: body.stock_final,

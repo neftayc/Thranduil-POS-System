@@ -47,6 +47,7 @@ describe.skipIf(!url)('inventory concurrency', () => {
   }
 
   afterAll(async () => {
+    await admin`delete from public.outbox_events where type = 'StockLow' and payload->>'productId' = any(${created})`
     await admin`delete from public.stock_reconciliation_log where product_id = any(${created}::uuid[])`
     for (const t of ['stock_movements', 'stock_cost_layers', 'inventory_balances']) {
       await admin.unsafe(`delete from public.${t} where product_id = any($1::uuid[])`, [created])
@@ -94,5 +95,18 @@ describe.skipIf(!url)('inventory concurrency', () => {
     await admin`select public.reconcile_stock()`
     await stockOut([id], '12')
     expect(await state(id)).toMatchObject({ balance: '3.000', movements: '3.000', layers: '3.000' })
+  })
+
+  it('F5-T12: an outbound that crosses minStock leaves exactly one StockLow; later outbounds below it do not repeat it', async () => {
+    const id = await product()
+    await stockIn(id, '10', '1')
+    await admin`update public.inventory_balances set min_stock = 5 where product_id = ${id}`
+    const events = async () => (await admin`select count(*)::int as n from public.outbox_events
+                                             where type = 'StockLow' and payload->>'productId' = ${id}`)[0]!.n
+    await stockOut([id], '4')
+    expect(await events()).toBe(0)
+    await stockOut([id], '2')
+    await stockOut([id], '1')
+    expect(await events()).toBe(1)
   })
 })

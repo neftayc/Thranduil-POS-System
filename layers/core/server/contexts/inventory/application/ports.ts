@@ -58,12 +58,15 @@ export interface InventoryRepository {
   saveBalance(productId: string, locationId: string, balance: StockBalance): Promise<void>
 }
 
+export type InventoryEvent = 'StockLow' | 'StockAdjusted' | 'StockTransferred'
+
 export interface InventoryPorts {
   repo: InventoryRepository
+  /** Publishes to the outbox in the same transaction, for the business of the unit of work. */
+  events: { publish(type: InventoryEvent, payload: Record<string, unknown>): Promise<void> }
 }
 
 export interface TransferPorts extends InventoryPorts {
-  events: { publish(type: 'StockTransferred', payload: Record<string, unknown>): Promise<void> }
   newId: () => string
 }
 
@@ -104,7 +107,6 @@ export interface CountRepository {
 
 export interface CountPorts extends InventoryPorts {
   counts: CountRepository
-  events: { publish(type: 'StockAdjusted', payload: Record<string, unknown>): Promise<void> }
   now: () => Date
 }
 

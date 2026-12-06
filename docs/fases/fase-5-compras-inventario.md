@@ -453,6 +453,11 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
 - **Objetivo:** aviso de stock bajo para otros módulos (notificaciones, reposición).
 - **Archivos:** `contexts/inventory/domain/stockLow.ts`, emisión dentro de las salidas.
 - **Terminado cuando:** una salida que cruza `minStock` deja exactamente un evento en el outbox, y una que ya estaba por debajo no lo repite.
+- **Implementado (2026-12-06):**
+  - `domain/stockLow.ts` (`crossesMinStock`): la salida lleva el stock desde arriba del mínimo hasta el mínimo o por debajo. Con mínimo 0 no avisa.
+  - `issue` publica `StockLow` con el saldo y el mínimo de esa ubicación.
+  - `InventoryPorts` trae un único publicador de eventos para el negocio de la transacción. Conteos y transferencias dejan de recibir `tenantId`.
+  - Tests: el caso unitario y el de `concurrency.test.ts`.
 
 ### F5-T13 — El catálogo deja de escribir stock
 - **Objetivo:** cumplir INV7. Coordinado con la Fase 3: si `saveProduct` ya no escribe stock, aquí solo se verifica.

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
+import { sql } from 'drizzle-orm'
+
 import { eventPublisher } from '../../../shared/infrastructure/outbox'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { CountPorts, InventoryPorts, ReservationPorts, TransferPorts } from '../application/ports'
@@ -7,14 +9,21 @@ import { makeDrizzleCountRepository } from './drizzleCountRepository'
 import { makeDrizzleInventoryRepository } from './drizzleInventoryRepository'
 import { makeDrizzleReservationRepository } from './drizzleReservationRepository'
 
-/** Ports of inventory on the request's transaction (inside `uow.run`). */
-export const makeInventoryPorts = (tx: Tx): InventoryPorts => ({ repo: makeDrizzleInventoryRepository(tx) })
+/** Ports of inventory on the request's transaction (inside `uow.run`); events go to the business of that transaction. */
+export const makeInventoryPorts = (tx: Tx): InventoryPorts => ({
+  repo: makeDrizzleInventoryRepository(tx),
+  events: {
+    async publish(type, payload) {
+      const [row] = await tx.execute<{ id: string }>(sql`select public.current_tenant() as id`)
+      await eventPublisher.publish(tx, { tenantId: row!.id, type, payload })
+    }
+  }
+})
 
-/** Inventory ports plus counts and events, for the count use cases. */
-export const makeCountPorts = (tx: Tx, tenantId: string): CountPorts => ({
+/** Inventory ports plus counts, for the count use cases. */
+export const makeCountPorts = (tx: Tx): CountPorts => ({
   ...makeInventoryPorts(tx),
   counts: makeDrizzleCountRepository(tx),
-  events: { publish: async (type, payload) => void (await eventPublisher.publish(tx, { tenantId, type, payload })) },
   now: () => new Date()
 })
 
@@ -24,9 +33,5 @@ export const makeReservationPorts = (tx: Tx): ReservationPorts => ({
   reservations: makeDrizzleReservationRepository(tx)
 })
 
-/** Inventory ports plus events, for transfers. */
-export const makeTransferPorts = (tx: Tx, tenantId: string): TransferPorts => ({
-  ...makeInventoryPorts(tx),
-  events: { publish: async (type, payload) => void (await eventPublisher.publish(tx, { tenantId, type, payload })) },
-  newId: randomUUID
-})
+/** Inventory ports plus ids, for transfers. */
+export const makeTransferPorts = (tx: Tx): TransferPorts => ({ ...makeInventoryPorts(tx), newId: randomUUID })

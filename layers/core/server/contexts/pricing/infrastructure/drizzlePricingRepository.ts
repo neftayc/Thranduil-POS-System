@@ -9,7 +9,8 @@ import {
   productPromotions,
   products,
   productWholesaleTiers,
-  tenantSettings
+  tenantSettings,
+  uomCatalog
 } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { PricingRepository, RuleWrite } from '../application/ports'
@@ -77,6 +78,22 @@ export const makeDrizzlePricingRepository = (tx: Tx): PricingRepository => {
   }
 
   return {
+    async catalogs() {
+      const retail = sql`(select pp.sale_price from public.product_prices pp where pp.product_id = ${products.id}
+        and pp.price_list = 'retail' and pp.is_current order by pp.valid_from desc, pp.created_at desc limit 1)`
+      const [productRows, units, groups] = await Promise.all([
+        tx.select({ id: products.id, sku: products.sku, name: products.name, unit: products.unit,
+          salePrice: sql<string>`coalesce(${retail}, ${products.salePrice}, 0)::text` })
+          .from(products).where(eq(products.tenantId, tenant)).orderBy(asc(products.name)),
+        tx.select({ code: uomCatalog.code, label: uomCatalog.label }).from(uomCatalog)
+          .where(and(eq(uomCatalog.tenantId, tenant), eq(uomCatalog.active, true))).orderBy(asc(uomCatalog.label)),
+        tx.select({ code: customerGroups.code, label: customerGroups.label }).from(customerGroups)
+          .where(and(eq(customerGroups.tenantId, tenant), eq(customerGroups.active, true)))
+          .orderBy(asc(customerGroups.sortOrder), asc(customerGroups.label))
+      ])
+      return { products: productRows, units, customerGroups: groups }
+    },
+
     async basePrices(productIds) {
       const ids = uuids(productIds)
       if (!ids.length) return new Map()

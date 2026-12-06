@@ -430,6 +430,27 @@ Aplicar la regla de `fases/README.md`. Además:
   4. La edición de reglas pasa directo al dominio, porque solo agrega validaciones (V2–V6).
   5. En `resolve-pricing`, ignorar `sale_at` enviado por el cliente salvo para el dueño (hoy el POS puede enviar cualquier fecha).
 - **Terminado cuando:** las pruebas de las rutas están en verde y la página de precios funciona con los mensajes de validación nuevos.
+- **Implementación (2026-12-05).** Sin interruptor (§2.1): las rutas llaman al dominio.
+  - **Rutas** en `layers/core/server/api/`, todas con `defineApiHandler`. Esquemas y traducción de nombres en `shared/schemas/pricing.ts`.
+    - `sales/resolve-pricing.post.ts`: mismo cuerpo y respuesta `{ pricing }` que usa el POS. Permiso `products.view` (cualquier sesión del negocio).
+    - `pricing/resolve-batch.post.ts` (nueva): `{ lines[], customer_id?, sale_at? }` → `{ pricing[] }` en el orden de las líneas, de 1 a 200 líneas.
+    - `pricing/catalogs.get.ts` y `pricing/rules.get.ts`: las mismas formas que leía la pantalla de precios. Permiso `pricing.edit`.
+    - Las 12 rutas de reglas pasan a 3 archivos con el tipo en la URL: `pricing/[kind].post.ts`, `pricing/[kind]/[id].patch.ts` y `pricing/[kind]/[id].delete.ts`. Los tipos son `presentation`, `wholesale`, `promotion` y `customer-group-price`, como antes; un tipo desconocido da 404. Permiso `pricing.edit`.
+    - Se borran las 15 rutas de `server/api/pricing/` y `server/api/sales/resolve-pricing.post.ts`. `server/modules/pricing/` y la lectura por RPC de ventas quedan sin uso hasta T10.
+  - **Cambios de comportamiento:**
+    - una unidad sin configurar en `resolve-pricing` da **400** con el mismo mensaje (antes 500);
+    - los importes de `pricing` salen como texto decimal (`"12.0000"`, `factor: "1"`), y se agrega `applied_rule_ids`. El POS ya los pasa por `round4`/`toNumber`;
+    - `sale_at` del cliente solo se respeta para el dueño; los demás reciben el precio de ahora;
+    - el PATCH de cualquier tipo de regla cambia solo los campos enviados y nunca cambia de producto. Antes solo el de presentación era parcial, y los otros ponían valores por defecto en los campos omitidos;
+    - crear o editar una regla aplica V1–V6, con mensajes «Regla de precio inválida: …», y guarda la unidad como código canónico;
+    - las reglas de cada tipo se listan por prioridad y luego la más nueva. Antes los tramos se ordenaban por cantidad mínima y las promociones por inicio.
+  - `tests/integration/pricing/routes.test.ts` (6 tests, con sesiones reales del seed):
+    - R1–R4 de `resolve-pricing` con los cambios de arriba (el dueño respeta `sale_at`, el cajero no);
+    - `resolve-batch` igual a las llamadas sueltas;
+    - permisos (el encargado recibe 403);
+    - alta, lectura, edición parcial y baja de una regla, más los errores 400 y 404.
+  - Reemplaza a `tests/characterization/pricing/resolvePricingRoute.test.ts`. `tests/characterization/http.ts` ahora acepta el usuario del seed y la consulta (`{ as, query }`).
+  - **Pendiente de verificar en el navegador:** la pantalla de precios con los mensajes nuevos. Se hace en T9, al cambiar los consumidores.
 
 ### F4-T9 — Cambiar los consumidores
 - **Archivos:**
@@ -510,6 +531,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T8:** rutas de precios con `defineApiHandler` sobre el dominio (`resolve-pricing` compatible, `resolve-batch` nueva, reglas en 3 archivos por tipo, catálogos y reglas). Se borran las 15 rutas antiguas. |
 | 2026-12-05 | **F4-T7:** prueba de paridad TS frente a SQL (matriz P1–P23, 40 escenarios aleatorios del seed, impuestos y redondeo de §3.3), obligatoria en CI hasta la Fase 6. |
 | 2026-12-05 | **F4-T6:** puertos, casos de uso (`resolvePrices`, `listPriceOptions`, `setBasePrice`, `saveRule`, `deleteRule`, `getRules`) y adaptadores Drizzle. El catálogo guarda el precio con `pricing.setBasePrice`. Coincide con el SQL en todo el seed y 20 líneas tardan menos de 150 ms. |
 | 2026-12-05 | **F4-T5:** dominio puro de precios (reglas y V1–V6, `resolvePrice`, grupo de cliente, ajuste manual e impuestos) con la matriz P1–P23, M, T y propiedades en verde. Precios como decimales exactos de 4 cifras; la unidad la resuelve `catalog.factorFor`. |

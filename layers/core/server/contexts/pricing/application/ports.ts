@@ -23,7 +23,15 @@ export type BasePrice = { amount: string | null; currency: string }
 /** A rule to create (id null) or edit; createdAt is set by the database. */
 export type RuleWrite = (PriceRule extends infer R ? (R extends PriceRule ? Omit<R, 'id' | 'createdAt'> : never) : never) & { id: string | null }
 
+/** Lists for the pricing screen: products with their base price (R3), active units and active customer groups. */
+export type PricingCatalogs = {
+  products: { id: string; sku: string | null; name: string; unit: string; salePrice: string }[]
+  units: { code: string; label: string }[]
+  customerGroups: { code: string; label: string }[]
+}
+
 export interface PricingRepository {
+  catalogs(): Promise<PricingCatalogs>
   basePrices(productIds: readonly string[]): Promise<Map<string, BasePrice>>
   /** Rules of these products. With `at`, only the active ones in force then (filtered in SQL). */
   rules(productIds: readonly string[], at: Date | null): Promise<PriceRule[]>

@@ -4,6 +4,9 @@ import type { PricingPorts, RuleWrite } from './ports'
 
 const ruleNotFound = () => new NotFoundError('Regla no encontrada')
 
+// Products, units and customer groups for the pricing screen.
+export const getCatalogs = ({ repo }: PricingPorts) => repo.catalogs()
+
 // Rules of a product, all of them (inactive and out of date included), for the pricing screen.
 export const getRules = ({ repo }: PricingPorts, productId: string) => repo.rules([productId], null)
 
@@ -23,6 +26,15 @@ export const saveRule = async ({ repo, units, events }: PricingPorts, input: Rul
   const id = await repo.saveRule(rule)
   await events.publish('PriceRuleChanged', { kind: rule.kind, productId, ruleId: id, action: existing ? 'updated' : 'created' })
   return { id }
+}
+
+// Edits only the fields given (undefined keeps the current value), then saves like saveRule. The product never changes.
+export const updateRule = async (ports: PricingPorts, kind: RuleKind, id: string, changes: Partial<RuleWrite>) => {
+  const existing = await ports.repo.findRule(kind, id)
+  if (!existing) throw ruleNotFound()
+  const given = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
+  const { createdAt: _createdAt, ...current } = existing
+  return saveRule(ports, { ...current, ...given, id, kind, productId: existing.productId } as RuleWrite)
 }
 
 export const deleteRule = async ({ repo, events }: PricingPorts, kind: RuleKind, id: string) => {

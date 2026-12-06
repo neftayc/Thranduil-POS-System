@@ -1110,8 +1110,8 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("stock_cost_layers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("stock_cost_layers_qty_in_check", sql`qty_in >= (0)::numeric`),
 	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
+	check("stock_cost_layers_qty_in_check", sql`qty_in >= (0)::numeric`),
 	check("stock_cost_layers_qty_remaining_check", sql`qty_remaining >= (0)::numeric`),
 	check("stock_cost_layers_source_check", sql`source = ANY (ARRAY['purchase'::text, 'adjustment'::text, 'return'::text, 'transfer'::text, 'reconciliation'::text, 'auto-balance'::text])`),
 ]);
@@ -1497,6 +1497,31 @@ export const kitComponents = pgTable("kit_components", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	check("kit_components_qty_check", sql`qty > (0)::numeric`),
 	check("kit_components_check", sql`kit_id <> component_id`),
+]);
+
+export const stockReconciliationLog = pgTable("stock_reconciliation_log", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	id: bigint({ mode: "number" }).generatedAlwaysAsIdentity({ name: "stock_reconciliation_log_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	tenantId: uuid("tenant_id").notNull(),
+	productId: uuid("product_id").notNull(),
+	locationId: uuid("location_id").notNull(),
+	balance: numeric({ precision: 12, scale:  3 }),
+	productStock: numeric("product_stock", { precision: 12, scale:  3 }),
+	movements: numeric({ precision: 12, scale:  3 }).notNull(),
+	layers: numeric({ precision: 12, scale:  3 }).notNull(),
+	action: text().notNull(),
+	qty: numeric({ precision: 12, scale:  3 }),
+	unitCost: numeric("unit_cost", { precision: 12, scale:  4 }),
+	movementId: uuid("movement_id"),
+	layerId: uuid("layer_id"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "stock_reconciliation_log_tenant_id_fkey"
+		}).onDelete("cascade"),
+	check("stock_reconciliation_log_action_check", sql`action = ANY (ARRAY['movement'::text, 'layer_in'::text, 'layer_out'::text, 'negative_balance'::text, 'product_copy'::text])`),
 ]);
 
 export const products = pgTable("products", {

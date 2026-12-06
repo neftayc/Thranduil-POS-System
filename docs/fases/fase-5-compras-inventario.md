@@ -316,6 +316,12 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
 - **Archivos:** `supabase/migrations/<ts>_stock_reconciliation.sql`; tabla `stock_reconciliation_log`.
 - **Pasos:** ensayo completo en local con copia de producción, luego en producción con respaldo previo.
 - **Terminado cuando:** el control de §5.3 cuadra en producción y el log registra cada corrección.
+- **Implementado (2026-12-05):** `20261206035025_stock_reconciliation.sql` crea `stock_reconciliation_log` (RLS sin políticas: solo el dueño de la base) y `reconcile_stock()`. **Aplicar la migración no concilia nada**: la función se ejecuta a mano, con la tienda cerrada, tras aprobar el informe de T2 y respaldar (D44).
+  - La verdad es el saldo. Los movimientos y lotes se corrigen por (negocio, producto, ubicación), con los tratamientos de §5.1: movimiento `reconciliation`; lote al último costo de compra o al promedio (D41); los lotes sobrantes se agotan en orden FIFO.
+  - Un saldo negativo no se toca y queda registrado para un conteo físico. La diferencia con `products.stock_on_hand` solo se registra.
+  - Es idempotente: una segunda ejecución solo vuelve a encontrar lo que no puede corregir.
+  - Ensayo: `tests/integration/inventory/reconciliation.test.ts`. En el seed local no hay nada que conciliar (T2).
+  - El criterio «cuadra en producción» pasa a la publicación (§2.1).
 
 ### F5-T5 — Dominio de inventario (puro)
 - **Objetivo:** entidades y reglas de §3 sin infraestructura.

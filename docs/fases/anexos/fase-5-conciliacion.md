@@ -21,8 +21,8 @@ El descuadre real solo se conoce con datos de producción. Necesita permiso del 
 |---|---|---|
 | `producto ≠ saldo` | Vale `inventory_balances` | Pendiente |
 | `lotes < saldo` | Lote `reconciliation` por la diferencia, al costo de D41 | Pendiente |
-| `lotes > saldo` | Agotar la diferencia en los lotes, del más nuevo al más antiguo | Pendiente |
+| `lotes > saldo` | Agotar la diferencia en los lotes, en orden FIFO | Pendiente |
 | `movimientos ≠ saldo` | Movimiento `reconciliation` por la diferencia | Pendiente |
 | `fraccionado` truncado por el conteo (I2) | Revisar con el dueño; puede requerir un conteo físico | Pendiente |
 
-F5-T4 construye y ensaya la migración en local. La que se aplica en producción espera esta aprobación (§5.2).
+F5-T4 deja la función `reconcile_stock()` y su registro; se ejecuta a mano en producción solo tras esta aprobación y el respaldo (§5.2).

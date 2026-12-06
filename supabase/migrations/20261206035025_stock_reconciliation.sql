@@ -29,7 +29,10 @@ create table public.stock_reconciliation_log (
   created_at timestamptz not null default now()
 );
 alter table public.stock_reconciliation_log enable row level security;
--- Sin políticas: solo el dueño de la base (migraciones y respaldo) lo lee.
+-- Sin políticas permisivas: solo el dueño de la base (migraciones y respaldo) lo lee. tenant_guard como en toda tabla con negocio.
+create policy tenant_guard on public.stock_reconciliation_log as restrictive for all to authenticated, app_backend
+  using (tenant_id = public.current_tenant() and public.can_access_tenant())
+  with check (tenant_id = public.current_tenant() and public.can_access_tenant());
 
 create function public.reconcile_stock() returns setof public.stock_reconciliation_log
 language plpgsql security definer set search_path = public as $$

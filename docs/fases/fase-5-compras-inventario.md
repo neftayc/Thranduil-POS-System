@@ -287,6 +287,7 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
 - **Archivos:** `scripts/stock-reconciliation-report.mjs` (solo lectura), `docs/fases/anexos/fase-5-conciliacion.md`.
 - **Pasos:** ejecutar la consulta sobre una copia local, clasificar por caso, estimar el impacto en valor (`diferencia × costo`) y presentarlo al dueño.
 - **Terminado cuando:** el dueño aprobó el tratamiento de cada caso, o pidió un conteo físico.
+- **Implementado (2026-12-05):** la consulta es `scripts/audit/stock-reconciliation.sql` y no `.mjs`: es SQL de solo lectura, igual que la auditoría de F4-T2. En el seed local devuelve 0 filas. El [informe](anexos/fase-5-conciliacion.md) deja la ejecución en producción y la aprobación del dueño para la publicación (§2.1).
 
 ### F5-T3 — Migración de esquema (aditiva)
 - **Objetivo:** preparar las tablas sin romper las RPC heredadas.

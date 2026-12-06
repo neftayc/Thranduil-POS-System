@@ -39,7 +39,7 @@ const presentation = (unit: string, priceUom: string, over: Partial<RuleScope> =
   ({ ...scope(over), kind: 'presentation', unit, priceUom })
 const tier = (minQtyBase: string, unitPriceBase: string): PriceRule => ({ ...scope(), kind: 'wholesale', minQtyBase, unitPriceBase })
 const promo = (promoType: Promotion['promoType'], value: string, over: Partial<Promotion> = {}): PriceRule =>
-  ({ ...scope(), kind: 'promotion', startsAt: at(-1), unit: null, promoType, value, minQtyBase: '1', ...over })
+  ({ ...scope(), kind: 'promotion', name: 'promo', startsAt: at(-1), unit: null, promoType, value, minQtyBase: '1', ...over })
 
 // The composition T6 wires: catalog resolves the unit (R1), then the pure function prices it.
 const price = (

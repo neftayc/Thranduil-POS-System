@@ -38,7 +38,7 @@ const newSku = async ({ repo, skuSuffix }: CatalogPorts, name: string) => {
 
 // GuardarProducto (upsert_product_catalog): creates or edits a product of the business. Without id, an existing SKU
 // edits that product (C4). An empty SKU is generated on creation and kept on edit; no category keeps the previous one
-// (C8). The retail price and the stock/cost override go through the temporary legacy ports.
+// (C8). The retail price goes to pricing; the stock/cost override through a temporary legacy port.
 export const saveProduct = async (ports: CatalogPorts, input: SaveProductInput) => {
   const { repo } = ports
   const data = productData(input, new UnitCatalog(await repo.units()))

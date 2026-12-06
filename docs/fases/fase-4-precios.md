@@ -378,6 +378,25 @@ Aplicar la regla de `fases/README.md`. Además:
   2. Las consultas filtran por `active` y vigencia en SQL, y la decisión final se toma en la función pura.
   3. `setBasePrice` escribe el historial y la copia derivada `products.sale_price`.
 - **Terminado cuando:** hay tests de integración en verde y `resolvePrices` de 20 líneas responde en < 150 ms en local.
+- **Implementación (2026-12-05).**
+  - **Puertos** (`application/ports.ts`), menos que los planeados:
+    - `PricingRepository`: reglas, precio base, grupos y ajustes del negocio. Reúne los repositorios de reglas, precio base, grupos y ajustes, porque comparten transacción y negocio.
+    - `UnitsPort`: unidades de los productos del lote. Su adaptador aplica `UnitCatalog` y `factorFor` del catálogo (por su `index.ts`) y lee unidades y presentaciones en tres consultas. Solo lee; las tablas siguen siendo del catálogo.
+    - `PricingEvents` (outbox) y `now` (reloj). La transacción la da `uow` en la ruta, como en el catálogo.
+  - **Casos de uso:**
+    - `resolvePrices({ lines, customerId?, at? })`: una consulta por tipo de regla para todo el lote, con `active` y vigencia filtrados en SQL; la decisión final la toma `resolvePrice` (T5). Un producto ajeno o inexistente da «Producto no encontrado».
+    - **No hay un `resolvePrice` de aplicación (cambio respecto a §3.7):** un precio suelto es `resolvePrices` con una línea, y así no choca con la función pura del mismo nombre.
+    - `listPriceOptions`: una opción por unidad (la base primero) con su precio para una unidad.
+    - `setBasePrice`: historial `retail` en PEN solo si el precio cambió, con evento `BasePriceChanged`, y siempre la copia en `products.sale_price`.
+    - `saveRule` (crear con `id` nulo o editar), `deleteRule` y `getRules`. **`createRule`/`updateRule` se unen en `saveRule` (cambio respecto a §3.7).** La unidad se guarda como código canónico (`Cajas` → `caja`), se aplican V1–V6, una edición no cambia de producto y cada cambio publica `PriceRuleChanged` (`created`/`updated`/`deleted`).
+    - `getCatalogs` pasa a T8 con su ruta, porque solo junta listas para la pantalla.
+  - **Catálogo:** `LegacyBasePricePort` pasa a llamarse `BasePricePort` y su adaptador llama a `pricing.setBasePrice`. Se borra `legacy/legacyBasePrice.ts`. Guardar un producto ahora publica también `BasePriceChanged` cuando el precio cambia.
+  - **Fechas con milisegundos:** las reglas creadas en el mismo milisegundo empatan en `createdAt`, mientras que el SQL desempata con microsegundos. T7 lo vigila.
+  - `tests/integration/pricing/drizzlePricing.test.ts` (7 tests):
+    - `resolvePrices` coincide con `resolve_sale_item_pricing` en los 30 productos del seed, en cada unidad, con cantidades 1, 12 y 50 y con o sin cliente;
+    - 20 líneas en menos de 150 ms, después de una llamada de calentamiento;
+    - productos y unidades inválidos; opciones por unidad; historial y evento de `setBasePrice`;
+    - alta, validación, edición y baja de reglas; aislamiento de las reglas del negocio B.
 
 ### F4-T7 — Prueba de paridad en CI (hasta la Fase 6)
 - **Objetivo:** mientras `create_sale` use la función SQL, el POS (TS) y la venta registrada (SQL) deben dar el mismo precio.
@@ -481,6 +500,7 @@ Playwright:
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-05 | **F4-T6:** puertos, casos de uso (`resolvePrices`, `listPriceOptions`, `setBasePrice`, `saveRule`, `deleteRule`, `getRules`) y adaptadores Drizzle. El catálogo guarda el precio con `pricing.setBasePrice`. Coincide con el SQL en todo el seed y 20 líneas tardan menos de 150 ms. |
 | 2026-12-05 | **F4-T5:** dominio puro de precios (reglas y V1–V6, `resolvePrice`, grupo de cliente, ajuste manual e impuestos) con la matriz P1–P23, M, T y propiedades en verde. Precios como decimales exactos de 4 cifras; la unidad la resuelve `catalog.factorFor`. |
 | 2026-12-05 | **F4-T4:** caracterización P1–P23 contra `resolve_sale_item_pricing` (datos en una transacción revertida, no en el seed) y R1–R4 de la ruta `resolve-pricing`; M y T pasan a T5. |
 | 2026-12-05 | **F4-T3:** `products.tax_category` (desde `taxable`) y `tenant_settings.default_customer_group` (sin FK), con su vuelta atrás y tests. |

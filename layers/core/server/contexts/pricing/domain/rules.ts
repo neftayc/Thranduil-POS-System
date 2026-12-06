@@ -20,6 +20,7 @@ export type PresentationPrice = RuleScope & { kind: 'presentation'; unit: string
 export type WholesaleTier = RuleScope & { kind: 'wholesale'; minQtyBase: string; unitPriceBase: string }
 export type Promotion = RuleScope & {
   kind: 'promotion'
+  name: string
   startsAt: Date
   unit: string | null
   promoType: 'percent' | 'fixed_price_uom'

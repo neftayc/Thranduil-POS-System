@@ -456,8 +456,6 @@ const createProductWithBrand = async () => {
         p_active: true,
         p_sale_price: 0,
         p_min_stock: Number(quoteDetail.value?.min_required_units || 0),
-        p_stock_on_hand: 0,
-        p_avg_cost: Number(item.cost_unit || 0) > 0 ? Number(item.cost_unit || 0) : null,
         p_currency: 'PEN'
       }
     })

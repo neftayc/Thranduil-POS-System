@@ -1,6 +1,6 @@
 # Fase 4 — Precios e impuestos
 
-> **Estado:** Validada (2026-12-05) · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Terminada en desarrollo (2026-12-05) · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:** [`../arquitectura.md`](../arquitectura.md) — D2, D3, D9, D13, D35, D38, D45; §5.1 (contexto `pricing`), §6, §18.1.
 > Las referencias `archivo:línea` de §3.0 son del 2026-11-18; las vigentes están en §2.1 (F4-T1).
 

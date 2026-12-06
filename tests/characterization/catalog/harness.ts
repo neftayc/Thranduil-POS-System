@@ -42,7 +42,11 @@ export const upsert = async (payload: Record<string, unknown>) => {
 export const trackCategory = (name: string) => createdCategories.add(name)
 
 export const cleanup = async () => {
-  await db`delete from public.products where id = any(${[...createdProducts]}::uuid[])`
+  const ids = [...createdProducts]
+  // The opening stock (F5-T13) leaves movements and layers.
+  await db`delete from public.stock_movements where product_id = any(${ids}::uuid[])`
+  await db`delete from public.stock_cost_layers where product_id = any(${ids}::uuid[])`
+  await db`delete from public.products where id = any(${ids}::uuid[])`
   await db`delete from public.product_categories where tenant_id = ${A} and name = any(${[...createdCategories]})`
   createdProducts.clear()
   createdCategories.clear()

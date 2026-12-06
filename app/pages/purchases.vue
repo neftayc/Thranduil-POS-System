@@ -19,6 +19,8 @@ const showDetails = ref(false);
 const selectedPurchase = ref<any>(null);
 const editingDetails = ref(false);
 const savingDetails = ref(false);
+// One id per purchase being registered: a retry or double click returns the same purchase (F5-T7).
+const requestId = ref(crypto.randomUUID());
 const detailDraftItems = ref<any[]>([]);
 const detailSearch = ref("");
 
@@ -449,8 +451,10 @@ const submitPurchase = async () => {
         supplier_id: supplierId.value,
         invoice_no: invoiceNo.value || null,
         items: cleaned,
+        client_request_id: requestId.value,
       },
     });
+    requestId.value = crypto.randomUUID();
 
     message.value = "Compra registrada correctamente.";
     invoiceNo.value = "";

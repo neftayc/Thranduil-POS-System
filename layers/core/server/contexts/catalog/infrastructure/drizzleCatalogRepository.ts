@@ -131,7 +131,7 @@ export const makeDrizzleCatalogRepository = (tx: Tx): CatalogRepository => {
       }
     },
 
-    // Tables instead of the product_catalog view: stock and cost from the balance, price from the product's copy.
+    // Tables instead of the product_catalog view: stock and cost from the main balance, price from the product's copy.
     async findByName(name) {
       const rows = await tx
         .select({
@@ -146,7 +146,9 @@ export const makeDrizzleCatalogRepository = (tx: Tx): CatalogRepository => {
           salePrice: products.salePrice
         })
         .from(products)
-        .leftJoin(inventoryBalances, eq(inventoryBalances.productId, products.id))
+        // The balance of the main location (F5-T11: a product can have one per location).
+        .leftJoin(inventoryBalances, and(eq(inventoryBalances.productId, products.id),
+          eq(inventoryBalances.locationId, sql`public.default_location_id(${products.tenantId})`)))
         .where(and(eq(products.tenantId, tenant), sql`lower(${products.name}) = lower(${name})`))
         .orderBy(desc(products.active))
         .limit(100)

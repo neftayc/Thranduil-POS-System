@@ -16,9 +16,8 @@ describe.skipIf(!enabled)('characterization: verify-brand', () => {
   })
 
   it('B2: same name ignoring case and exactly the same brand; the match carries stock, cost and price', async () => {
-    const id = await create({ p_sku: 'CHAR-B2', p_name: 'Caracterización B2', p_brand: 'Faber', p_sale_price: 3.5 })
+    const id = await create({ p_sku: 'CHAR-B2', p_name: 'Caracterización B2', p_brand: 'Faber', p_sale_price: 3.5, p_initial_stock: 4, p_initial_cost: '1.25' })
     await create({ p_sku: 'CHAR-B2-X', p_name: 'Caracterización B2', p_brand: 'faber' })
-    await upsert({ p_id: id, p_sku: 'CHAR-B2', p_name: 'Caracterización B2', p_brand: 'Faber', p_sale_price: 3.5, p_stock_on_hand: 4, p_avg_cost: 1.25 })
     const res = await verify({ name: ' caracterización b2 ', brand: 'Faber ' })
     expect(res.status).toBe(200)
     const { match, ...rest } = res.body as { match: Record<string, unknown> }

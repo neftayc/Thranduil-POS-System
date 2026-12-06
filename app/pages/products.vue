@@ -202,14 +202,9 @@ const upsertCatalogProduct = async (payload: any) => {
       p_active: payload.active !== false,
       p_sale_price: Number(payload.sale_price || 0),
       p_min_stock: Number(payload.min_stock || 0),
-      p_stock_on_hand:
-        payload.stock_on_hand === null || payload.stock_on_hand === undefined
-          ? null
-          : Number(payload.stock_on_hand || 0),
-      p_avg_cost:
-        payload.avg_cost === null || payload.avg_cost === undefined
-          ? null
-          : Number(payload.avg_cost || 0),
+      // Only a new product takes an opening stock (it enters as an adjustment); the server ignores it on edits.
+      p_initial_stock: payload.id ? null : String(payload.stock_on_hand || 0),
+      p_initial_cost: payload.id ? null : String(payload.avg_cost || 0),
       p_currency: "PEN",
     },
   });
@@ -1374,23 +1369,28 @@ onMounted(loadProducts);
                   </p>
                 </div>
                 <div>
-                  <label class="ui-label">Stock actual (inventario)</label>
+                  <label class="ui-label">{{ isEditing ? "Stock actual" : "Stock inicial" }}</label>
                   <input
                     v-model.number="form.stock_on_hand"
                     class="ui-input"
                     type="number"
                     min="0"
                     step="1"
+                    :disabled="isEditing"
                   />
+                  <p v-if="isEditing" class="mt-1 text-xs text-slate-400">
+                    El stock se corrige con un conteo de inventario.
+                  </p>
                 </div>
                 <div>
-                  <label class="ui-label">Costo promedio actual (S/)</label>
+                  <label class="ui-label">{{ isEditing ? "Costo promedio actual (S/)" : "Costo unitario inicial (S/)" }}</label>
                   <input
                     v-model.number="form.avg_cost"
                     class="ui-input"
                     type="number"
                     min="0"
                     step="0.0001"
+                    :disabled="isEditing"
                   />
                 </div>
                 <div>

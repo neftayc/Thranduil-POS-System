@@ -50,7 +50,9 @@ export const applyCount = async (ports: CountPorts, input: ApplyCountInput) => {
   // A retried request finds its own line applied: it answers that line instead of moving the stock twice.
   const applied = await ports.counts.appliedLine(session.id, input.productId)
   const same = (value: unknown, q: Quantity) => Quantity.of(String(value)).equals(q)
-  if (applied && same(applied.system_qty_at_count, system) && same(applied.counted, input.counted) && same(applied.non_sellable, input.nonSellable)) {
+  // Without the stock seen when counting, the stock now already includes the first application: it cannot be compared.
+  if (applied && (!input.systemQtyAtCount || same(applied.system_qty_at_count, system)) &&
+    same(applied.counted, input.counted) && same(applied.non_sellable, input.nonSellable)) {
     return { ok: true as const, changed: false, item: applied }
   }
   const delta = countDelta(input.counted, system)

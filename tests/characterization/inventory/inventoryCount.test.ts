@@ -70,6 +70,8 @@ describe.skipIf(!enabled)('inventory count', () => {
   it('a retried line returns the applied line without moving the stock again', async () => {
     expect((await apply({ stock_final: 21, system_qty_at_count: 21, non_sellable: 3 })).body)
       .toMatchObject({ changed: false, item: { non_sellable: '3.000' } })
+    // Also without system_qty_at_count: the applied line is kept as it was.
+    expect((await apply({ stock_final: 21, non_sellable: 3 })).body).toMatchObject({ changed: false, item: { system_qty_at_count: '21.000' } })
     expect(await state()).toEqual({ balance: '18.000', layers: '18.000', movements: '18.000' })
   })
 

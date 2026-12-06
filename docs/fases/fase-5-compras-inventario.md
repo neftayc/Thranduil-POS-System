@@ -522,6 +522,10 @@ Se resuelven antes del PR de la fase. El supervisor revisa una sola vez, al cerr
    - El reintento de la corrección ya estaba cubierto. El test de venta frente a corrección queda para la Fase 6, cuando la venta pase al dominio.
    - T9 tampoco repite un ajuste: el reintento de una línea de conteo responde la línea aplicada.
 
+**Observaciones del PR (2026-12-06):**
+- Resuelto: un reintento sin `system_qty_at_count` ya no sobrescribe la línea aplicada.
+- Abierto: la transferencia recalcula el promedio en destino una vez por lote, con un redondeo por paso. Falta un test que lo compare con una sola pasada.
+
 **Menores (abiertos al cerrar la fase; ya resueltos: `receive` e `issue` en el glosario e INV4 pospuesto a la Fase 6):**
 7. **T1.**
    - P10 no discrimina el redondeo por línea: usar tres líneas de 0,004, que dan 0,00 frente a 0,01.

@@ -167,7 +167,7 @@ export const makeSupabaseInventoryRepository = (accessToken: string): InventoryR
             min_stock: minStock,
             updated_at: now
           },
-          { onConflict: 'product_id' }
+          { onConflict: 'tenant_id,product_id,location_id' }
         )
 
       if (balanceError) throw createError({ statusCode: 500, statusMessage: balanceError.message })

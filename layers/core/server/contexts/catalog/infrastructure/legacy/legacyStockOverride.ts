@@ -14,9 +14,9 @@ export const makeLegacyStockOverride = (tx: Tx): LegacyStockOverridePort => ({
     const min = minStock.toNumericString()
     const stock = stockOnHand?.toNumericString()
     await tx.insert(inventoryBalances)
-      .values({ productId, stockOnHand: stock ?? '0', avgCost: avgCost ?? '0', minStock: min })
+      .values({ productId, locationId: sql`public.default_location_id(${tenant})`, stockOnHand: stock ?? '0', avgCost: avgCost ?? '0', minStock: min })
       .onConflictDoUpdate({
-        target: inventoryBalances.productId,
+        target: [inventoryBalances.tenantId, inventoryBalances.productId, inventoryBalances.locationId],
         set: { minStock: min, updatedAt: sql`now()`, ...(stock && { stockOnHand: stock }), ...(avgCost && { avgCost }) }
       })
     await tx.update(products)

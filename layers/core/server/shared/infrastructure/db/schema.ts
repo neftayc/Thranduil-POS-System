@@ -3,10 +3,19 @@
 import { authUsers } from "drizzle-orm/supabase"
 import { pgSchema as authPgSchema, uuid as authUuid } from "drizzle-orm/pg-core"
 const authSessions = authPgSchema("auth").table("sessions", { id: authUuid("id").primaryKey() })
-import { pgTable, index, foreignKey, pgPolicy, check, uuid, jsonb, timestamp, text, boolean, integer, numeric, uniqueIndex, bigint, char, vector, smallint, pgView } from "drizzle-orm/pg-core"
+import { pgTable, pgPolicy, text, jsonb, timestamp, index, foreignKey, check, uuid, boolean, integer, numeric, uniqueIndex, char, bigint, vector, smallint, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
+
+export const imageCache = pgTable("image_cache", {
+	hash: text().notNull(),
+	responseJson: jsonb("response_json").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
+}, (table) => [
+	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+]);
 
 export const comboWorkspaces = pgTable("combo_workspaces", {
 	userId: uuid("user_id").notNull(),
@@ -84,25 +93,6 @@ export const customers = pgTable("customers", {
 	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
-export const institutions = pgTable("institutions", {
-	id: uuid().defaultRandom().notNull(),
-	name: text().notNull(),
-	shortName: text("short_name"),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("institutions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "institutions_tenant_fk"
-		}),
-	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
 export const inventoryBalances = pgTable("inventory_balances", {
 	productId: uuid("product_id").notNull(),
 	stockOnHand: numeric("stock_on_hand", { precision: 12, scale:  3 }).default('0').notNull(),
@@ -110,6 +100,7 @@ export const inventoryBalances = pgTable("inventory_balances", {
 	minStock: numeric("min_stock", { precision: 12, scale:  3 }).default('0').notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	locationId: uuid("location_id").notNull(),
 }, (table) => [
 	index("inventory_balances_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
@@ -122,9 +113,57 @@ export const inventoryBalances = pgTable("inventory_balances", {
 			foreignColumns: [products.id, products.tenantId],
 			name: "inventory_balances_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "inventory_balances_location_fkey"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("inventory_balances_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+]);
+
+export const inventoryCountSessions = pgTable("inventory_count_sessions", {
+	id: uuid().defaultRandom().notNull(),
+	code: text().notNull(),
+	status: text().default('open').notNull(),
+	notes: text(),
+	openedAt: timestamp("opened_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	closedAt: timestamp("closed_at", { withTimezone: true, mode: 'string' }),
+	createdBy: uuid("created_by"),
+	closedBy: uuid("closed_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	locationId: uuid("location_id").notNull(),
+}, (table) => [
+	index("idx_inventory_count_sessions_status").using("btree", table.status.asc().nullsLast().op("text_ops"), table.openedAt.desc().nullsFirst().op("text_ops")),
+	uniqueIndex("inventory_count_sessions_one_open_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.locationId.asc().nullsLast().op("uuid_ops")).where(sql`(status = 'open'::text)`),
+	index("inventory_count_sessions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.closedBy],
+			foreignColumns: [authUsers.id],
+			name: "inventory_count_sessions_closed_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.createdBy],
+			foreignColumns: [authUsers.id],
+			name: "inventory_count_sessions_created_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "inventory_count_sessions_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "inventory_count_sessions_location_fkey"
+		}),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("inventory_count_sessions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	check("inventory_count_sessions_status_check", sql`status = ANY (ARRAY['open'::text, 'closed'::text])`),
 ]);
 
 export const inventoryCountItems = pgTable("inventory_count_items", {
@@ -145,6 +184,8 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	systemQtyAtCount: numeric("system_qty_at_count", { precision: 12, scale:  3 }),
+	countedAt: timestamp("counted_at", { withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("idx_inventory_count_items_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
 	index("idx_inventory_count_items_session").using("btree", table.sessionId.asc().nullsLast().op("uuid_ops")),
@@ -174,40 +215,84 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 	pgPolicy("inventory_count_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
-export const inventoryCountSessions = pgTable("inventory_count_sessions", {
+export const productCategories = pgTable("product_categories", {
 	id: uuid().defaultRandom().notNull(),
 	code: text().notNull(),
-	status: text().default('open').notNull(),
-	notes: text(),
-	openedAt: timestamp("opened_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	closedAt: timestamp("closed_at", { withTimezone: true, mode: 'string' }),
-	createdBy: uuid("created_by"),
-	closedBy: uuid("closed_by"),
+	name: text().notNull(),
+	active: boolean().default(true).notNull(),
+	sortOrder: integer("sort_order").default(100).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("idx_inventory_count_sessions_status").using("btree", table.status.asc().nullsLast().op("text_ops"), table.openedAt.desc().nullsFirst().op("timestamptz_ops")),
-	index("inventory_count_sessions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("idx_product_categories_active_sort").using("btree", table.active.asc().nullsLast().op("int4_ops"), table.sortOrder.asc().nullsLast().op("bool_ops"), table.name.asc().nullsLast().op("text_ops")),
+	index("product_categories_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.closedBy],
-			foreignColumns: [authUsers.id],
-			name: "inventory_count_sessions_closed_by_fkey"
-		}).onDelete("set null"),
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_categories_tenant_fk"
+		}),
+	pgPolicy("product_categories_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
+	pgPolicy("product_categories_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
+	pgPolicy("product_categories_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("product_categories_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+]);
+
+export const productPrices = pgTable("product_prices", {
+	id: uuid().defaultRandom().notNull(),
+	productId: uuid("product_id").notNull(),
+	priceList: text("price_list").default('retail').notNull(),
+	regularPrice: numeric("regular_price", { precision: 12, scale:  2 }).default('0').notNull(),
+	salePrice: numeric("sale_price", { precision: 12, scale:  2 }).default('0').notNull(),
+	currency: char({ length: 3 }).default('PEN').notNull(),
+	validFrom: timestamp("valid_from", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	validTo: timestamp("valid_to", { withTimezone: true, mode: 'string' }),
+	isCurrent: boolean("is_current").default(true).notNull(),
+	createdBy: uuid("created_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_product_prices_lookup").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.priceList.asc().nullsLast().op("bpchar_ops"), table.currency.asc().nullsLast().op("bpchar_ops"), table.isCurrent.asc().nullsLast().op("bpchar_ops")),
+	index("product_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.createdBy],
 			foreignColumns: [authUsers.id],
-			name: "inventory_count_sessions_created_by_fkey"
+			name: "product_prices_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "inventory_count_sessions_tenant_fk"
+			name: "product_prices_tenant_fk"
 		}),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_prices_product_id_fkey"
+		}).onDelete("cascade"),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("inventory_count_sessions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("inventory_count_sessions_status_check", sql`status = ANY (ARRAY['open'::text, 'closed'::text])`),
+	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+]);
+
+export const institutions = pgTable("institutions", {
+	id: uuid().defaultRandom().notNull(),
+	name: text().notNull(),
+	shortName: text("short_name"),
+	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("institutions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "institutions_tenant_fk"
+		}),
+	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
 export const productUnitConversions = pgTable("product_unit_conversions", {
@@ -237,6 +322,86 @@ export const productUnitConversions = pgTable("product_unit_conversions", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("product_unit_conversions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("product_unit_conversions_factor_to_base_check", sql`factor_to_base > (0)::numeric`),
+]);
+
+export const matchCache = pgTable("match_cache", {
+	hash: text().notNull(),
+	responseJson: jsonb("response_json").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("match_cache_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "match_cache_tenant_fk"
+		}),
+	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
+export const paymentMethodCatalog = pgTable("payment_method_catalog", {
+	code: text().notNull(),
+	label: text().notNull(),
+	active: boolean().default(true).notNull(),
+	sortOrder: integer("sort_order").default(100).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("payment_method_catalog_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "payment_method_catalog_tenant_fk"
+		}),
+	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
+	pgPolicy("payment_method_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
+	pgPolicy("payment_method_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+]);
+
+export const purchases = pgTable("purchases", {
+	id: uuid().defaultRandom().notNull(),
+	supplierId: uuid("supplier_id"),
+	invoiceNo: text("invoice_no"),
+	purchaseDate: timestamp("purchase_date", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	totalCost: numeric("total_cost", { precision: 12, scale:  2 }).default('0').notNull(),
+	createdBy: uuid("created_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	locationId: uuid("location_id").notNull(),
+	clientRequestId: uuid("client_request_id"),
+	status: text().default('registered').notNull(),
+}, (table) => [
+	index("purchases_date_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.purchaseDate.asc().nullsLast().op("uuid_ops")),
+	index("purchases_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.createdBy],
+			foreignColumns: [authUsers.id],
+			name: "purchases_created_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "purchases_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.supplierId, table.tenantId],
+			foreignColumns: [suppliers.id, suppliers.tenantId],
+			name: "purchases_supplier_id_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "purchases_location_fkey"
+		}),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("purchases_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	check("purchases_status_check", sql`status = 'registered'::text`),
 ]);
 
 export const purchaseItems = pgTable("purchase_items", {
@@ -274,54 +439,6 @@ export const purchaseItems = pgTable("purchase_items", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-]);
-
-export const purchases = pgTable("purchases", {
-	id: uuid().defaultRandom().notNull(),
-	supplierId: uuid("supplier_id"),
-	invoiceNo: text("invoice_no"),
-	purchaseDate: timestamp("purchase_date", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	totalCost: numeric("total_cost", { precision: 12, scale:  2 }).default('0').notNull(),
-	createdBy: uuid("created_by"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("purchases_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.createdBy],
-			foreignColumns: [authUsers.id],
-			name: "purchases_created_by_fkey"
-		}).onDelete("set null"),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "purchases_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.supplierId, table.tenantId],
-			foreignColumns: [suppliers.id, suppliers.tenantId],
-			name: "purchases_supplier_id_fkey"
-		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("purchases_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-]);
-
-export const matchCache = pgTable("match_cache", {
-	hash: text().notNull(),
-	responseJson: jsonb("response_json").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("match_cache_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "match_cache_tenant_fk"
-		}),
-	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
 export const saleItems = pgTable("sale_items", {
@@ -365,28 +482,6 @@ export const saleItems = pgTable("sale_items", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("sale_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-]);
-
-export const paymentMethodCatalog = pgTable("payment_method_catalog", {
-	code: text().notNull(),
-	label: text().notNull(),
-	active: boolean().default(true).notNull(),
-	sortOrder: integer("sort_order").default(100).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("payment_method_catalog_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "payment_method_catalog_tenant_fk"
-		}),
-	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
-	pgPolicy("payment_method_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("payment_method_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 ]);
 
 export const sales = pgTable("sales", {
@@ -433,29 +528,320 @@ export const sales = pgTable("sales", {
 	pgPolicy("sales_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
-export const productCategories = pgTable("product_categories", {
+export const productCustomerGroupPrices = pgTable("product_customer_group_prices", {
 	id: uuid().defaultRandom().notNull(),
-	code: text().notNull(),
-	name: text().notNull(),
+	productId: uuid("product_id").notNull(),
+	customerGroup: text("customer_group"),
+	unitPriceBase: numeric("unit_price_base", { precision: 12, scale:  4 }).notNull(),
+	currency: char({ length: 3 }).default('PEN').notNull(),
+	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
+	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
+	priority: integer().default(100).notNull(),
 	active: boolean().default(true).notNull(),
-	sortOrder: integer("sort_order").default(100).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("idx_product_categories_active_sort").using("btree", table.active.asc().nullsLast().op("int4_ops"), table.sortOrder.asc().nullsLast().op("bool_ops"), table.name.asc().nullsLast().op("text_ops")),
-	index("product_categories_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("idx_product_customer_group_prices_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
+	index("product_customer_group_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "product_categories_tenant_fk"
+			name: "product_customer_group_prices_tenant_fk"
 		}),
-	pgPolicy("product_categories_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
-	pgPolicy("product_categories_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("product_categories_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	foreignKey({
+			columns: [table.customerGroup, table.tenantId],
+			foreignColumns: [customerGroups.code, customerGroups.tenantId],
+			name: "product_customer_group_prices_customer_group_fkey"
+		}).onUpdate("cascade"),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_customer_group_prices_product_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("product_customer_group_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("product_categories_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("product_customer_group_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	check("product_customer_group_prices_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
+]);
+
+export const productPresentationPrices = pgTable("product_presentation_prices", {
+	id: uuid().defaultRandom().notNull(),
+	productId: uuid("product_id").notNull(),
+	unitName: text("unit_name").notNull(),
+	customerGroup: text("customer_group"),
+	priceUom: numeric("price_uom", { precision: 12, scale:  4 }).notNull(),
+	currency: char({ length: 3 }).default('PEN').notNull(),
+	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
+	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
+	priority: integer().default(100).notNull(),
+	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_product_presentation_prices_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.unitName.asc().nullsLast().op("bool_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
+	index("product_presentation_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_presentation_prices_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.customerGroup, table.tenantId],
+			foreignColumns: [customerGroups.code, customerGroups.tenantId],
+			name: "product_presentation_prices_customer_group_fkey"
+		}).onUpdate("cascade"),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_presentation_prices_product_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.unitName, table.tenantId],
+			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
+			name: "product_presentation_prices_unit_name_fkey"
+		}).onUpdate("cascade"),
+	pgPolicy("product_presentation_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("product_presentation_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	check("product_presentation_prices_price_uom_check", sql`price_uom >= (0)::numeric`),
+]);
+
+export const productPromotions = pgTable("product_promotions", {
+	id: uuid().defaultRandom().notNull(),
+	name: text().notNull(),
+	productId: uuid("product_id").notNull(),
+	unitName: text("unit_name"),
+	customerGroup: text("customer_group"),
+	promoType: text("promo_type").notNull(),
+	promoValue: numeric("promo_value", { precision: 12, scale:  4 }).notNull(),
+	minQtyBase: numeric("min_qty_base", { precision: 12, scale:  3 }).default('1').notNull(),
+	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }).notNull(),
+	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
+	priority: integer().default(100).notNull(),
+	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_product_promotions_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.unitName.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
+	index("product_promotions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_promotions_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.customerGroup, table.tenantId],
+			foreignColumns: [customerGroups.code, customerGroups.tenantId],
+			name: "product_promotions_customer_group_fkey"
+		}).onUpdate("cascade"),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_promotions_product_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.unitName, table.tenantId],
+			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
+			name: "product_promotions_unit_name_fkey"
+		}).onUpdate("cascade"),
+	pgPolicy("product_promotions_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
+	pgPolicy("product_promotions_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	check("product_promotions_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
+	check("product_promotions_promo_type_check", sql`promo_type = ANY (ARRAY['percent'::text, 'fixed_price_uom'::text])`),
+	check("product_promotions_promo_value_check", sql`promo_value > (0)::numeric`),
+]);
+
+export const schoolListItems = pgTable("school_list_items", {
+	id: uuid().defaultRandom().notNull(),
+	listId: uuid("list_id").notNull(),
+	itemDescription: text("item_description").notNull(),
+	qty: integer().default(1).notNull(),
+	notes: text(),
+	sortOrder: integer("sort_order").default(0).notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("school_list_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_list_items_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.listId, table.tenantId],
+			foreignColumns: [schoolLists.id, schoolLists.tenantId],
+			name: "school_list_items_list_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
+export const productSearchSynonyms = pgTable("product_search_synonyms", {
+	id: uuid().defaultRandom().notNull(),
+	productId: uuid("product_id").notNull(),
+	phrase: text().notNull(),
+	phraseNorm: text("phrase_norm").generatedAlwaysAs(sql`search_normalize(phrase)`),
+	source: text().default('manual').notNull(),
+	hits: integer().default(0).notNull(),
+	active: boolean().default(true).notNull(),
+	createdBy: uuid("created_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_product_search_synonyms_phrase").using("btree", table.phraseNorm.asc().nullsLast().op("text_ops")).where(sql`active`),
+	index("product_search_synonyms_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_search_synonyms_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_search_synonyms_product_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("product_search_synonyms_read", { as: "permissive", for: "select", to: ["authenticated"], using: sql`true` }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	check("product_search_synonyms_phrase_check", sql`(char_length(TRIM(BOTH FROM phrase)) >= 2) AND (char_length(TRIM(BOTH FROM phrase)) <= 200)`),
+	check("product_search_synonyms_source_check", sql`source = ANY (ARRAY['manual'::text, 'sale_review'::text, 'import'::text])`),
+]);
+
+export const schoolLists = pgTable("school_lists", {
+	id: uuid().defaultRandom().notNull(),
+	institutionId: uuid("institution_id").notNull(),
+	gradeId: uuid("grade_id").notNull(),
+	sectionId: uuid("section_id").notNull(),
+	year: integer().default(sql`EXTRACT(year FROM now())`).notNull(),
+	active: boolean().default(true).notNull(),
+	notes: text(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("school_lists_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_lists_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.gradeId, table.tenantId],
+			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
+			name: "school_lists_grade_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.institutionId, table.tenantId],
+			foreignColumns: [institutions.id, institutions.tenantId],
+			name: "school_lists_institution_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.sectionId, table.tenantId],
+			foreignColumns: [schoolSections.id, schoolSections.tenantId],
+			name: "school_lists_section_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Service role can do all on school_lists", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
+export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
+	id: uuid().defaultRandom().notNull(),
+	productId: uuid("product_id").notNull(),
+	customerGroup: text("customer_group"),
+	minQtyBase: numeric("min_qty_base", { precision: 12, scale:  3 }).notNull(),
+	unitPriceBase: numeric("unit_price_base", { precision: 12, scale:  4 }).notNull(),
+	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
+	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
+	priority: integer().default(100).notNull(),
+	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_product_wholesale_tiers_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.minQtyBase.desc().nullsFirst().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
+	index("product_wholesale_tiers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_wholesale_tiers_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.customerGroup, table.tenantId],
+			foreignColumns: [customerGroups.code, customerGroups.tenantId],
+			name: "product_wholesale_tiers_customer_group_fkey"
+		}).onUpdate("cascade"),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_wholesale_tiers_product_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
+	pgPolicy("product_wholesale_tiers_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	check("product_wholesale_tiers_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
+	check("product_wholesale_tiers_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
+]);
+
+export const saleCostAllocations = pgTable("sale_cost_allocations", {
+	id: uuid().defaultRandom().notNull(),
+	saleId: uuid("sale_id").notNull(),
+	saleItemId: uuid("sale_item_id").notNull(),
+	productId: uuid("product_id").notNull(),
+	layerId: uuid("layer_id").notNull(),
+	qty: numeric({ precision: 12, scale:  3 }).notNull(),
+	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }).notNull(),
+	totalCost: numeric("total_cost", { precision: 12, scale:  4 }).default('0').notNull(),
+	createdBy: uuid("created_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_sale_cost_allocations_sale").using("btree", table.saleId.asc().nullsLast().op("uuid_ops")),
+	index("idx_sale_cost_allocations_sale_item").using("btree", table.saleItemId.asc().nullsLast().op("uuid_ops")),
+	index("sale_cost_allocations_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.createdBy],
+			foreignColumns: [authUsers.id],
+			name: "sale_cost_allocations_created_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "sale_cost_allocations_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.layerId, table.tenantId],
+			foreignColumns: [stockCostLayers.id, stockCostLayers.tenantId],
+			name: "sale_cost_allocations_layer_id_fkey"
+		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "sale_cost_allocations_product_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.saleId, table.tenantId],
+			foreignColumns: [sales.id, sales.tenantId],
+			name: "sale_cost_allocations_sale_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.saleItemId, table.tenantId],
+			foreignColumns: [saleItems.id, saleItems.tenantId],
+			name: "sale_cost_allocations_sale_item_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("sale_cost_allocations_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	check("sale_cost_allocations_cost_unit_check", sql`cost_unit >= (0)::numeric`),
+	check("sale_cost_allocations_qty_check", sql`qty > (0)::numeric`),
 ]);
 
 export const salesOrderItems = pgTable("sales_order_items", {
@@ -602,68 +988,6 @@ export const schoolListItemBrands = pgTable("school_list_item_brands", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
-export const schoolListItems = pgTable("school_list_items", {
-	id: uuid().defaultRandom().notNull(),
-	listId: uuid("list_id").notNull(),
-	itemDescription: text("item_description").notNull(),
-	qty: integer().default(1).notNull(),
-	notes: text(),
-	sortOrder: integer("sort_order").default(0).notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_list_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_list_items_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.listId, table.tenantId],
-			foreignColumns: [schoolLists.id, schoolLists.tenantId],
-			name: "school_list_items_list_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const schoolLists = pgTable("school_lists", {
-	id: uuid().defaultRandom().notNull(),
-	institutionId: uuid("institution_id").notNull(),
-	gradeId: uuid("grade_id").notNull(),
-	sectionId: uuid("section_id").notNull(),
-	year: integer().default(sql`EXTRACT(year FROM now())`).notNull(),
-	active: boolean().default(true).notNull(),
-	notes: text(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_lists_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_lists_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.gradeId, table.tenantId],
-			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
-			name: "school_lists_grade_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.institutionId, table.tenantId],
-			foreignColumns: [institutions.id, institutions.tenantId],
-			name: "school_lists_institution_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.sectionId, table.tenantId],
-			foreignColumns: [schoolSections.id, schoolSections.tenantId],
-			name: "school_lists_section_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_lists", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
 export const schoolSections = pgTable("school_sections", {
 	id: uuid().defaultRandom().notNull(),
 	gradeId: uuid("grade_id").notNull(),
@@ -687,6 +1011,49 @@ export const schoolSections = pgTable("school_sections", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
+export const stockMovements = pgTable("stock_movements", {
+	id: uuid().defaultRandom().notNull(),
+	productId: uuid("product_id").notNull(),
+	movementType: text("movement_type").notNull(),
+	qty: numeric({ precision: 12, scale:  3 }).notNull(),
+	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }),
+	refTable: text("ref_table"),
+	refId: uuid("ref_id"),
+	createdBy: uuid("created_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	locationId: uuid("location_id").notNull(),
+}, (table) => [
+	index("idx_stock_movements_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
+	index("stock_movements_key_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.productId.asc().nullsLast().op("uuid_ops"), table.locationId.asc().nullsLast().op("uuid_ops")),
+	index("stock_movements_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("stock_movements_type_date_idx").using("btree", table.tenantId.asc().nullsLast().op("timestamptz_ops"), table.movementType.asc().nullsLast().op("text_ops"), table.createdAt.asc().nullsLast().op("text_ops")),
+	foreignKey({
+			columns: [table.createdBy],
+			foreignColumns: [authUsers.id],
+			name: "stock_movements_created_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "stock_movements_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "stock_movements_product_id_fkey"
+		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "stock_movements_location_fkey"
+		}),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("stock_movements_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	check("stock_movements_movement_type_check", sql`movement_type = ANY (ARRAY['purchase'::text, 'purchase_correction'::text, 'sale'::text, 'sale_void'::text, 'return'::text, 'adjustment_in'::text, 'adjustment_out'::text, 'transfer_out'::text, 'transfer_in'::text, 'reconciliation'::text, 'adjust'::text])`),
+]);
+
 export const stockCostLayers = pgTable("stock_cost_layers", {
 	id: uuid().defaultRandom().notNull(),
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
@@ -704,9 +1071,11 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	locationId: uuid("location_id").notNull(),
 }, (table) => [
-	index("idx_stock_cost_layers_product_fifo").using("btree", table.productId.asc().nullsLast().op("int8_ops"), table.layerDate.asc().nullsLast().op("timestamptz_ops"), table.fifoOrder.asc().nullsLast().op("timestamptz_ops")),
+	index("idx_stock_cost_layers_product_fifo").using("btree", table.productId.asc().nullsLast().op("int8_ops"), table.layerDate.asc().nullsLast().op("timestamptz_ops"), table.fifoOrder.asc().nullsLast().op("int8_ops")),
 	index("idx_stock_cost_layers_purchase").using("btree", table.purchaseId.asc().nullsLast().op("uuid_ops")),
+	index("stock_cost_layers_key_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.productId.asc().nullsLast().op("uuid_ops"), table.locationId.asc().nullsLast().op("uuid_ops")),
 	index("stock_cost_layers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.createdBy],
@@ -733,47 +1102,18 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 			foreignColumns: [purchaseItems.id, purchaseItems.tenantId],
 			name: "stock_cost_layers_purchase_item_id_fkey"
 		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "stock_cost_layers_location_fkey"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("stock_cost_layers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("stock_cost_layers_qty_in_check", sql`qty_in >= (0)::numeric`),
+	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("stock_cost_layers_qty_remaining_check", sql`qty_remaining >= (0)::numeric`),
-]);
-
-export const stockMovements = pgTable("stock_movements", {
-	id: uuid().defaultRandom().notNull(),
-	productId: uuid("product_id").notNull(),
-	movementType: text("movement_type").notNull(),
-	qty: numeric({ precision: 12, scale:  3 }).notNull(),
-	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }),
-	refTable: text("ref_table"),
-	refId: uuid("ref_id"),
-	createdBy: uuid("created_by"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_stock_movements_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
-	index("stock_movements_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.createdBy],
-			foreignColumns: [authUsers.id],
-			name: "stock_movements_created_by_fkey"
-		}).onDelete("set null"),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "stock_movements_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "stock_movements_product_id_fkey"
-		}).onDelete("restrict"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("stock_movements_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("stock_movements_movement_type_check", sql`movement_type = ANY (ARRAY['purchase'::text, 'sale'::text, 'adjust'::text])`),
+	check("stock_cost_layers_source_check", sql`source = ANY (ARRAY['purchase'::text, 'adjustment'::text, 'return'::text, 'transfer'::text, 'reconciliation'::text, 'auto-balance'::text])`),
 ]);
 
 export const supplierQuoteItems = pgTable("supplier_quote_items", {
@@ -935,181 +1275,6 @@ export const outboxDeliveries = pgTable("outbox_deliveries", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 ]);
 
-export const imageCache = pgTable("image_cache", {
-	hash: text().notNull(),
-	responseJson: jsonb("response_json").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
-}, (table) => [
-	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-]);
-
-export const productPrices = pgTable("product_prices", {
-	id: uuid().defaultRandom().notNull(),
-	productId: uuid("product_id").notNull(),
-	priceList: text("price_list").default('retail').notNull(),
-	regularPrice: numeric("regular_price", { precision: 12, scale:  2 }).default('0').notNull(),
-	salePrice: numeric("sale_price", { precision: 12, scale:  2 }).default('0').notNull(),
-	currency: char({ length: 3 }).default('PEN').notNull(),
-	validFrom: timestamp("valid_from", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	validTo: timestamp("valid_to", { withTimezone: true, mode: 'string' }),
-	isCurrent: boolean("is_current").default(true).notNull(),
-	createdBy: uuid("created_by"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_product_prices_lookup").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.priceList.asc().nullsLast().op("bpchar_ops"), table.currency.asc().nullsLast().op("bpchar_ops"), table.isCurrent.asc().nullsLast().op("bpchar_ops")),
-	index("product_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.createdBy],
-			foreignColumns: [authUsers.id],
-			name: "product_prices_created_by_fkey"
-		}).onDelete("set null"),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_prices_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_prices_product_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-]);
-
-export const productCustomerGroupPrices = pgTable("product_customer_group_prices", {
-	id: uuid().defaultRandom().notNull(),
-	productId: uuid("product_id").notNull(),
-	customerGroup: text("customer_group"),
-	unitPriceBase: numeric("unit_price_base", { precision: 12, scale:  4 }).notNull(),
-	currency: char({ length: 3 }).default('PEN').notNull(),
-	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
-	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
-	priority: integer().default(100).notNull(),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_product_customer_group_prices_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
-	index("product_customer_group_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_customer_group_prices_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.customerGroup, table.tenantId],
-			foreignColumns: [customerGroups.code, customerGroups.tenantId],
-			name: "product_customer_group_prices_customer_group_fkey"
-		}).onUpdate("cascade"),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_customer_group_prices_product_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("product_customer_group_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("product_customer_group_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	check("product_customer_group_prices_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
-]);
-
-export const productPresentationPrices = pgTable("product_presentation_prices", {
-	id: uuid().defaultRandom().notNull(),
-	productId: uuid("product_id").notNull(),
-	unitName: text("unit_name").notNull(),
-	customerGroup: text("customer_group"),
-	priceUom: numeric("price_uom", { precision: 12, scale:  4 }).notNull(),
-	currency: char({ length: 3 }).default('PEN').notNull(),
-	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
-	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
-	priority: integer().default(100).notNull(),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_product_presentation_prices_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.unitName.asc().nullsLast().op("bool_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
-	index("product_presentation_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_presentation_prices_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.customerGroup, table.tenantId],
-			foreignColumns: [customerGroups.code, customerGroups.tenantId],
-			name: "product_presentation_prices_customer_group_fkey"
-		}).onUpdate("cascade"),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_presentation_prices_product_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.unitName, table.tenantId],
-			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
-			name: "product_presentation_prices_unit_name_fkey"
-		}).onUpdate("cascade"),
-	pgPolicy("product_presentation_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("product_presentation_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	check("product_presentation_prices_price_uom_check", sql`price_uom >= (0)::numeric`),
-]);
-
-export const productPromotions = pgTable("product_promotions", {
-	id: uuid().defaultRandom().notNull(),
-	name: text().notNull(),
-	productId: uuid("product_id").notNull(),
-	unitName: text("unit_name"),
-	customerGroup: text("customer_group"),
-	promoType: text("promo_type").notNull(),
-	promoValue: numeric("promo_value", { precision: 12, scale:  4 }).notNull(),
-	minQtyBase: numeric("min_qty_base", { precision: 12, scale:  3 }).default('1').notNull(),
-	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }).notNull(),
-	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
-	priority: integer().default(100).notNull(),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_product_promotions_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.unitName.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
-	index("product_promotions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_promotions_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.customerGroup, table.tenantId],
-			foreignColumns: [customerGroups.code, customerGroups.tenantId],
-			name: "product_promotions_customer_group_fkey"
-		}).onUpdate("cascade"),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_promotions_product_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.unitName, table.tenantId],
-			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
-			name: "product_promotions_unit_name_fkey"
-		}).onUpdate("cascade"),
-	pgPolicy("product_promotions_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
-	pgPolicy("product_promotions_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("product_promotions_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
-	check("product_promotions_promo_type_check", sql`promo_type = ANY (ARRAY['percent'::text, 'fixed_price_uom'::text])`),
-	check("product_promotions_promo_value_check", sql`promo_value > (0)::numeric`),
-]);
-
 export const productSearchIndex = pgTable("product_search_index", {
 	productId: uuid("product_id").notNull(),
 	document: text().notNull(),
@@ -1137,213 +1302,6 @@ export const productSearchIndex = pgTable("product_search_index", {
 		}).onDelete("cascade"),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const productSearchSynonyms = pgTable("product_search_synonyms", {
-	id: uuid().defaultRandom().notNull(),
-	productId: uuid("product_id").notNull(),
-	phrase: text().notNull(),
-	phraseNorm: text("phrase_norm").generatedAlwaysAs(sql`search_normalize(phrase)`),
-	source: text().default('manual').notNull(),
-	hits: integer().default(0).notNull(),
-	active: boolean().default(true).notNull(),
-	createdBy: uuid("created_by"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_product_search_synonyms_phrase").using("btree", table.phraseNorm.asc().nullsLast().op("text_ops")).where(sql`active`),
-	index("product_search_synonyms_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_search_synonyms_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_search_synonyms_product_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("product_search_synonyms_read", { as: "permissive", for: "select", to: ["authenticated"], using: sql`true` }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("product_search_synonyms_phrase_check", sql`(char_length(TRIM(BOTH FROM phrase)) >= 2) AND (char_length(TRIM(BOTH FROM phrase)) <= 200)`),
-	check("product_search_synonyms_source_check", sql`source = ANY (ARRAY['manual'::text, 'sale_review'::text, 'import'::text])`),
-]);
-
-export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
-	id: uuid().defaultRandom().notNull(),
-	productId: uuid("product_id").notNull(),
-	customerGroup: text("customer_group"),
-	minQtyBase: numeric("min_qty_base", { precision: 12, scale:  3 }).notNull(),
-	unitPriceBase: numeric("unit_price_base", { precision: 12, scale:  4 }).notNull(),
-	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
-	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
-	priority: integer().default(100).notNull(),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_product_wholesale_tiers_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.minQtyBase.desc().nullsFirst().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
-	index("product_wholesale_tiers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_wholesale_tiers_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.customerGroup, table.tenantId],
-			foreignColumns: [customerGroups.code, customerGroups.tenantId],
-			name: "product_wholesale_tiers_customer_group_fkey"
-		}).onUpdate("cascade"),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_wholesale_tiers_product_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
-	pgPolicy("product_wholesale_tiers_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("product_wholesale_tiers_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
-	check("product_wholesale_tiers_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
-]);
-
-export const saleCostAllocations = pgTable("sale_cost_allocations", {
-	id: uuid().defaultRandom().notNull(),
-	saleId: uuid("sale_id").notNull(),
-	saleItemId: uuid("sale_item_id").notNull(),
-	productId: uuid("product_id").notNull(),
-	layerId: uuid("layer_id").notNull(),
-	qty: numeric({ precision: 12, scale:  3 }).notNull(),
-	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }).notNull(),
-	totalCost: numeric("total_cost", { precision: 12, scale:  4 }).default('0').notNull(),
-	createdBy: uuid("created_by"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_sale_cost_allocations_sale").using("btree", table.saleId.asc().nullsLast().op("uuid_ops")),
-	index("idx_sale_cost_allocations_sale_item").using("btree", table.saleItemId.asc().nullsLast().op("uuid_ops")),
-	index("sale_cost_allocations_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.createdBy],
-			foreignColumns: [authUsers.id],
-			name: "sale_cost_allocations_created_by_fkey"
-		}).onDelete("set null"),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "sale_cost_allocations_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.layerId, table.tenantId],
-			foreignColumns: [stockCostLayers.id, stockCostLayers.tenantId],
-			name: "sale_cost_allocations_layer_id_fkey"
-		}).onDelete("restrict"),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "sale_cost_allocations_product_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.saleId, table.tenantId],
-			foreignColumns: [sales.id, sales.tenantId],
-			name: "sale_cost_allocations_sale_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.saleItemId, table.tenantId],
-			foreignColumns: [saleItems.id, saleItems.tenantId],
-			name: "sale_cost_allocations_sale_item_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("sale_cost_allocations_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("sale_cost_allocations_cost_unit_check", sql`cost_unit >= (0)::numeric`),
-	check("sale_cost_allocations_qty_check", sql`qty > (0)::numeric`),
-]);
-
-export const sessionTenants = pgTable("session_tenants", {
-	sessionId: uuid("session_id").notNull(),
-	userId: uuid("user_id").notNull(),
-	tenantId: uuid("tenant_id").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).notNull(),
-}, (table) => [
-	index("session_tenants_membership_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.userId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.sessionId],
-			foreignColumns: [authSessions.id],
-			name: "session_tenants_session_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.userId, table.tenantId],
-			foreignColumns: [memberships.tenantId, memberships.userId],
-			name: "session_tenants_tenant_id_user_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("session_tenants_own", { as: "permissive", for: "all", to: ["authenticated"], using: sql`((user_id = auth.uid()) AND (session_id = (NULLIF((auth.jwt() ->> 'session_id'::text), ''::text))::uuid))`, withCheck: sql`((user_id = auth.uid()) AND (session_id = (NULLIF((auth.jwt() ->> 'session_id'::text), ''::text))::uuid) AND (EXISTS ( SELECT 1
-   FROM (memberships m
-     JOIN tenants t ON ((t.id = m.tenant_id)))
-  WHERE ((m.tenant_id = session_tenants.tenant_id) AND (m.user_id = auth.uid()) AND m.active AND (t.status = 'active'::text)))))`  }),
-]);
-
-export const profiles = pgTable("profiles", {
-	id: uuid().notNull(),
-	fullName: text("full_name"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.id],
-			foreignColumns: [authUsers.id],
-			name: "profiles_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("profiles_select", { as: "permissive", for: "select", to: ["authenticated"] }),
-]);
-
-export const products = pgTable("products", {
-	id: uuid().defaultRandom().notNull(),
-	sku: text(),
-	name: text().notNull(),
-	unit: text().default('unidad').notNull(),
-	salePrice: numeric("sale_price", { precision: 12, scale:  2 }).default('0').notNull(),
-	stockOnHand: numeric("stock_on_hand", { precision: 12, scale:  3 }).default('0').notNull(),
-	avgCost: numeric("avg_cost", { precision: 12, scale:  4 }).default('0').notNull(),
-	minStock: numeric("min_stock", { precision: 12, scale:  3 }).default('0').notNull(),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	description: text(),
-	brand: text(),
-	productType: text("product_type"),
-	barcode: text(),
-	taxCode: text("tax_code"),
-	taxable: boolean().default(true).notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	embedding: vector({ dimensions: 1536 }),
-	categoryId: uuid("category_id"),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-	itemKind: text("item_kind").default('stock_item').notNull(),
-	attributes: jsonb().default({}).notNull(),
-	taxCategory: text("tax_category").default('taxed').notNull(),
-}, (table) => [
-	index("idx_products_category_id").using("btree", table.categoryId.asc().nullsLast().op("uuid_ops")),
-	index("products_embedding_idx").using("ivfflat", table.embedding.asc().nullsLast().op("vector_cosine_ops")).with({lists: "50"}),
-	index("products_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "products_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.categoryId, table.tenantId],
-			foreignColumns: [productCategories.id, productCategories.tenantId],
-			name: "products_category_id_fkey"
-		}).onDelete("set null"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("products_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("products_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
-	check("products_attributes_check", sql`jsonb_typeof(attributes) = 'object'::text`),
-	check("products_tax_category_check", sql`tax_category = ANY (ARRAY['taxed'::text, 'exempt'::text, 'unaffected'::text])`),
 ]);
 
 export const platformAdmins = pgTable("platform_admins", {
@@ -1456,6 +1414,63 @@ export const locations = pgTable("locations", {
 	pgPolicy("locations_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())` }),
 ]);
 
+export const sessionTenants = pgTable("session_tenants", {
+	sessionId: uuid("session_id").notNull(),
+	userId: uuid("user_id").notNull(),
+	tenantId: uuid("tenant_id").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).notNull(),
+}, (table) => [
+	index("session_tenants_membership_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.userId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.sessionId],
+			foreignColumns: [authSessions.id],
+			name: "session_tenants_session_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.userId, table.tenantId],
+			foreignColumns: [memberships.tenantId, memberships.userId],
+			name: "session_tenants_tenant_id_user_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("session_tenants_own", { as: "permissive", for: "all", to: ["authenticated"], using: sql`((user_id = auth.uid()) AND (session_id = (NULLIF((auth.jwt() ->> 'session_id'::text), ''::text))::uuid))`, withCheck: sql`((user_id = auth.uid()) AND (session_id = (NULLIF((auth.jwt() ->> 'session_id'::text), ''::text))::uuid) AND (EXISTS ( SELECT 1
+   FROM (memberships m
+     JOIN tenants t ON ((t.id = m.tenant_id)))
+  WHERE ((m.tenant_id = session_tenants.tenant_id) AND (m.user_id = auth.uid()) AND m.active AND (t.status = 'active'::text)))))`  }),
+]);
+
+export const profiles = pgTable("profiles", {
+	id: uuid().notNull(),
+	fullName: text("full_name"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.id],
+			foreignColumns: [authUsers.id],
+			name: "profiles_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("profiles_select", { as: "permissive", for: "select", to: ["authenticated"] }),
+]);
+
+export const tenantSettings = pgTable("tenant_settings", {
+	tenantId: uuid("tenant_id").notNull(),
+	currency: text().default('PEN').notNull(),
+	timezone: text().default('America/Lima').notNull(),
+	locale: text().default('es-PE').notNull(),
+	defaultTaxRate: numeric("default_tax_rate", { precision: 6, scale:  4 }).default('0.18').notNull(),
+	priceIncludesTax: boolean("price_includes_tax").default(true).notNull(),
+	moneyDecimals: smallint("money_decimals").default(2).notNull(),
+	quantityDecimals: smallint("quantity_decimals").default(3).notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	defaultCustomerGroup: text("default_customer_group").default('minorista').notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "tenant_settings_tenant_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("tenant_settings_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())` }),
+]);
+
 export const kitComponents = pgTable("kit_components", {
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 	kitId: uuid("kit_id").notNull(),
@@ -1484,24 +1499,93 @@ export const kitComponents = pgTable("kit_components", {
 	check("kit_components_check", sql`kit_id <> component_id`),
 ]);
 
-export const tenantSettings = pgTable("tenant_settings", {
-	tenantId: uuid("tenant_id").notNull(),
-	currency: text().default('PEN').notNull(),
-	timezone: text().default('America/Lima').notNull(),
-	locale: text().default('es-PE').notNull(),
-	defaultTaxRate: numeric("default_tax_rate", { precision: 6, scale:  4 }).default('0.18').notNull(),
-	priceIncludesTax: boolean("price_includes_tax").default(true).notNull(),
-	moneyDecimals: smallint("money_decimals").default(2).notNull(),
-	quantityDecimals: smallint("quantity_decimals").default(3).notNull(),
+export const products = pgTable("products", {
+	id: uuid().defaultRandom().notNull(),
+	sku: text(),
+	name: text().notNull(),
+	unit: text().default('unidad').notNull(),
+	salePrice: numeric("sale_price", { precision: 12, scale:  2 }).default('0').notNull(),
+	stockOnHand: numeric("stock_on_hand", { precision: 12, scale:  3 }).default('0').notNull(),
+	avgCost: numeric("avg_cost", { precision: 12, scale:  4 }).default('0').notNull(),
+	minStock: numeric("min_stock", { precision: 12, scale:  3 }).default('0').notNull(),
+	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	description: text(),
+	brand: text(),
+	productType: text("product_type"),
+	barcode: text(),
+	taxCode: text("tax_code"),
+	taxable: boolean().default(true).notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	defaultCustomerGroup: text("default_customer_group").default('minorista').notNull(),
+	embedding: vector({ dimensions: 1536 }),
+	categoryId: uuid("category_id"),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	itemKind: text("item_kind").default('stock_item').notNull(),
+	attributes: jsonb().default({}).notNull(),
+	taxCategory: text("tax_category").default('taxed').notNull(),
 }, (table) => [
+	index("idx_products_category_id").using("btree", table.categoryId.asc().nullsLast().op("uuid_ops")),
+	index("products_embedding_idx").using("ivfflat", table.embedding.asc().nullsLast().op("vector_cosine_ops")).with({lists: "50"}),
+	index("products_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "tenant_settings_tenant_id_fkey"
+			name: "products_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.categoryId, table.tenantId],
+			foreignColumns: [productCategories.id, productCategories.tenantId],
+			name: "products_category_id_fkey"
+		}).onDelete("set null"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("products_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	check("products_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
+	check("products_attributes_check", sql`jsonb_typeof(attributes) = 'object'::text`),
+	check("products_tax_category_check", sql`tax_category = ANY (ARRAY['taxed'::text, 'exempt'::text, 'unaffected'::text])`),
+]);
+
+export const stockReservations = pgTable("stock_reservations", {
+	id: uuid().defaultRandom().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	productId: uuid("product_id").notNull(),
+	locationId: uuid("location_id").notNull(),
+	qtyBase: numeric("qty_base", { precision: 12, scale:  3 }).notNull(),
+	sourceType: text("source_type").notNull(),
+	sourceId: uuid("source_id").notNull(),
+	status: text().default('active').notNull(),
+	expiresAt: timestamp("expires_at", { withTimezone: true, mode: 'string' }),
+	createdBy: uuid("created_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("stock_reservations_active_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.productId.asc().nullsLast().op("uuid_ops"), table.locationId.asc().nullsLast().op("uuid_ops")).where(sql`(status = 'active'::text)`),
+	index("stock_reservations_expiry_idx").using("btree", table.expiresAt.asc().nullsLast().op("timestamptz_ops")).where(sql`(status = 'active'::text)`),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "stock_reservations_tenant_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("tenant_settings_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())` }),
+	foreignKey({
+			columns: [table.createdBy],
+			foreignColumns: [authUsers.id],
+			name: "stock_reservations_created_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId, table.productId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "stock_reservations_tenant_id_product_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "stock_reservations_tenant_id_location_id_fkey"
+		}),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	check("stock_reservations_qty_base_check", sql`qty_base > (0)::numeric`),
+	check("stock_reservations_source_type_check", sql`source_type = ANY (ARRAY['sales_order'::text, 'quote'::text, 'agent_operation'::text, 'work_order'::text])`),
+	check("stock_reservations_status_check", sql`status = ANY (ARRAY['active'::text, 'consumed'::text, 'released'::text, 'expired'::text])`),
 ]);
 export const productCatalog = pgView("product_catalog", {	id: uuid(),
 	sku: text(),

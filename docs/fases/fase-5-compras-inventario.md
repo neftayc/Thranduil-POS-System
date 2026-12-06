@@ -303,6 +303,13 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   8. Índices de fecha del plan (`purchases.purchase_date`, `stock_movements(movement_type, created_at)`).
   9. RLS por negocio en las tablas nuevas.
 - **Terminado cuando:** las migraciones aplican limpias en CI y los tests de caracterización de compras y ventas siguen en verde.
+- **Implementado (2026-12-05):** `20261206034533_inventory_domain_schema.sql`, con su rollback en `supabase/rollbacks/`.
+  - **Ubicación.** `location_id` NOT NULL con FK compuesta a `locations`. El trigger `set_default_location` la completa con `default_location_id(tenant_id)` si no llega, así que los escritores heredados y el seed no cambian.
+  - **Saldo.** La PK pasa a `(tenant_id, product_id, location_id)`.
+  - **RPC heredadas.** `create_purchase`, `create_sale` y `pay_sales_order` son copias literales de su versión vigente, con dos cambios: el `ON CONFLICT` nuevo y el filtro por la ubicación principal en saldos y lotes. `pay_sales_order` además consume FIFO, registra `sale_cost_allocations` y usa el costo FIFO en el movimiento: O6 queda invertido en `saleStock.test.ts`.
+  - **Escritores en TypeScript.** `legacyStockOverride.ts` y el upsert del conteo heredado usan la clave nueva. El test I7 cierra y reabre la sesión del seed, porque ahora hay una sola sesión abierta por ubicación.
+  - **Pasos 3 a 8.** Tipos de movimiento, orígenes de lote, `stock_reservations` (solo `app_backend`, con `tenant_guard`), `client_request_id` y `status` de compras, columnas del conteo, índice de sesión abierta e índices de fecha. `reserved` se calcula (§2.1).
+  - **Pendiente para T11.** Los lectores que unen el saldo solo por `product_id` (la vista `product_catalog`, `drizzleCatalogRepository.ts` y los reportes) duplicarían filas con una segunda ubicación. Se corrigen antes de habilitar las transferencias.
 
 ### F5-T4 — Migración de datos a la fuente única
 - **Objetivo:** cumplir INV1–INV3 en todos los productos (§5.2).

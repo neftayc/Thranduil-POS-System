@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { A, db, enabled } from './harness'
+import { db, enabled } from './harness'
 import { SEED_SESSION, api, buyThroughRoute, createProduct, removeProduct } from './routes'
 
 // F5-T1: current behaviour of POST /api/inventory/{start,apply,close} (rules I1–I7 of fase-5 §1.1). I2–I5 are defects that
@@ -66,13 +66,15 @@ describe.skipIf(!enabled)('characterization: inventory count', () => {
   })
 
   it('I7: closing only changes the status of the session', async () => {
-    const [s] = await db`insert into public.inventory_count_sessions (tenant_id, code, status) values (${A}, ${'CHAR-' + crypto.randomUUID().slice(0, 8)}, 'open') returning id`
+    // One open session per location (F5-T3): the seed session is closed and reopened afterwards. Its two unapplied lines stay so.
     try {
-      expect(await api('close', { session_id: s!.id, notes: 'fin' }, 'encargado@seed.test')).toMatchObject({ status: 200, body: { ok: true } })
-      const [row] = await db`select status, notes from public.inventory_count_sessions where id = ${s!.id}`
-      expect({ ...row }).toEqual({ status: 'closed', notes: 'fin' })
+      expect(await api('close', { session_id: SEED_SESSION, notes: 'fin' }, 'encargado@seed.test')).toMatchObject({ status: 200, body: { ok: true } })
+      const [row] = await db`select status, notes, (select count(*)::int from public.inventory_count_items where session_id = ${SEED_SESSION} and not applied) as pending
+                             from public.inventory_count_sessions where id = ${SEED_SESSION}`
+      expect({ ...row }).toEqual({ status: 'closed', notes: 'fin', pending: 2 })
     } finally {
-      await db`delete from public.inventory_count_sessions where id = ${s!.id}`
+      await db`update public.inventory_count_sessions set status = 'open', notes = 'Conteo sintético de ejemplo', closed_at = null, closed_by = null
+               where id = ${SEED_SESSION}`
     }
   })
 })

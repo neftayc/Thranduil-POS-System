@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { CASHIER, OWNER, db, enabled, layers, movements, newProduct, purchase, rolledBack, stock, type Session, type Tx } from './harness'
 
 // F5-T1 (stock part of F6-T1): what create_sale and pay_sales_order do to balance, layers and movements today. F5-T3 changes
-// the balance key under both, so these must stay green there; pay_sales_order skipping FIFO (O6) is inverted in F5-T3.
+// the balance key under both, so these must stay green there; pay_sales_order consumes FIFO since F5-T3 (O6 inverted).
 describe.skipIf(!enabled)('characterization: stock effects of sales', () => {
   afterAll(() => db.end({ timeout: 5 }))
 
@@ -46,16 +46,18 @@ describe.skipIf(!enabled)('characterization: stock effects of sales', () => {
     expect(r.stock).toMatchObject({ balance: '3.000', movements: '-2.000', layers: '0.000' })
   })
 
-  it('O6: pay_sales_order lowers balance and product with a sale movement at average cost, without consuming layers', async () => {
+  it('O6 (inverted in F5-T3): pay_sales_order consumes the layers in FIFO order and records the allocations', async () => {
     const r = await rolledBack(async (sql, { as, admin }) => {
       const id = await stocked(sql, as)
       const [o] = await sql`select public.create_sales_order(null, 'efectivo', ${sql.json([{ product_id: id, qty: 12, unit_name: 'unidad' }] as never)}, null) as id`
-      await sql`select public.pay_sales_order(${o!.id}, 'efectivo')`
+      const [p] = await sql`select public.pay_sales_order(${o!.id}, 'efectivo') as sale_id`
       await admin()
-      return { stock: await stock(sql, id), layers: await layers(sql, id), movements: await movements(sql, id) }
+      const allocations = await sql`select qty::text, cost_unit::text from public.sale_cost_allocations where sale_id = ${p!.sale_id} order by cost_unit`
+      return { stock: await stock(sql, id), layers: await layers(sql, id), movements: await movements(sql, id), allocations: allocations.map((a) => ({ ...a })) }
     })
-    expect(r.stock).toMatchObject({ balance: '8.000', product: '8.000', movements: '8.000', layers: '20.000' })
-    expect(r.layers.map((l) => l.qty_remaining)).toEqual(['10.000', '10.000'])
-    expect(r.movements[2]).toEqual({ movement_type: 'sale', qty: '-12.000', cost_unit: '2.5000', ref_table: 'sales' })
+    expect(r.stock).toMatchObject({ balance: '8.000', product: '8.000', movements: '8.000', layers: '8.000' })
+    expect(r.layers.map((l) => l.qty_remaining)).toEqual(['0.000', '8.000'])
+    expect(r.allocations).toEqual([{ qty: '10.000', cost_unit: '2.0000' }, { qty: '2.000', cost_unit: '3.0000' }])
+    expect(r.movements[2]).toEqual({ movement_type: 'sale', qty: '-12.000', cost_unit: '2.1667', ref_table: 'sales' })
   })
 })

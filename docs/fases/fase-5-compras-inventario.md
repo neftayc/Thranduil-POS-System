@@ -1,8 +1,8 @@
 # Fase 5 — Compras e inventario
 
-> **Estado:** Por validar al iniciar · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Validada (2026-12-05) · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:** D7 (ubicaciones), D20 (stock con una sola fuente), D23 (`pg_cron`), D38 (decimales), D39 (stock negativo bloqueado), D41 (ajuste positivo), §5, §6.3, §8.3, §10.1.
-> Las referencias `archivo:línea` corresponden al repositorio al 2026-11-18 y se revalidan al iniciar la fase.
+> Las referencias `archivo:línea` de §1.1 son del 2026-11-18; las vigentes están en §2.1.
 
 ---
 
@@ -83,6 +83,42 @@ Esto es lo que los tests de caracterización (T1) deben fijar antes de reemplaza
 - [ ] `UnitOfWork`, Drizzle y outbox de la Fase 1 funcionando, con test de integración.
 - [ ] `supabase/seed.sql` con productos, conversiones, compras y ventas de ejemplo que cubran varios lotes FIFO por producto.
 - [ ] Respaldo de producción (`pnpm db:backup`) antes de cada migración (D44).
+
+### 2.1 Validación de inicio (2026-12-05)
+
+Requisitos previos: las Fases 2, 3 y 4 están terminadas en desarrollo; `UnitOfWork`, Drizzle y el outbox funcionan con tests; el seed tiene dos compras con costos distintos (varios lotes FIFO en SEED-001, 003, 006, 011, 016 y 026), ventas, un pedido abierto y una sesión de conteo abierta.
+
+**Decisiones (tomadas con la autorización del dueño para avanzar; revisables en el PR):**
+- **Sin interruptor `ENGINE_REGISTER_PURCHASE`**, como en las Fases 3 y 4. Primero la caracterización contra la RPC (T1). Luego la ruta pasa directo al dominio (T7) y la limpieza se hace dentro de la fase (T14). Volver atrás es revertir el PR. La paridad P2–P10 compara la RPC con el dominio mientras la RPC exista.
+- **DP5-3:** lo «no vendible» del conteo sale con `adjustment_out` y motivo «no vendible», solo si quien aplica lo confirma.
+- **DP5-4:** la devolución a proveedor no entra; queda como caso de uso futuro de `purchasing`.
+- **`reserved`:** se calcula desde `stock_reservations` activas en la consulta de stock, sin columna en el saldo. Se revisa si la medición lo pide.
+- **Producción:** T2 y T4 se hacen sobre el seed local. La conciliación con datos reales y su migración quedan para la publicación, con permiso para leer producción y respaldo previo (D44). El criterio «2 semanas en producción» de T7 y los «7 días sin alertas» de T14 pasan a la publicación.
+
+**Contraste con el código y la base (`main` en `e2f55ce`):**
+- **`create_purchase`:** vigente en `20261202025505_permisos_en_funciones.sql:18-191`.
+  - P1 ya no aplica: exige dueño o encargado (`:46`, error 42501 → 403).
+  - P2–P11 se cumplen (`:50-185`). Escribe stock y promedio en `inventory_balances` y en `products` (P6, `:119-130`).
+  - No filtra por negocio al buscar el producto (`:72`, `SECURITY DEFINER`); el `tenant_id` llega por el valor por defecto y las FK compuestas impiden cruzar negocios.
+- **`inventory_balances`:** la clave sigue siendo `(product_id)` (`baseline.sql:3074`). Ninguna tabla de inventario tiene `location_id`. El `CHECK` de movimientos es `purchase|sale|adjust`; `stock_cost_layers.source` no tiene `CHECK` (valores `purchase` y `auto-balance`) y es único por `purchase_item_id` (`baseline.sql:3254`). No existe `stock_reservations`.
+- **`create_sale`** (`20261202143708_seller_membership.sql:6`) sigue creando el lote `auto-balance` (`:241`) y escribiendo `products.stock_on_hand` (`:273`). **`pay_sales_order`** solo está en `baseline.sql:925-1075` y no consume FIFO.
+- **`upsert_product_catalog` ya no existe** (se eliminó en `20261203002203`). Ahora el catálogo escribe stock con `saveProduct` → `ports.stock.apply` → `catalog/infrastructure/legacy/legacyStockOverride.ts`, sin movimiento ni lote. T13 lo reemplaza.
+- **`purchase_items_sync_base_fields`:** solo en `baseline.sql:1160`, sin trigger.
+- **Corrección de compra:** `supabasePurchasesRepository.ts:83-193`. PC1–PC3 se cumplen.
+- **Conteo:** `supabaseInventoryRepository.ts:77-254`. I1–I7 se cumplen (`toInt` en `:15`). `start.post.ts` solo exige sesión, de acuerdo con `inventory.count` del cajero.
+- **Rutas:** `server/api/purchases/*` e `inventory/*` usan `requireRole`/`requireAccessToken`; ninguna usa `defineApiHandler`.
+- **Permisos:** `purchases.register` e `inventory.apply` (encargado y dueño) e `inventory.count` (también el cajero) ya existen.
+- **Reservas del agente:** `server/modules/agent/app/reservations.ts`, usadas en `utils/agent.ts:103,114`, `supabaseSelectorCatalog.ts:64` y `reviewDesk.ts:282`.
+- **`pg_cron`:** solo en la migración del outbox, de forma condicional. T10 usa el mismo patrón.
+- **Caracterización:** no hay tests de compras, conteo ni ventas. Se reutilizan `tests/characterization/http.ts` y la conexión de `catalog/harness.ts`.
+
+**Tareas ajustadas:**
+- **T1:** además de P2–P11, PC e I, fija el efecto en stock de `create_sale` y `pay_sales_order` (la parte de F6-T1 que T3 necesita), incluida la omisión de FIFO del cobro (O6).
+- **T3:** el guardado del catálogo ya no es una RPC; se adapta `legacyStockOverride.ts` a la clave nueva.
+- **T7:** la ruta `purchases/create` pasa a `layers/core/server/api/` con `defineApiHandler`, sin interruptor.
+- **T13:** `saveProduct` deja de escribir stock y registra el stock inicial con un `adjustment_in` del contexto `inventory`; se borra `legacyStockOverride.ts`.
+- **T14:** retira `create_purchase` y la función huérfana dentro de la fase; el seed deja de llamar a la RPC.
+- **Orden:** T1 → T2 → T3 → T4 → T5 → … → T15. Cada tarea es un commit de la rama `claude/fase-5-compras-inventario` y la fase sale en un solo PR.
 
 ---
 
@@ -407,8 +443,8 @@ for i in $(seq 20); do pnpm vitest run tests/integration/inventory || break; don
 |---|---|---|
 | DP5-1 · **Resuelta: D58** | ¿Se puede corregir una compra cuyos lotes ya se consumieron? | **No.** Solo líneas no consumidas; para lo demás, ajuste o devolución a proveedor. Corregir costos ya consumidos cambiaría la rentabilidad de ventas pasadas |
 | DP5-2 · **Resuelta: D59** | ¿El conteo aplica un delta relativo al stock del momento del conteo, o fija el valor absoluto como hoy? | **Delta relativo** (§4.4) |
-| DP5-3 | ¿Qué hacer con `non_sellable` del conteo? | Salida `adjustment_out` con motivo «no vendible» |
-| DP5-4 | ¿«Devolución a proveedor» entra en esta fase? | No; documentarla como caso de uso futuro de `purchasing` |
+| DP5-3 · **Resuelta (§2.1)** | ¿Qué hacer con `non_sellable` del conteo? | Salida `adjustment_out` con motivo «no vendible» |
+| DP5-4 · **Resuelta (§2.1)** | ¿«Devolución a proveedor» entra en esta fase? | No; documentarla como caso de uso futuro de `purchasing` |
 
 ---
 
@@ -416,6 +452,7 @@ for i in $(seq 20); do pnpm vitest run tests/integration/inventory || break; don
 
 | Fecha | Cambio | Motivo |
 |---|---|---|
+| 2026-12-05 | Validación de inicio (§2.1): sin interruptor, DP5-3 y DP5-4 resueltas, referencias al código vigente y tareas ajustadas. | F5-T0 |
 | 2026-11-18 | Se corrige FIFO en el cobro heredado antes de la conciliación y se especifican las correcciones trazables de compras. | Revisión de arquitectura v1.4 |
 | 2026-11-18 | Consolidación: DP5-1 y DP5-2 resueltas (D58, D59). **F6-T1 (tests de caracterización de ventas y pedidos) se ejecuta al inicio de esta fase**, antes de cambiar la clave de `inventory_balances`. `create_purchase` ya exige dueño o encargado desde F0-T9. | Decisiones del usuario y orden entre fases |
 | 2026-11-18 | Documento inicial | Plan de fases |

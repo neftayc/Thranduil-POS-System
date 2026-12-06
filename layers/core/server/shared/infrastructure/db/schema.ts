@@ -3,7 +3,7 @@
 import { authUsers } from "drizzle-orm/supabase"
 import { pgSchema as authPgSchema, uuid as authUuid } from "drizzle-orm/pg-core"
 const authSessions = authPgSchema("auth").table("sessions", { id: authUuid("id").primaryKey() })
-import { pgTable, pgPolicy, text, jsonb, timestamp, index, foreignKey, check, uuid, boolean, integer, numeric, uniqueIndex, char, vector, bigint, smallint, pgView } from "drizzle-orm/pg-core"
+import { pgTable, pgPolicy, text, jsonb, timestamp, index, foreignKey, check, uuid, boolean, integer, numeric, uniqueIndex, char, bigint, vector, smallint, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -91,25 +91,6 @@ export const customers = pgTable("customers", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-]);
-
-export const institutions = pgTable("institutions", {
-	id: uuid().defaultRandom().notNull(),
-	name: text().notNull(),
-	shortName: text("short_name"),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("institutions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "institutions_tenant_fk"
-		}),
-	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
 export const inventoryBalances = pgTable("inventory_balances", {
@@ -234,28 +215,6 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 	pgPolicy("inventory_count_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
-export const paymentMethodCatalog = pgTable("payment_method_catalog", {
-	code: text().notNull(),
-	label: text().notNull(),
-	active: boolean().default(true).notNull(),
-	sortOrder: integer("sort_order").default(100).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("payment_method_catalog_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "payment_method_catalog_tenant_fk"
-		}),
-	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
-	pgPolicy("payment_method_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("payment_method_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-]);
-
 export const productCategories = pgTable("product_categories", {
 	id: uuid().defaultRandom().notNull(),
 	code: text().notNull(),
@@ -317,6 +276,25 @@ export const productPrices = pgTable("product_prices", {
 	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
+export const institutions = pgTable("institutions", {
+	id: uuid().defaultRandom().notNull(),
+	name: text().notNull(),
+	shortName: text("short_name"),
+	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("institutions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "institutions_tenant_fk"
+		}),
+	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
 export const productUnitConversions = pgTable("product_unit_conversions", {
 	id: uuid().defaultRandom().notNull(),
 	productId: uuid("product_id").notNull(),
@@ -346,41 +324,43 @@ export const productUnitConversions = pgTable("product_unit_conversions", {
 	check("product_unit_conversions_factor_to_base_check", sql`factor_to_base > (0)::numeric`),
 ]);
 
-export const purchaseItems = pgTable("purchase_items", {
-	id: uuid().defaultRandom().notNull(),
-	purchaseId: uuid("purchase_id").notNull(),
-	productId: uuid("product_id").notNull(),
-	qty: numeric({ precision: 12, scale:  3 }).notNull(),
-	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }).notNull(),
-	totalCost: numeric("total_cost", { precision: 12, scale:  2 }).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	unitName: text("unit_name").default('unidad').notNull(),
-	qtyUom: numeric("qty_uom", { precision: 12, scale:  3 }).default('0').notNull(),
-	factorToBase: numeric("factor_to_base", { precision: 12, scale:  6 }).default('1').notNull(),
-	costUnitUom: numeric("cost_unit_uom", { precision: 12, scale:  4 }).default('0').notNull(),
+export const matchCache = pgTable("match_cache", {
+	hash: text().notNull(),
+	responseJson: jsonb("response_json").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("idx_purchase_items_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
-	index("idx_purchase_items_purchase").using("btree", table.purchaseId.asc().nullsLast().op("uuid_ops")),
-	index("purchase_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("match_cache_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "purchase_items_tenant_fk"
+			name: "match_cache_tenant_fk"
 		}),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "purchase_items_product_id_fkey"
-		}).onDelete("restrict"),
-	foreignKey({
-			columns: [table.purchaseId, table.tenantId],
-			foreignColumns: [purchases.id, purchases.tenantId],
-			name: "purchase_items_purchase_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+]);
+
+export const paymentMethodCatalog = pgTable("payment_method_catalog", {
+	code: text().notNull(),
+	label: text().notNull(),
+	active: boolean().default(true).notNull(),
+	sortOrder: integer("sort_order").default(100).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("payment_method_catalog_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "payment_method_catalog_tenant_fk"
+		}),
+	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
+	pgPolicy("payment_method_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
+	pgPolicy("payment_method_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 ]);
 
 export const purchases = pgTable("purchases", {
@@ -422,6 +402,43 @@ export const purchases = pgTable("purchases", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("purchases_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("purchases_status_check", sql`status = 'registered'::text`),
+]);
+
+export const purchaseItems = pgTable("purchase_items", {
+	id: uuid().defaultRandom().notNull(),
+	purchaseId: uuid("purchase_id").notNull(),
+	productId: uuid("product_id").notNull(),
+	qty: numeric({ precision: 12, scale:  3 }).notNull(),
+	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }).notNull(),
+	totalCost: numeric("total_cost", { precision: 12, scale:  2 }).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	unitName: text("unit_name").default('unidad').notNull(),
+	qtyUom: numeric("qty_uom", { precision: 12, scale:  3 }).default('0').notNull(),
+	factorToBase: numeric("factor_to_base", { precision: 12, scale:  6 }).default('1').notNull(),
+	costUnitUom: numeric("cost_unit_uom", { precision: 12, scale:  4 }).default('0').notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_purchase_items_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
+	index("idx_purchase_items_purchase").using("btree", table.purchaseId.asc().nullsLast().op("uuid_ops")),
+	index("purchase_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "purchase_items_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "purchase_items_product_id_fkey"
+		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.purchaseId, table.tenantId],
+			foreignColumns: [purchases.id, purchases.tenantId],
+			name: "purchase_items_purchase_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
 export const saleItems = pgTable("sale_items", {
@@ -641,32 +658,28 @@ export const productPromotions = pgTable("product_promotions", {
 	check("product_promotions_promo_value_check", sql`promo_value > (0)::numeric`),
 ]);
 
-export const productSearchIndex = pgTable("product_search_index", {
-	productId: uuid("product_id").notNull(),
-	document: text().notNull(),
-	searchText: text("search_text").notNull(),
-	contentHash: text("content_hash").notNull(),
-	embedding: vector({ dimensions: 1536 }),
-	embeddingModel: text("embedding_model"),
-	embeddedHash: text("embedded_hash"),
-	embeddedAt: timestamp("embedded_at", { withTimezone: true, mode: 'string' }),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+export const schoolListItems = pgTable("school_list_items", {
+	id: uuid().defaultRandom().notNull(),
+	listId: uuid("list_id").notNull(),
+	itemDescription: text("item_description").notNull(),
+	qty: integer().default(1).notNull(),
+	notes: text(),
+	sortOrder: integer("sort_order").default(0).notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("idx_product_search_index_embedding").using("hnsw", table.embedding.asc().nullsLast().op("vector_cosine_ops")),
-	index("idx_product_search_index_trgm").using("gin", table.searchText.asc().nullsLast().op("gin_trgm_ops")),
-	index("product_search_index_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("school_list_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "product_search_index_tenant_fk"
+			name: "school_list_items_tenant_fk"
 		}),
 	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_search_index_product_id_fkey"
+			columns: [table.listId, table.tenantId],
+			foreignColumns: [schoolLists.id, schoolLists.tenantId],
+			name: "school_list_items_list_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
@@ -700,130 +713,6 @@ export const productSearchSynonyms = pgTable("product_search_synonyms", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	check("product_search_synonyms_phrase_check", sql`(char_length(TRIM(BOTH FROM phrase)) >= 2) AND (char_length(TRIM(BOTH FROM phrase)) <= 200)`),
 	check("product_search_synonyms_source_check", sql`source = ANY (ARRAY['manual'::text, 'sale_review'::text, 'import'::text])`),
-]);
-
-export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
-	id: uuid().defaultRandom().notNull(),
-	productId: uuid("product_id").notNull(),
-	customerGroup: text("customer_group"),
-	minQtyBase: numeric("min_qty_base", { precision: 12, scale:  3 }).notNull(),
-	unitPriceBase: numeric("unit_price_base", { precision: 12, scale:  4 }).notNull(),
-	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
-	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
-	priority: integer().default(100).notNull(),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("idx_product_wholesale_tiers_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.minQtyBase.desc().nullsFirst().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
-	index("product_wholesale_tiers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_wholesale_tiers_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.customerGroup, table.tenantId],
-			foreignColumns: [customerGroups.code, customerGroups.tenantId],
-			name: "product_wholesale_tiers_customer_group_fkey"
-		}).onUpdate("cascade"),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "product_wholesale_tiers_product_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
-	pgPolicy("product_wholesale_tiers_select_auth", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("product_wholesale_tiers_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
-	check("product_wholesale_tiers_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
-]);
-
-export const schoolGrades = pgTable("school_grades", {
-	id: uuid().defaultRandom().notNull(),
-	institutionId: uuid("institution_id").notNull(),
-	level: text().notNull(),
-	name: text().notNull(),
-	sortOrder: integer("sort_order").default(0).notNull(),
-	active: boolean().default(true).notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_grades_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_grades_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.institutionId, table.tenantId],
-			foreignColumns: [institutions.id, institutions.tenantId],
-			name: "school_grades_institution_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_grades", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("school_grades_level_check", sql`level = ANY (ARRAY['inicial'::text, 'primaria'::text, 'secundaria'::text])`),
-]);
-
-export const schoolListItemBrands = pgTable("school_list_item_brands", {
-	id: uuid().defaultRandom().notNull(),
-	itemId: uuid("item_id").notNull(),
-	productId: uuid("product_id").notNull(),
-	brand: text().notNull(),
-	isDefault: boolean("is_default").default(false).notNull(),
-	pricingRuleId: uuid("pricing_rule_id"),
-	pricingUnitName: text("pricing_unit_name"),
-	pricingLabel: text("pricing_label"),
-	pricingPriceUom: numeric("pricing_price_uom", { precision: 12, scale:  4 }),
-	pricingFactorToBase: numeric("pricing_factor_to_base", { precision: 12, scale:  6 }),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_list_item_brands_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_list_item_brands_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.itemId, table.tenantId],
-			foreignColumns: [schoolListItems.id, schoolListItems.tenantId],
-			name: "school_list_item_brands_item_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.productId, table.tenantId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "school_list_item_brands_product_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_list_item_brands", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const schoolListItems = pgTable("school_list_items", {
-	id: uuid().defaultRandom().notNull(),
-	listId: uuid("list_id").notNull(),
-	itemDescription: text("item_description").notNull(),
-	qty: integer().default(1).notNull(),
-	notes: text(),
-	sortOrder: integer("sort_order").default(0).notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_list_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_list_items_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.listId, table.tenantId],
-			foreignColumns: [schoolLists.id, schoolLists.tenantId],
-			name: "school_list_items_list_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
 export const schoolLists = pgTable("school_lists", {
@@ -863,27 +752,43 @@ export const schoolLists = pgTable("school_lists", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
-export const schoolSections = pgTable("school_sections", {
+export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
 	id: uuid().defaultRandom().notNull(),
-	gradeId: uuid("grade_id").notNull(),
-	name: text().notNull(),
+	productId: uuid("product_id").notNull(),
+	customerGroup: text("customer_group"),
+	minQtyBase: numeric("min_qty_base", { precision: 12, scale:  3 }).notNull(),
+	unitPriceBase: numeric("unit_price_base", { precision: 12, scale:  4 }).notNull(),
+	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }),
+	endsAt: timestamp("ends_at", { withTimezone: true, mode: 'string' }),
+	priority: integer().default(100).notNull(),
 	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("school_sections_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("idx_product_wholesale_tiers_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.minQtyBase.desc().nullsFirst().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
+	index("product_wholesale_tiers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "school_sections_tenant_fk"
+			name: "product_wholesale_tiers_tenant_fk"
 		}),
 	foreignKey({
-			columns: [table.gradeId, table.tenantId],
-			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
-			name: "school_sections_grade_id_fkey"
+			columns: [table.customerGroup, table.tenantId],
+			foreignColumns: [customerGroups.code, customerGroups.tenantId],
+			name: "product_wholesale_tiers_customer_group_fkey"
+		}).onUpdate("cascade"),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_wholesale_tiers_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_sections", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
+	pgPolicy("product_wholesale_tiers_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	check("product_wholesale_tiers_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
+	check("product_wholesale_tiers_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
 ]);
 
 export const saleCostAllocations = pgTable("sale_cost_allocations", {
@@ -1023,82 +928,87 @@ export const salesOrders = pgTable("sales_orders", {
 	check("sales_orders_status_check", sql`status = ANY (ARRAY['open'::text, 'paid'::text, 'cancelled'::text])`),
 ]);
 
-export const supplierQuoteItems = pgTable("supplier_quote_items", {
+export const schoolGrades = pgTable("school_grades", {
 	id: uuid().defaultRandom().notNull(),
-	quoteId: uuid("quote_id").notNull(),
-	productId: uuid("product_id").notNull(),
-	qty: numeric({ precision: 12, scale:  3 }).notNull(),
-	suggestedQty: numeric("suggested_qty", { precision: 12, scale:  3 }).default('0').notNull(),
-	unitName: text("unit_name").default('unidad').notNull(),
-	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }).default('0').notNull(),
-	lineTotal: numeric("line_total", { precision: 14, scale:  2 }).default('0').notNull(),
-	productSnapshotName: text("product_snapshot_name"),
-	productSnapshotSku: text("product_snapshot_sku"),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	productSnapshotBrand: text("product_snapshot_brand"),
+	institutionId: uuid("institution_id").notNull(),
+	level: text().notNull(),
+	name: text().notNull(),
+	sortOrder: integer("sort_order").default(0).notNull(),
+	active: boolean().default(true).notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("idx_supplier_quote_items_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
-	index("idx_supplier_quote_items_quote").using("btree", table.quoteId.asc().nullsLast().op("uuid_ops")),
-	index("supplier_quote_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("school_grades_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "supplier_quote_items_tenant_fk"
+			name: "school_grades_tenant_fk"
 		}),
+	foreignKey({
+			columns: [table.institutionId, table.tenantId],
+			foreignColumns: [institutions.id, institutions.tenantId],
+			name: "school_grades_institution_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Service role can do all on school_grades", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	check("school_grades_level_check", sql`level = ANY (ARRAY['inicial'::text, 'primaria'::text, 'secundaria'::text])`),
+]);
+
+export const schoolListItemBrands = pgTable("school_list_item_brands", {
+	id: uuid().defaultRandom().notNull(),
+	itemId: uuid("item_id").notNull(),
+	productId: uuid("product_id").notNull(),
+	brand: text().notNull(),
+	isDefault: boolean("is_default").default(false).notNull(),
+	pricingRuleId: uuid("pricing_rule_id"),
+	pricingUnitName: text("pricing_unit_name"),
+	pricingLabel: text("pricing_label"),
+	pricingPriceUom: numeric("pricing_price_uom", { precision: 12, scale:  4 }),
+	pricingFactorToBase: numeric("pricing_factor_to_base", { precision: 12, scale:  6 }),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("school_list_item_brands_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_list_item_brands_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.itemId, table.tenantId],
+			foreignColumns: [schoolListItems.id, schoolListItems.tenantId],
+			name: "school_list_item_brands_item_id_fkey"
+		}).onDelete("cascade"),
 	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
-			name: "supplier_quote_items_product_id_fkey"
-		}).onDelete("restrict"),
-	foreignKey({
-			columns: [table.quoteId, table.tenantId],
-			foreignColumns: [supplierQuotes.id, supplierQuotes.tenantId],
-			name: "supplier_quote_items_quote_id_fkey"
+			name: "school_list_item_brands_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("Service role can do all on school_list_item_brands", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("supplier_quote_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("supplier_quote_items_cost_unit_check", sql`cost_unit >= (0)::numeric`),
-	check("supplier_quote_items_line_total_check", sql`line_total >= (0)::numeric`),
-	check("supplier_quote_items_qty_check", sql`qty > (0)::numeric`),
 ]);
 
-export const supplierQuotes = pgTable("supplier_quotes", {
+export const schoolSections = pgTable("school_sections", {
 	id: uuid().defaultRandom().notNull(),
-	supplierId: uuid("supplier_id").notNull(),
-	minRequiredUnits: integer("min_required_units").default(12).notNull(),
-	status: text().default('draft').notNull(),
-	notes: text(),
-	totalItems: integer("total_items").default(0).notNull(),
-	totalUnits: numeric("total_units", { precision: 12, scale:  3 }).default('0').notNull(),
-	totalCost: numeric("total_cost", { precision: 14, scale:  2 }).default('0').notNull(),
-	createdBy: uuid("created_by").default(sql`auth.uid()`),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	gradeId: uuid("grade_id").notNull(),
+	name: text().notNull(),
+	active: boolean().default(true).notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("idx_supplier_quotes_supplier_created_at").using("btree", table.supplierId.asc().nullsLast().op("timestamptz_ops"), table.createdAt.desc().nullsFirst().op("uuid_ops")),
-	index("supplier_quotes_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.createdBy],
-			foreignColumns: [profiles.id],
-			name: "supplier_quotes_created_by_fkey"
-		}).onDelete("set null"),
+	index("school_sections_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "supplier_quotes_tenant_fk"
+			name: "school_sections_tenant_fk"
 		}),
 	foreignKey({
-			columns: [table.supplierId, table.tenantId],
-			foreignColumns: [suppliers.id, suppliers.tenantId],
-			name: "supplier_quotes_supplier_id_fkey"
-		}).onDelete("restrict"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+			columns: [table.gradeId, table.tenantId],
+			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
+			name: "school_sections_grade_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Service role can do all on school_sections", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("supplier_quotes_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("supplier_quotes_status_check", sql`status = ANY (ARRAY['draft'::text, 'sent'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])`),
 ]);
 
 export const stockMovements = pgTable("stock_movements", {
@@ -1202,10 +1112,88 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("stock_cost_layers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("stock_cost_layers_qty_in_check", sql`qty_in >= (0)::numeric`),
+	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("stock_cost_layers_qty_remaining_check", sql`qty_remaining >= (0)::numeric`),
 	check("stock_cost_layers_source_check", sql`source = ANY (ARRAY['purchase'::text, 'adjustment'::text, 'return'::text, 'transfer'::text, 'reconciliation'::text, 'auto-balance'::text]))) NOT VALID`),
+]);
+
+export const supplierQuoteItems = pgTable("supplier_quote_items", {
+	id: uuid().defaultRandom().notNull(),
+	quoteId: uuid("quote_id").notNull(),
+	productId: uuid("product_id").notNull(),
+	qty: numeric({ precision: 12, scale:  3 }).notNull(),
+	suggestedQty: numeric("suggested_qty", { precision: 12, scale:  3 }).default('0').notNull(),
+	unitName: text("unit_name").default('unidad').notNull(),
+	costUnit: numeric("cost_unit", { precision: 12, scale:  4 }).default('0').notNull(),
+	lineTotal: numeric("line_total", { precision: 14, scale:  2 }).default('0').notNull(),
+	productSnapshotName: text("product_snapshot_name"),
+	productSnapshotSku: text("product_snapshot_sku"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	productSnapshotBrand: text("product_snapshot_brand"),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_supplier_quote_items_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
+	index("idx_supplier_quote_items_quote").using("btree", table.quoteId.asc().nullsLast().op("uuid_ops")),
+	index("supplier_quote_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "supplier_quote_items_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "supplier_quote_items_product_id_fkey"
+		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.quoteId, table.tenantId],
+			foreignColumns: [supplierQuotes.id, supplierQuotes.tenantId],
+			name: "supplier_quote_items_quote_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("supplier_quote_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	check("supplier_quote_items_cost_unit_check", sql`cost_unit >= (0)::numeric`),
+	check("supplier_quote_items_line_total_check", sql`line_total >= (0)::numeric`),
+	check("supplier_quote_items_qty_check", sql`qty > (0)::numeric`),
+]);
+
+export const supplierQuotes = pgTable("supplier_quotes", {
+	id: uuid().defaultRandom().notNull(),
+	supplierId: uuid("supplier_id").notNull(),
+	minRequiredUnits: integer("min_required_units").default(12).notNull(),
+	status: text().default('draft').notNull(),
+	notes: text(),
+	totalItems: integer("total_items").default(0).notNull(),
+	totalUnits: numeric("total_units", { precision: 12, scale:  3 }).default('0').notNull(),
+	totalCost: numeric("total_cost", { precision: 14, scale:  2 }).default('0').notNull(),
+	createdBy: uuid("created_by").default(sql`auth.uid()`),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("idx_supplier_quotes_supplier_created_at").using("btree", table.supplierId.asc().nullsLast().op("timestamptz_ops"), table.createdAt.desc().nullsFirst().op("uuid_ops")),
+	index("supplier_quotes_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.createdBy],
+			foreignColumns: [profiles.id],
+			name: "supplier_quotes_created_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "supplier_quotes_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.supplierId, table.tenantId],
+			foreignColumns: [suppliers.id, suppliers.tenantId],
+			name: "supplier_quotes_supplier_id_fkey"
+		}).onDelete("restrict"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("supplier_quotes_all_auth", { as: "permissive", for: "all", to: ["public"] }),
+	check("supplier_quotes_status_check", sql`status = ANY (ARRAY['draft'::text, 'sent'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])`),
 ]);
 
 export const suppliers = pgTable("suppliers", {
@@ -1289,20 +1277,32 @@ export const outboxDeliveries = pgTable("outbox_deliveries", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 ]);
 
-export const matchCache = pgTable("match_cache", {
-	hash: text().notNull(),
-	responseJson: jsonb("response_json").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
+export const productSearchIndex = pgTable("product_search_index", {
+	productId: uuid("product_id").notNull(),
+	document: text().notNull(),
+	searchText: text("search_text").notNull(),
+	contentHash: text("content_hash").notNull(),
+	embedding: vector({ dimensions: 1536 }),
+	embeddingModel: text("embedding_model"),
+	embeddedHash: text("embedded_hash"),
+	embeddedAt: timestamp("embedded_at", { withTimezone: true, mode: 'string' }),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("match_cache_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("idx_product_search_index_embedding").using("hnsw", table.embedding.asc().nullsLast().op("vector_cosine_ops")),
+	index("idx_product_search_index_trgm").using("gin", table.searchText.asc().nullsLast().op("gin_trgm_ops")),
+	index("product_search_index_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "match_cache_tenant_fk"
+			name: "product_search_index_tenant_fk"
 		}),
-	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	foreignKey({
+			columns: [table.productId, table.tenantId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "product_search_index_product_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
@@ -1672,4 +1672,4 @@ export const productCatalog = pgView("product_catalog", {	id: uuid(),
 	categoryId: uuid("category_id"),
 	categoryCode: text("category_code"),
 	categoryName: text("category_name"),
-}).with({"securityInvoker":true}).as(sql`SELECT p.id, p.sku, p.name, p.description, p.brand, COALESCE(pcat.name, p.product_type) AS product_type, p.unit, p.barcode, p.tax_code, p.taxable, p.active, COALESCE(cp.sale_price, p.sale_price, 0::numeric) AS sale_price, COALESCE(inv.stock_on_hand, p.stock_on_hand, 0::numeric) AS stock_on_hand, COALESCE(pcost.avg_purchase_cost, inv.avg_cost, p.avg_cost, 0::numeric) AS avg_cost, COALESCE(inv.min_stock, p.min_stock, 0::numeric) AS min_stock, cp.currency, p.created_at, p.updated_at, COALESCE(pcost.last_purchase_cost, 0::numeric) AS last_purchase_cost, COALESCE(fifo.fifo_stock_qty, 0::numeric) AS fifo_stock_qty, COALESCE(fifo.fifo_stock_value, 0::numeric) AS fifo_stock_value, COALESCE(fifo.fifo_next_cost, 0::numeric) AS fifo_next_cost, COALESCE(uom.needs_presentation_setup, false) AS needs_presentation_setup, COALESCE(uom.missing_purchase_units, ARRAY[]::text[]) AS missing_purchase_units, COALESCE(fifo.fifo_next_qty, 0::numeric) AS fifo_next_qty, p.category_id, pcat.code AS category_code, pcat.name AS category_name FROM products p LEFT JOIN product_categories pcat ON pcat.id = p.category_id LEFT JOIN LATERAL ( SELECT pp.sale_price, pp.currency FROM product_prices pp WHERE pp.product_id = p.id AND pp.price_list = 'retail'::text AND pp.is_current = true ORDER BY pp.valid_from DESC, pp.created_at DESC LIMIT 1) cp ON true LEFT JOIN LATERAL ( WITH base_unit AS ( SELECT COALESCE(resolve_uom_code(p.unit), normalize_uom_code(p.unit), 'unidad'::text) AS base_unit_code ), purchase_units AS ( SELECT DISTINCT COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AS unit_code FROM purchase_items pi WHERE pi.product_id = p.id ), missing AS ( SELECT pu.unit_code FROM purchase_units pu CROSS JOIN base_unit bu WHERE pu.unit_code <> bu.base_unit_code AND NOT (EXISTS ( SELECT 1 FROM product_unit_conversions puc WHERE puc.product_id = p.id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = pu.unit_code AND puc.is_active = true)) ) SELECT ( SELECT count(*) > 0 FROM missing) AS needs_presentation_setup, COALESCE(( SELECT array_agg(m.unit_code ORDER BY m.unit_code) AS array_agg FROM missing m), ARRAY[]::text[]) AS missing_purchase_units) uom ON true LEFT JOIN LATERAL ( WITH pi_norm AS ( SELECT pi.id, COALESCE(pi.total_cost, 0::numeric) AS total_cost, COALESCE(pi.cost_unit, 0::numeric) AS cost_unit_base, COALESCE(pi.qty, 0::numeric) AS qty_base_recorded, COALESCE(pi.qty_uom, 0::numeric) AS qty_uom_recorded, COALESCE(pi.factor_to_base, 0::numeric) AS factor_item, COALESCE(puc.factor_to_base, 0::numeric) AS factor_catalog, COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AS unit_code, COALESCE(resolve_uom_code(p.unit), normalize_uom_code(p.unit), 'unidad'::text) AS base_unit_code, COALESCE(pu.purchase_date, pu.created_at, pi.created_at, now()) AS purchase_dt, COALESCE(pi.created_at, pu.created_at, now()) AS item_dt FROM purchase_items pi JOIN purchases pu ON pu.id = pi.purchase_id LEFT JOIN product_unit_conversions puc ON puc.product_id = pi.product_id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AND puc.is_active = true WHERE pi.product_id = p.id ), pi_calc AS ( SELECT pi_norm.id, pi_norm.total_cost, pi_norm.cost_unit_base, pi_norm.purchase_dt, pi_norm.item_dt, pi_norm.qty_uom_recorded, CASE WHEN pi_norm.unit_code = pi_norm.base_unit_code THEN 1::numeric WHEN pi_norm.factor_catalog > 0::numeric THEN pi_norm.factor_catalog ELSE NULL::numeric END AS factor_effective FROM pi_norm ), pi_metrics AS ( SELECT pi_calc.id, pi_calc.total_cost, pi_calc.purchase_dt, pi_calc.item_dt, CASE WHEN pi_calc.qty_uom_recorded > 0::numeric AND pi_calc.factor_effective > 0::numeric THEN pi_calc.qty_uom_recorded * pi_calc.factor_effective ELSE 0::numeric END AS qty_base_effective, CASE WHEN CASE WHEN pi_calc.qty_uom_recorded > 0::numeric AND pi_calc.factor_effective > 0::numeric THEN pi_calc.qty_uom_recorded * pi_calc.factor_effective ELSE 0::numeric END > 0::numeric THEN round(pi_calc.total_cost / CASE WHEN pi_calc.qty_uom_recorded > 0::numeric AND pi_calc.factor_effective > 0::numeric THEN pi_calc.qty_uom_recorded * pi_calc.factor_effective ELSE 1::numeric END, 4) ELSE pi_calc.cost_unit_base END AS cost_unit_effective FROM pi_calc ) SELECT CASE WHEN sum(pi_metrics.qty_base_effective) > 0::numeric THEN round(sum(pi_metrics.total_cost) / sum(pi_metrics.qty_base_effective), 4) ELSE NULL::numeric END AS avg_purchase_cost, ( SELECT m.cost_unit_effective FROM pi_metrics m ORDER BY m.purchase_dt DESC, m.item_dt DESC, m.id DESC LIMIT 1) AS last_purchase_cost FROM pi_metrics) pcost ON true LEFT JOIN LATERAL ( WITH base_unit AS ( SELECT COALESCE(resolve_uom_code(p.unit), normalize_uom_code(p.unit), 'unidad'::text) AS base_unit_code ), purchase_raw AS ( SELECT pi.id, COALESCE(pu.purchase_date, pu.created_at, pi.created_at, now()) AS purchase_dt, COALESCE(pi.created_at, pu.created_at, now()) AS item_dt, COALESCE(pi.total_cost, 0::numeric) AS total_cost, COALESCE(pi.qty_uom, 0::numeric) AS qty_uom_raw, COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AS unit_code, COALESCE(puc.factor_to_base, 0::numeric) AS factor_catalog, bu.base_unit_code FROM purchase_items pi JOIN purchases pu ON pu.id = pi.purchase_id CROSS JOIN base_unit bu LEFT JOIN product_unit_conversions puc ON puc.product_id = pi.product_id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AND puc.is_active = true WHERE pi.product_id = p.id ), purchase_metrics AS ( SELECT pr.id, pr.purchase_dt, pr.item_dt, CASE WHEN pr.unit_code = pr.base_unit_code THEN 1::numeric WHEN pr.factor_catalog > 0::numeric THEN pr.factor_catalog ELSE NULL::numeric END AS factor_effective, pr.qty_uom_raw, pr.total_cost FROM purchase_raw pr ), purchase_layers AS ( SELECT pm.id, pm.purchase_dt, pm.item_dt, pm.qty_uom_raw * pm.factor_effective AS qty_base_effective, CASE WHEN (pm.qty_uom_raw * pm.factor_effective) > 0::numeric THEN round(pm.total_cost / (pm.qty_uom_raw * pm.factor_effective), 4) ELSE 0::numeric END AS cost_base_effective FROM purchase_metrics pm WHERE pm.factor_effective > 0::numeric AND pm.qty_uom_raw > 0::numeric ), sales_raw AS ( SELECT si.id, COALESCE(s.sale_date, s.created_at, si.created_at, now()) AS sale_dt, COALESCE(si.qty_uom, 0::numeric) AS qty_uom_raw, COALESCE(resolve_uom_code(si.unit_name), normalize_uom_code(si.unit_name), 'unidad'::text) AS unit_code, COALESCE(puc.factor_to_base, 0::numeric) AS factor_catalog, bu.base_unit_code FROM sale_items si JOIN sales s ON s.id = si.sale_id CROSS JOIN base_unit bu LEFT JOIN product_unit_conversions puc ON puc.product_id = si.product_id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = COALESCE(resolve_uom_code(si.unit_name), normalize_uom_code(si.unit_name), 'unidad'::text) AND puc.is_active = true WHERE si.product_id = p.id ), sales_metrics AS ( SELECT sr.id, sr.sale_dt, CASE WHEN sr.unit_code = sr.base_unit_code THEN 1::numeric WHEN sr.factor_catalog > 0::numeric THEN sr.factor_catalog ELSE NULL::numeric END AS factor_effective, sr.qty_uom_raw FROM sales_raw sr ), sold_total AS ( SELECT COALESCE(sum(sm.qty_uom_raw * sm.factor_effective), 0::numeric) AS qty_sold_base FROM sales_metrics sm WHERE sm.factor_effective > 0::numeric AND sm.qty_uom_raw > 0::numeric ), purchase_ranked AS ( SELECT pl.id, pl.purchase_dt, pl.item_dt, pl.qty_base_effective, pl.cost_base_effective, sum(pl.qty_base_effective) OVER (ORDER BY pl.purchase_dt, pl.item_dt, pl.id) AS purchased_cum, COALESCE(sum(pl.qty_base_effective) OVER (ORDER BY pl.purchase_dt, pl.item_dt, pl.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0::numeric) AS purchased_cum_prev FROM purchase_layers pl ), layer_remaining AS ( SELECT pr.purchase_dt, pr.item_dt, pr.id, pr.cost_base_effective, GREATEST(0::numeric, pr.qty_base_effective - GREATEST(0::numeric, LEAST(pr.qty_base_effective, st.qty_sold_base - pr.purchased_cum_prev))) AS qty_remaining_effective FROM purchase_ranked pr CROSS JOIN sold_total st ) SELECT COALESCE(sum(lr.qty_remaining_effective), 0::numeric)::numeric(12,3) AS fifo_stock_qty, COALESCE(sum(lr.qty_remaining_effective * lr.cost_base_effective), 0::numeric)::numeric(14,4) AS fifo_stock_value, (( SELECT lr2.cost_base_effective FROM layer_remaining lr2 WHERE lr2.qty_remaining_effective > 0::numeric ORDER BY lr2.purchase_dt, lr2.item_dt, lr2.id LIMIT 1))::numeric(12,4) AS fifo_next_cost, (( SELECT lr2.qty_remaining_effective FROM layer_remaining lr2 WHERE lr2.qty_remaining_effective > 0::numeric ORDER BY lr2.purchase_dt, lr2.item_dt, lr2.id LIMIT 1))::numeric(12,3) AS fifo_next_qty FROM layer_remaining lr) fifo ON true LEFT JOIN inventory_balances inv ON inv.product_id = p.id`);
+}).with({"securityInvoker":true}).as(sql`SELECT p.id, p.sku, p.name, p.description, p.brand, COALESCE(pcat.name, p.product_type) AS product_type, p.unit, p.barcode, p.tax_code, p.taxable, p.active, COALESCE(cp.sale_price, p.sale_price, 0::numeric) AS sale_price, COALESCE(inv.stock_on_hand, p.stock_on_hand, 0::numeric) AS stock_on_hand, COALESCE(pcost.avg_purchase_cost, inv.avg_cost, p.avg_cost, 0::numeric) AS avg_cost, COALESCE(inv.min_stock, p.min_stock, 0::numeric) AS min_stock, cp.currency, p.created_at, p.updated_at, COALESCE(pcost.last_purchase_cost, 0::numeric) AS last_purchase_cost, COALESCE(fifo.fifo_stock_qty, 0::numeric) AS fifo_stock_qty, COALESCE(fifo.fifo_stock_value, 0::numeric) AS fifo_stock_value, COALESCE(fifo.fifo_next_cost, 0::numeric) AS fifo_next_cost, COALESCE(uom.needs_presentation_setup, false) AS needs_presentation_setup, COALESCE(uom.missing_purchase_units, ARRAY[]::text[]) AS missing_purchase_units, COALESCE(fifo.fifo_next_qty, 0::numeric) AS fifo_next_qty, p.category_id, pcat.code AS category_code, pcat.name AS category_name FROM products p LEFT JOIN product_categories pcat ON pcat.id = p.category_id LEFT JOIN LATERAL ( SELECT pp.sale_price, pp.currency FROM product_prices pp WHERE pp.product_id = p.id AND pp.price_list = 'retail'::text AND pp.is_current = true ORDER BY pp.valid_from DESC, pp.created_at DESC LIMIT 1) cp ON true LEFT JOIN LATERAL ( WITH base_unit AS ( SELECT COALESCE(resolve_uom_code(p.unit), normalize_uom_code(p.unit), 'unidad'::text) AS base_unit_code ), purchase_units AS ( SELECT DISTINCT COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AS unit_code FROM purchase_items pi WHERE pi.product_id = p.id ), missing AS ( SELECT pu.unit_code FROM purchase_units pu CROSS JOIN base_unit bu WHERE pu.unit_code <> bu.base_unit_code AND NOT (EXISTS ( SELECT 1 FROM product_unit_conversions puc WHERE puc.product_id = p.id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = pu.unit_code AND puc.is_active = true)) ) SELECT ( SELECT count(*) > 0 FROM missing) AS needs_presentation_setup, COALESCE(( SELECT array_agg(m.unit_code ORDER BY m.unit_code) AS array_agg FROM missing m), ARRAY[]::text[]) AS missing_purchase_units) uom ON true LEFT JOIN LATERAL ( WITH pi_norm AS ( SELECT pi.id, COALESCE(pi.total_cost, 0::numeric) AS total_cost, COALESCE(pi.cost_unit, 0::numeric) AS cost_unit_base, COALESCE(pi.qty, 0::numeric) AS qty_base_recorded, COALESCE(pi.qty_uom, 0::numeric) AS qty_uom_recorded, COALESCE(pi.factor_to_base, 0::numeric) AS factor_item, COALESCE(puc.factor_to_base, 0::numeric) AS factor_catalog, COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AS unit_code, COALESCE(resolve_uom_code(p.unit), normalize_uom_code(p.unit), 'unidad'::text) AS base_unit_code, COALESCE(pu.purchase_date, pu.created_at, pi.created_at, now()) AS purchase_dt, COALESCE(pi.created_at, pu.created_at, now()) AS item_dt FROM purchase_items pi JOIN purchases pu ON pu.id = pi.purchase_id LEFT JOIN product_unit_conversions puc ON puc.product_id = pi.product_id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AND puc.is_active = true WHERE pi.product_id = p.id ), pi_calc AS ( SELECT pi_norm.id, pi_norm.total_cost, pi_norm.cost_unit_base, pi_norm.purchase_dt, pi_norm.item_dt, pi_norm.qty_uom_recorded, CASE WHEN pi_norm.unit_code = pi_norm.base_unit_code THEN 1::numeric WHEN pi_norm.factor_catalog > 0::numeric THEN pi_norm.factor_catalog ELSE NULL::numeric END AS factor_effective FROM pi_norm ), pi_metrics AS ( SELECT pi_calc.id, pi_calc.total_cost, pi_calc.purchase_dt, pi_calc.item_dt, CASE WHEN pi_calc.qty_uom_recorded > 0::numeric AND pi_calc.factor_effective > 0::numeric THEN pi_calc.qty_uom_recorded * pi_calc.factor_effective ELSE 0::numeric END AS qty_base_effective, CASE WHEN CASE WHEN pi_calc.qty_uom_recorded > 0::numeric AND pi_calc.factor_effective > 0::numeric THEN pi_calc.qty_uom_recorded * pi_calc.factor_effective ELSE 0::numeric END > 0::numeric THEN round(pi_calc.total_cost / CASE WHEN pi_calc.qty_uom_recorded > 0::numeric AND pi_calc.factor_effective > 0::numeric THEN pi_calc.qty_uom_recorded * pi_calc.factor_effective ELSE 1::numeric END, 4) ELSE pi_calc.cost_unit_base END AS cost_unit_effective FROM pi_calc ) SELECT CASE WHEN sum(pi_metrics.qty_base_effective) > 0::numeric THEN round(sum(pi_metrics.total_cost) / sum(pi_metrics.qty_base_effective), 4) ELSE NULL::numeric END AS avg_purchase_cost, ( SELECT m.cost_unit_effective FROM pi_metrics m ORDER BY m.purchase_dt DESC, m.item_dt DESC, m.id DESC LIMIT 1) AS last_purchase_cost FROM pi_metrics) pcost ON true LEFT JOIN LATERAL ( WITH base_unit AS ( SELECT COALESCE(resolve_uom_code(p.unit), normalize_uom_code(p.unit), 'unidad'::text) AS base_unit_code ), purchase_raw AS ( SELECT pi.id, COALESCE(pu.purchase_date, pu.created_at, pi.created_at, now()) AS purchase_dt, COALESCE(pi.created_at, pu.created_at, now()) AS item_dt, COALESCE(pi.total_cost, 0::numeric) AS total_cost, COALESCE(pi.qty_uom, 0::numeric) AS qty_uom_raw, COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AS unit_code, COALESCE(puc.factor_to_base, 0::numeric) AS factor_catalog, bu.base_unit_code FROM purchase_items pi JOIN purchases pu ON pu.id = pi.purchase_id CROSS JOIN base_unit bu LEFT JOIN product_unit_conversions puc ON puc.product_id = pi.product_id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = COALESCE(resolve_uom_code(pi.unit_name), normalize_uom_code(pi.unit_name), 'unidad'::text) AND puc.is_active = true WHERE pi.product_id = p.id ), purchase_metrics AS ( SELECT pr.id, pr.purchase_dt, pr.item_dt, CASE WHEN pr.unit_code = pr.base_unit_code THEN 1::numeric WHEN pr.factor_catalog > 0::numeric THEN pr.factor_catalog ELSE NULL::numeric END AS factor_effective, pr.qty_uom_raw, pr.total_cost FROM purchase_raw pr ), purchase_layers AS ( SELECT pm.id, pm.purchase_dt, pm.item_dt, pm.qty_uom_raw * pm.factor_effective AS qty_base_effective, CASE WHEN (pm.qty_uom_raw * pm.factor_effective) > 0::numeric THEN round(pm.total_cost / (pm.qty_uom_raw * pm.factor_effective), 4) ELSE 0::numeric END AS cost_base_effective FROM purchase_metrics pm WHERE pm.factor_effective > 0::numeric AND pm.qty_uom_raw > 0::numeric ), sales_raw AS ( SELECT si.id, COALESCE(s.sale_date, s.created_at, si.created_at, now()) AS sale_dt, COALESCE(si.qty_uom, 0::numeric) AS qty_uom_raw, COALESCE(resolve_uom_code(si.unit_name), normalize_uom_code(si.unit_name), 'unidad'::text) AS unit_code, COALESCE(puc.factor_to_base, 0::numeric) AS factor_catalog, bu.base_unit_code FROM sale_items si JOIN sales s ON s.id = si.sale_id CROSS JOIN base_unit bu LEFT JOIN product_unit_conversions puc ON puc.product_id = si.product_id AND COALESCE(resolve_uom_code(puc.unit_name), normalize_uom_code(puc.unit_name), 'unidad'::text) = COALESCE(resolve_uom_code(si.unit_name), normalize_uom_code(si.unit_name), 'unidad'::text) AND puc.is_active = true WHERE si.product_id = p.id ), sales_metrics AS ( SELECT sr.id, sr.sale_dt, CASE WHEN sr.unit_code = sr.base_unit_code THEN 1::numeric WHEN sr.factor_catalog > 0::numeric THEN sr.factor_catalog ELSE NULL::numeric END AS factor_effective, sr.qty_uom_raw FROM sales_raw sr ), sold_total AS ( SELECT COALESCE(sum(sm.qty_uom_raw * sm.factor_effective), 0::numeric) AS qty_sold_base FROM sales_metrics sm WHERE sm.factor_effective > 0::numeric AND sm.qty_uom_raw > 0::numeric ), purchase_ranked AS ( SELECT pl.id, pl.purchase_dt, pl.item_dt, pl.qty_base_effective, pl.cost_base_effective, sum(pl.qty_base_effective) OVER (ORDER BY pl.purchase_dt, pl.item_dt, pl.id) AS purchased_cum, COALESCE(sum(pl.qty_base_effective) OVER (ORDER BY pl.purchase_dt, pl.item_dt, pl.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0::numeric) AS purchased_cum_prev FROM purchase_layers pl ), layer_remaining AS ( SELECT pr.purchase_dt, pr.item_dt, pr.id, pr.cost_base_effective, GREATEST(0::numeric, pr.qty_base_effective - GREATEST(0::numeric, LEAST(pr.qty_base_effective, st.qty_sold_base - pr.purchased_cum_prev))) AS qty_remaining_effective FROM purchase_ranked pr CROSS JOIN sold_total st ) SELECT COALESCE(sum(lr.qty_remaining_effective), 0::numeric)::numeric(12,3) AS fifo_stock_qty, COALESCE(sum(lr.qty_remaining_effective * lr.cost_base_effective), 0::numeric)::numeric(14,4) AS fifo_stock_value, (( SELECT lr2.cost_base_effective FROM layer_remaining lr2 WHERE lr2.qty_remaining_effective > 0::numeric ORDER BY lr2.purchase_dt, lr2.item_dt, lr2.id LIMIT 1))::numeric(12,4) AS fifo_next_cost, (( SELECT lr2.qty_remaining_effective FROM layer_remaining lr2 WHERE lr2.qty_remaining_effective > 0::numeric ORDER BY lr2.purchase_dt, lr2.item_dt, lr2.id LIMIT 1))::numeric(12,3) AS fifo_next_qty FROM layer_remaining lr) fifo ON true LEFT JOIN inventory_balances inv ON inv.product_id = p.id AND inv.location_id = default_location_id(p.tenant_id)`);

@@ -61,6 +61,8 @@ describe.skipIf(!url)('stock transfers', () => {
     expect(await at(warehouse)).toEqual({ balance: '12.000', avg: '2.1667', movements: '12.000', layers: '12.000', value: '26.0000' })
     const [e] = await admin`select count(*)::int as n from public.outbox_events where type = 'StockTransferred' and payload->>'productId' = ${product}`
     expect(e!.n).toBe(1)
+    // product_catalog keeps one row per product, with the stock of the main location.
+    expect((await admin`select stock_on_hand::text from public.product_catalog where id = ${product}`).map((r) => r.stock_on_hand)).toEqual(['3.000'])
   })
 
   it('opposite transfers at once do not deadlock; more than the origin holds is rejected', async () => {

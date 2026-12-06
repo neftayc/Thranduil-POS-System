@@ -384,6 +384,16 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   3. Si el lote ya se consumió, el error explica la alternativa: un ajuste de inventario, o una devolución a proveedor cuando exista.
   4. Invertir los tests de defecto PC2 y PC3 de T1.
 - **Terminado cuando:** corregir una compra mantiene INV1, INV2 e INV10 (test de integración).
+- **Implementado (2026-12-05):**
+  - **Migración** `20261206040440_purchase_corrections.sql`. La unicidad por `purchase_item_id` pasa a «un solo lote con saldo por línea» (índice parcial). La tabla `purchase_item_corrections` guarda la versión anterior de cada línea en `previous`.
+  - **`correctPurchase`.** La línea guarda la versión vigente. Por cada línea cambiada, bajo bloqueo:
+    - `reverseReceipt` exige que el lote no se haya consumido (INV11), lo deja en 0 y registra `purchase_correction` negativo;
+    - `receive` crea el lote sustituto con la fecha original y otro `purchase_correction` positivo;
+    - el promedio se revierte con la inversa de P5 (`reverseInbound`) y se recalcula con P5.
+  - **Reintentos.** Una línea igual a la pedida se omite, así que un reintento no cambia nada. Publica `PurchaseCorrected`.
+  - **Ruta y limpieza.** Ruta `layers/core/server/api/purchases/items.patch.ts` con `purchases.register`. Se borran la ruta heredada y `updatePurchaseItems`; el módulo heredado solo conserva `getPage`.
+  - **Lote consumido.** Responde 409 con la alternativa: un ajuste de inventario.
+  - **Tests.** PC2 y PC3 quedan invertidos en `purchaseCorrection.test.ts`, que cubre INV1, INV2 e INV10, el reintento, D58 y la validación.
 
 ### F5-T9 — Conteos de inventario
 - **Objetivo:** `startCount`, `applyCount` y `closeCount` atómicos, con decimales y FIFO.

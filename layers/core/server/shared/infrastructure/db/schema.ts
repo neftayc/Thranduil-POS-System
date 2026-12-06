@@ -3,10 +3,38 @@
 import { authUsers } from "drizzle-orm/supabase"
 import { pgSchema as authPgSchema, uuid as authUuid } from "drizzle-orm/pg-core"
 const authSessions = authPgSchema("auth").table("sessions", { id: authUuid("id").primaryKey() })
-import { pgTable, pgPolicy, text, jsonb, timestamp, index, foreignKey, check, uuid, boolean, integer, numeric, uniqueIndex, char, bigint, vector, smallint, pgView } from "drizzle-orm/pg-core"
+import { pgTable, index, foreignKey, pgPolicy, uuid, jsonb, timestamp, text, check, boolean, integer, numeric, uniqueIndex, char, bigint, vector, smallint, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
+
+export const purchaseItemCorrections = pgTable("purchase_item_corrections", {
+	id: uuid().defaultRandom().notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+	purchaseItemId: uuid("purchase_item_id").notNull(),
+	previous: jsonb().notNull(),
+	correctedBy: uuid("corrected_by"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("purchase_item_corrections_item_idx").using("btree", table.purchaseItemId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.correctedBy],
+			foreignColumns: [authUsers.id],
+			name: "purchase_item_corrections_corrected_by_fkey"
+		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "purchase_item_corrections_tenant_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId, table.purchaseItemId],
+			foreignColumns: [purchaseItems.id, purchaseItems.tenantId],
+			name: "purchase_item_corrections_tenant_id_purchase_item_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+]);
 
 export const imageCache = pgTable("image_cache", {
 	hash: text().notNull(),
@@ -26,15 +54,15 @@ export const comboWorkspaces = pgTable("combo_workspaces", {
 }, (table) => [
 	index("combo_workspaces_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.userId],
-			foreignColumns: [authUsers.id],
-			name: "combo_workspaces_user_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
 			name: "combo_workspaces_tenant_fk"
 		}),
+	foreignKey({
+			columns: [table.userId],
+			foreignColumns: [authUsers.id],
+			name: "combo_workspaces_user_id_fkey"
+		}).onDelete("cascade"),
 	pgPolicy("combo_workspaces_delete_own", { as: "permissive", for: "delete", to: ["public"], using: sql`(auth.uid() = user_id)` }),
 	pgPolicy("combo_workspaces_insert_own", { as: "permissive", for: "insert", to: ["public"] }),
 	pgPolicy("combo_workspaces_select_own", { as: "permissive", for: "select", to: ["public"] }),
@@ -79,15 +107,15 @@ export const customers = pgTable("customers", {
 }, (table) => [
 	index("customers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "customers_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.customerGroup, table.tenantId],
 			foreignColumns: [customerGroups.code, customerGroups.tenantId],
 			name: "customers_customer_group_fkey"
 		}).onUpdate("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "customers_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -104,9 +132,9 @@ export const inventoryBalances = pgTable("inventory_balances", {
 }, (table) => [
 	index("inventory_balances_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "inventory_balances_tenant_fk"
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "inventory_balances_location_fkey"
 		}),
 	foreignKey({
 			columns: [table.productId, table.tenantId],
@@ -114,9 +142,9 @@ export const inventoryBalances = pgTable("inventory_balances", {
 			name: "inventory_balances_product_id_fkey"
 		}).onDelete("cascade"),
 	foreignKey({
-			columns: [table.tenantId, table.locationId],
-			foreignColumns: [locations.id, locations.tenantId],
-			name: "inventory_balances_location_fkey"
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "inventory_balances_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -151,14 +179,14 @@ export const inventoryCountSessions = pgTable("inventory_count_sessions", {
 			name: "inventory_count_sessions_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "inventory_count_sessions_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.tenantId, table.locationId],
 			foreignColumns: [locations.id, locations.tenantId],
 			name: "inventory_count_sessions_location_fkey"
+		}),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "inventory_count_sessions_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -196,11 +224,6 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 			name: "inventory_count_items_applied_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "inventory_count_items_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "inventory_count_items_product_id_fkey"
@@ -210,6 +233,11 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 			foreignColumns: [inventoryCountSessions.id, inventoryCountSessions.tenantId],
 			name: "inventory_count_items_session_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "inventory_count_items_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("inventory_count_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -262,15 +290,15 @@ export const productPrices = pgTable("product_prices", {
 			name: "product_prices_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_prices_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_prices_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_prices_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -309,15 +337,15 @@ export const productUnitConversions = pgTable("product_unit_conversions", {
 	index("product_unit_conversions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	uniqueIndex("uq_product_unit_conversions_product_unit").using("btree", sql`product_id`, sql`lower(unit_name)`),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_unit_conversions_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_unit_conversions_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_unit_conversions_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("product_unit_conversions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -384,9 +412,9 @@ export const purchases = pgTable("purchases", {
 			name: "purchases_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "purchases_tenant_fk"
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "purchases_location_fkey"
 		}),
 	foreignKey({
 			columns: [table.supplierId, table.tenantId],
@@ -394,9 +422,9 @@ export const purchases = pgTable("purchases", {
 			name: "purchases_supplier_id_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId, table.locationId],
-			foreignColumns: [locations.id, locations.tenantId],
-			name: "purchases_location_fkey"
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "purchases_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -422,11 +450,6 @@ export const purchaseItems = pgTable("purchase_items", {
 	index("idx_purchase_items_purchase").using("btree", table.purchaseId.asc().nullsLast().op("uuid_ops")),
 	index("purchase_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "purchase_items_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "purchase_items_product_id_fkey"
@@ -436,6 +459,11 @@ export const purchaseItems = pgTable("purchase_items", {
 			foreignColumns: [purchases.id, purchases.tenantId],
 			name: "purchase_items_purchase_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "purchase_items_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -465,11 +493,6 @@ export const saleItems = pgTable("sale_items", {
 	index("idx_sale_items_sale").using("btree", table.saleId.asc().nullsLast().op("uuid_ops")),
 	index("sale_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "sale_items_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "sale_items_product_id_fkey"
@@ -479,6 +502,11 @@ export const saleItems = pgTable("sale_items", {
 			foreignColumns: [sales.id, sales.tenantId],
 			name: "sale_items_sale_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "sale_items_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("sale_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -509,6 +537,11 @@ export const sales = pgTable("sales", {
 			name: "sales_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
+			columns: [table.customerId, table.tenantId],
+			foreignColumns: [customers.id, customers.tenantId],
+			name: "sales_customer_id_fkey"
+		}).onDelete("set null"),
+	foreignKey({
 			columns: [table.soldBy],
 			foreignColumns: [authUsers.id],
 			name: "sales_sold_by_fkey"
@@ -518,11 +551,6 @@ export const sales = pgTable("sales", {
 			foreignColumns: [tenants.id],
 			name: "sales_tenant_fk"
 		}),
-	foreignKey({
-			columns: [table.customerId, table.tenantId],
-			foreignColumns: [customers.id, customers.tenantId],
-			name: "sales_customer_id_fkey"
-		}).onDelete("set null"),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("sales_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -545,11 +573,6 @@ export const productCustomerGroupPrices = pgTable("product_customer_group_prices
 	index("idx_product_customer_group_prices_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
 	index("product_customer_group_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_customer_group_prices_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.customerGroup, table.tenantId],
 			foreignColumns: [customerGroups.code, customerGroups.tenantId],
 			name: "product_customer_group_prices_customer_group_fkey"
@@ -559,6 +582,11 @@ export const productCustomerGroupPrices = pgTable("product_customer_group_prices
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_customer_group_prices_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_customer_group_prices_tenant_fk"
+		}),
 	pgPolicy("product_customer_group_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -584,11 +612,6 @@ export const productPresentationPrices = pgTable("product_presentation_prices", 
 	index("idx_product_presentation_prices_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.unitName.asc().nullsLast().op("bool_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
 	index("product_presentation_prices_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_presentation_prices_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.customerGroup, table.tenantId],
 			foreignColumns: [customerGroups.code, customerGroups.tenantId],
 			name: "product_presentation_prices_customer_group_fkey"
@@ -598,6 +621,11 @@ export const productPresentationPrices = pgTable("product_presentation_prices", 
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_presentation_prices_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_presentation_prices_tenant_fk"
+		}),
 	foreignKey({
 			columns: [table.unitName, table.tenantId],
 			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
@@ -630,11 +658,6 @@ export const productPromotions = pgTable("product_promotions", {
 	index("idx_product_promotions_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.unitName.asc().nullsLast().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
 	index("product_promotions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_promotions_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.customerGroup, table.tenantId],
 			foreignColumns: [customerGroups.code, customerGroups.tenantId],
 			name: "product_promotions_customer_group_fkey"
@@ -644,6 +667,11 @@ export const productPromotions = pgTable("product_promotions", {
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_promotions_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_promotions_tenant_fk"
+		}),
 	foreignKey({
 			columns: [table.unitName, table.tenantId],
 			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
@@ -669,15 +697,15 @@ export const schoolListItems = pgTable("school_list_items", {
 }, (table) => [
 	index("school_list_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_list_items_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.listId, table.tenantId],
 			foreignColumns: [schoolLists.id, schoolLists.tenantId],
 			name: "school_list_items_list_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_list_items_tenant_fk"
+		}),
 	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -699,15 +727,15 @@ export const productSearchSynonyms = pgTable("product_search_synonyms", {
 	index("idx_product_search_synonyms_phrase").using("btree", table.phraseNorm.asc().nullsLast().op("text_ops")).where(sql`active`),
 	index("product_search_synonyms_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_search_synonyms_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_search_synonyms_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_search_synonyms_tenant_fk"
+		}),
 	pgPolicy("product_search_synonyms_read", { as: "permissive", for: "select", to: ["authenticated"], using: sql`true` }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -728,11 +756,6 @@ export const schoolLists = pgTable("school_lists", {
 }, (table) => [
 	index("school_lists_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_lists_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.gradeId, table.tenantId],
 			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
 			name: "school_lists_grade_id_fkey"
@@ -747,6 +770,11 @@ export const schoolLists = pgTable("school_lists", {
 			foreignColumns: [schoolSections.id, schoolSections.tenantId],
 			name: "school_lists_section_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_lists_tenant_fk"
+		}),
 	pgPolicy("Service role can do all on school_lists", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -769,11 +797,6 @@ export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
 	index("idx_product_wholesale_tiers_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops"), table.customerGroup.asc().nullsLast().op("bool_ops"), table.minQtyBase.desc().nullsFirst().op("bool_ops"), table.active.asc().nullsLast().op("bool_ops"), table.priority.asc().nullsLast().op("bool_ops")),
 	index("product_wholesale_tiers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_wholesale_tiers_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.customerGroup, table.tenantId],
 			foreignColumns: [customerGroups.code, customerGroups.tenantId],
 			name: "product_wholesale_tiers_customer_group_fkey"
@@ -783,6 +806,11 @@ export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_wholesale_tiers_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_wholesale_tiers_tenant_fk"
+		}),
 	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("product_wholesale_tiers_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
@@ -813,11 +841,6 @@ export const saleCostAllocations = pgTable("sale_cost_allocations", {
 			name: "sale_cost_allocations_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "sale_cost_allocations_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.layerId, table.tenantId],
 			foreignColumns: [stockCostLayers.id, stockCostLayers.tenantId],
 			name: "sale_cost_allocations_layer_id_fkey"
@@ -837,6 +860,11 @@ export const saleCostAllocations = pgTable("sale_cost_allocations", {
 			foreignColumns: [saleItems.id, saleItems.tenantId],
 			name: "sale_cost_allocations_sale_item_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "sale_cost_allocations_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("sale_cost_allocations_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -863,11 +891,6 @@ export const salesOrderItems = pgTable("sales_order_items", {
 	index("idx_sales_order_items_product").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
 	index("sales_order_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "sales_order_items_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.orderId, table.tenantId],
 			foreignColumns: [salesOrders.id, salesOrders.tenantId],
 			name: "sales_order_items_order_id_fkey"
@@ -877,6 +900,11 @@ export const salesOrderItems = pgTable("sales_order_items", {
 			foreignColumns: [products.id, products.tenantId],
 			name: "sales_order_items_product_id_fkey"
 		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "sales_order_items_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("sales_order_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -908,11 +936,6 @@ export const salesOrders = pgTable("sales_orders", {
 			name: "sales_orders_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "sales_orders_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.customerId, table.tenantId],
 			foreignColumns: [customers.id, customers.tenantId],
 			name: "sales_orders_customer_id_fkey"
@@ -922,6 +945,11 @@ export const salesOrders = pgTable("sales_orders", {
 			foreignColumns: [sales.id, sales.tenantId],
 			name: "sales_orders_paid_sale_id_fkey"
 		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "sales_orders_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("sales_orders_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -939,15 +967,15 @@ export const schoolGrades = pgTable("school_grades", {
 }, (table) => [
 	index("school_grades_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_grades_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.institutionId, table.tenantId],
 			foreignColumns: [institutions.id, institutions.tenantId],
 			name: "school_grades_institution_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_grades_tenant_fk"
+		}),
 	pgPolicy("Service role can do all on school_grades", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -969,11 +997,6 @@ export const schoolListItemBrands = pgTable("school_list_item_brands", {
 }, (table) => [
 	index("school_list_item_brands_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_list_item_brands_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.itemId, table.tenantId],
 			foreignColumns: [schoolListItems.id, schoolListItems.tenantId],
 			name: "school_list_item_brands_item_id_fkey"
@@ -983,6 +1006,11 @@ export const schoolListItemBrands = pgTable("school_list_item_brands", {
 			foreignColumns: [products.id, products.tenantId],
 			name: "school_list_item_brands_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_list_item_brands_tenant_fk"
+		}),
 	pgPolicy("Service role can do all on school_list_item_brands", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -997,15 +1025,15 @@ export const schoolSections = pgTable("school_sections", {
 }, (table) => [
 	index("school_sections_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_sections_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.gradeId, table.tenantId],
 			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
 			name: "school_sections_grade_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_sections_tenant_fk"
+		}),
 	pgPolicy("Service role can do all on school_sections", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -1034,9 +1062,9 @@ export const stockMovements = pgTable("stock_movements", {
 			name: "stock_movements_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "stock_movements_tenant_fk"
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "stock_movements_location_fkey"
 		}),
 	foreignKey({
 			columns: [table.productId, table.tenantId],
@@ -1044,9 +1072,9 @@ export const stockMovements = pgTable("stock_movements", {
 			name: "stock_movements_product_id_fkey"
 		}).onDelete("restrict"),
 	foreignKey({
-			columns: [table.tenantId, table.locationId],
-			foreignColumns: [locations.id, locations.tenantId],
-			name: "stock_movements_location_fkey"
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "stock_movements_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -1073,9 +1101,11 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 	locationId: uuid("location_id").notNull(),
 }, (table) => [
-	index("idx_stock_cost_layers_product_fifo").using("btree", table.productId.asc().nullsLast().op("int8_ops"), table.layerDate.asc().nullsLast().op("timestamptz_ops"), table.fifoOrder.asc().nullsLast().op("int8_ops")),
+	index("idx_stock_cost_layers_product_fifo").using("btree", table.productId.asc().nullsLast().op("int8_ops"), table.layerDate.asc().nullsLast().op("uuid_ops"), table.fifoOrder.asc().nullsLast().op("uuid_ops")),
 	index("idx_stock_cost_layers_purchase").using("btree", table.purchaseId.asc().nullsLast().op("uuid_ops")),
+	index("stock_cost_layers_item_idx").using("btree", table.purchaseItemId.asc().nullsLast().op("uuid_ops")),
 	index("stock_cost_layers_key_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.productId.asc().nullsLast().op("uuid_ops"), table.locationId.asc().nullsLast().op("uuid_ops")),
+	uniqueIndex("stock_cost_layers_live_item_idx").using("btree", table.purchaseItemId.asc().nullsLast().op("uuid_ops")).where(sql`(qty_remaining > (0)::numeric)`),
 	index("stock_cost_layers_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.createdBy],
@@ -1083,9 +1113,9 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 			name: "stock_cost_layers_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "stock_cost_layers_tenant_fk"
+			columns: [table.tenantId, table.locationId],
+			foreignColumns: [locations.id, locations.tenantId],
+			name: "stock_cost_layers_location_fkey"
 		}),
 	foreignKey({
 			columns: [table.productId, table.tenantId],
@@ -1103,9 +1133,9 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 			name: "stock_cost_layers_purchase_item_id_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId, table.locationId],
-			foreignColumns: [locations.id, locations.tenantId],
-			name: "stock_cost_layers_location_fkey"
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "stock_cost_layers_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
@@ -1135,11 +1165,6 @@ export const supplierQuoteItems = pgTable("supplier_quote_items", {
 	index("idx_supplier_quote_items_quote").using("btree", table.quoteId.asc().nullsLast().op("uuid_ops")),
 	index("supplier_quote_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "supplier_quote_items_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "supplier_quote_items_product_id_fkey"
@@ -1149,6 +1174,11 @@ export const supplierQuoteItems = pgTable("supplier_quote_items", {
 			foreignColumns: [supplierQuotes.id, supplierQuotes.tenantId],
 			name: "supplier_quote_items_quote_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "supplier_quote_items_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("supplier_quote_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -1179,15 +1209,15 @@ export const supplierQuotes = pgTable("supplier_quotes", {
 			name: "supplier_quotes_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "supplier_quotes_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.supplierId, table.tenantId],
 			foreignColumns: [suppliers.id, suppliers.tenantId],
 			name: "supplier_quotes_supplier_id_fkey"
 		}).onDelete("restrict"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "supplier_quotes_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("supplier_quotes_all_auth", { as: "permissive", for: "all", to: ["public"] }),
@@ -1291,15 +1321,15 @@ export const productSearchIndex = pgTable("product_search_index", {
 	index("idx_product_search_index_trgm").using("gin", table.searchText.asc().nullsLast().op("gin_trgm_ops")),
 	index("product_search_index_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "product_search_index_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.productId, table.tenantId],
 			foreignColumns: [products.id, products.tenantId],
 			name: "product_search_index_product_id_fkey"
 		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "product_search_index_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
@@ -1479,6 +1509,11 @@ export const kitComponents = pgTable("kit_components", {
 }, (table) => [
 	index("kit_components_component_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.componentId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
+			columns: [table.tenantId, table.componentId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "kit_components_tenant_id_component_id_fkey"
+		}),
+	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
 			name: "kit_components_tenant_id_fkey"
@@ -1488,15 +1523,10 @@ export const kitComponents = pgTable("kit_components", {
 			foreignColumns: [products.id, products.tenantId],
 			name: "kit_components_tenant_id_kit_id_fkey"
 		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.tenantId, table.componentId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "kit_components_tenant_id_component_id_fkey"
-		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("kit_components_qty_check", sql`qty > (0)::numeric`),
 	check("kit_components_check", sql`kit_id <> component_id`),
+	check("kit_components_qty_check", sql`qty > (0)::numeric`),
 ]);
 
 export const stockReconciliationLog = pgTable("stock_reconciliation_log", {
@@ -1521,6 +1551,7 @@ export const stockReconciliationLog = pgTable("stock_reconciliation_log", {
 			foreignColumns: [tenants.id],
 			name: "stock_reconciliation_log_tenant_id_fkey"
 		}).onDelete("cascade"),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
 	check("stock_reconciliation_log_action_check", sql`action = ANY (ARRAY['movement'::text, 'layer_in'::text, 'layer_out'::text, 'negative_balance'::text, 'product_copy'::text])`),
 ]);
 
@@ -1553,20 +1584,20 @@ export const products = pgTable("products", {
 	index("products_embedding_idx").using("ivfflat", table.embedding.asc().nullsLast().op("vector_cosine_ops")).with({lists: "50"}),
 	index("products_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "products_tenant_fk"
-		}),
-	foreignKey({
 			columns: [table.categoryId, table.tenantId],
 			foreignColumns: [productCategories.id, productCategories.tenantId],
 			name: "products_category_id_fkey"
 		}).onDelete("set null"),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "products_tenant_fk"
+		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	pgPolicy("products_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	check("products_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
 	check("products_attributes_check", sql`jsonb_typeof(attributes) = 'object'::text`),
+	check("products_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
 	check("products_tax_category_check", sql`tax_category = ANY (ARRAY['taxed'::text, 'exempt'::text, 'unaffected'::text])`),
 ]);
 
@@ -1587,25 +1618,25 @@ export const stockReservations = pgTable("stock_reservations", {
 	index("stock_reservations_active_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.productId.asc().nullsLast().op("uuid_ops"), table.locationId.asc().nullsLast().op("uuid_ops")).where(sql`(status = 'active'::text)`),
 	index("stock_reservations_expiry_idx").using("btree", table.expiresAt.asc().nullsLast().op("timestamptz_ops")).where(sql`(status = 'active'::text)`),
 	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "stock_reservations_tenant_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
 			columns: [table.createdBy],
 			foreignColumns: [authUsers.id],
 			name: "stock_reservations_created_by_fkey"
 		}).onDelete("set null"),
 	foreignKey({
-			columns: [table.tenantId, table.productId],
-			foreignColumns: [products.id, products.tenantId],
-			name: "stock_reservations_tenant_id_product_id_fkey"
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "stock_reservations_tenant_id_fkey"
 		}).onDelete("cascade"),
 	foreignKey({
 			columns: [table.tenantId, table.locationId],
 			foreignColumns: [locations.id, locations.tenantId],
 			name: "stock_reservations_tenant_id_location_id_fkey"
 		}),
+	foreignKey({
+			columns: [table.tenantId, table.productId],
+			foreignColumns: [products.id, products.tenantId],
+			name: "stock_reservations_tenant_id_product_id_fkey"
+		}).onDelete("cascade"),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("stock_reservations_qty_base_check", sql`qty_base > (0)::numeric`),

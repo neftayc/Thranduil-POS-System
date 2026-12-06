@@ -27,3 +27,14 @@ export const registerPurchaseSchema = z.object({
     cost_unit: unitCostSchema
   })).min(1, 'Items inválidos').max(500)
 })
+
+/** PATCH /api/purchases/items (F5-T8): corrected lines of one purchase. */
+export const correctPurchaseSchema = z.object({
+  purchase_id: z.uuid(),
+  items: z.array(z.object({
+    id: z.uuid(),
+    unit_name: z.string().nullish(),
+    qty: quantitySchema,
+    cost_unit: unitCostSchema
+  })).min(1, 'Items inválidos').max(500)
+})

@@ -1,4 +1,4 @@
-import { makeInventoryPorts, receive } from '../../inventory'
+import { makeInventoryPorts, receive, reverseReceipt } from '../../inventory'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { StockReceiver } from '../application/ports'
 
@@ -12,6 +12,20 @@ export const makeStockReceiver = (tx: Tx): StockReceiver => ({
       await receive(ports, balances.get(l.productId)!, location, l.qtyBase, l.unitCostBase,
         { type: 'purchase', refTable: 'purchases', refId: purchaseId },
         { source: 'purchase', layerDate, purchaseId, purchaseItemId: l.purchaseItemId })
+    }
+  },
+
+  async correctPurchase(purchaseId, lines) {
+    const ports = makeInventoryPorts(tx)
+    const location = await ports.repo.defaultLocation()
+    const balances = await ports.repo.lockBalances(lines.map((l) => l.productId), location)
+    const ref = { type: 'purchase_correction' as const, refTable: 'purchases', refId: purchaseId }
+    for (const l of lines) {
+      const balance = balances.get(l.productId)!
+      const layer = await ports.repo.lockPurchaseLayer(l.purchaseItemId)
+      await reverseReceipt(ports, balance, layer, ref)
+      await receive(ports, balance, layer!.locationId, l.qtyBase, l.unitCostBase, ref,
+        { source: 'purchase', layerDate: layer!.layerDate, purchaseId, purchaseItemId: l.purchaseItemId })
     }
   }
 })

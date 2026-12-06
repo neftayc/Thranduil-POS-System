@@ -13,12 +13,31 @@ export interface PurchaseHeader {
   total: string
 }
 
+/** A stored purchase line (current version). */
+export interface StoredLine {
+  id: string
+  productId: string
+  unitName: string
+  qtyUom: string
+  factor: string
+  unitCostUom: string
+  qtyBase: string
+  unitCostBase: string
+  total: string
+}
+
 export interface PurchasingRepository {
   supplierExists(id: string): Promise<boolean>
   /** Inserts the header; returns null when the business already has a purchase with that client request id. */
   insertPurchase(header: PurchaseHeader): Promise<string | null>
   findByClientRequest(clientRequestId: string): Promise<string | null>
   insertLine(purchaseId: string, line: PurchaseLine): Promise<string>
+  /** Lines of a purchase of the business; null when the purchase does not exist. */
+  lines(purchaseId: string): Promise<StoredLine[] | null>
+  /** Keeps the previous version and writes the corrected one. */
+  correctLine(previous: StoredLine, line: PurchaseLine): Promise<void>
+  /** Purchase total as the sum of its stored line totals; returns it. */
+  refreshTotal(purchaseId: string): Promise<string>
 }
 
 export interface ReceivedLine {
@@ -31,6 +50,8 @@ export interface ReceivedLine {
 /** Inventory side of a purchase (implemented with the inventory context): layers, movements and balances. */
 export interface StockReceiver {
   receivePurchase(purchaseId: string, layerDate: Date, lines: readonly ReceivedLine[]): Promise<void>
+  /** Reverses the unconsumed entry of each line and enters the corrected one on the same date (D58). */
+  correctPurchase(purchaseId: string, lines: readonly ReceivedLine[]): Promise<void>
 }
 
 export interface PurchasingPorts {

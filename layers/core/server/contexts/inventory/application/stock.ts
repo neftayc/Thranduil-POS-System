@@ -1,6 +1,7 @@
 import { Quantity } from '../../../shared/domain/quantity'
-import { applyInbound, applyOutbound, assertStockItem, consumeFifo } from '../domain/stock'
-import type { InventoryPorts, Issued, LayerWrite, LockedBalance, MovementWrite } from './ports'
+import { purchaseLayerConsumed } from '../domain/errors'
+import { applyInbound, applyOutbound, assertStockItem, consumeFifo, reverseInbound } from '../domain/stock'
+import type { InventoryPorts, Issued, LayerWrite, LockedBalance, MovementWrite, PurchaseLayer } from './ports'
 
 // Internal building blocks of the inventory use cases (receiveIntoLayer, recordStockMovement and consumeFifo of §3.4).
 // Both take a balance already locked with `repo.lockBalances` in the same unit of work, and update it in place.
@@ -33,4 +34,14 @@ export const issue = async ({ repo }: InventoryPorts, balance: LockedBalance, lo
   Object.assign(balance, next)
   await repo.saveBalance(balance.productId, locationId, balance)
   return issued
+}
+
+/** D58 / INV11: undoes the entry of a purchase line whose layer was not consumed; the layer is left at 0. */
+export const reverseReceipt = async ({ repo }: InventoryPorts, balance: LockedBalance, layer: PurchaseLayer | null, ref: Ref) => {
+  if (!layer || !layer.qtyRemaining.equals(layer.qtyIn)) throw purchaseLayerConsumed()
+  await repo.updateLayerRemaining(layer.id, Quantity.zero())
+  await repo.appendMovement({ ...ref, productId: balance.productId, locationId: layer.locationId,
+    qty: Quantity.zero().minus(layer.qtyIn, { allowNegative: true }), unitCost: layer.unitCost })
+  Object.assign(balance, reverseInbound(balance, layer.qtyIn, layer.unitCost, balance.name))
+  await repo.saveBalance(balance.productId, layer.locationId, balance)
 }

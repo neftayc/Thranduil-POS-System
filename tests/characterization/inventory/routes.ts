@@ -1,7 +1,7 @@
 import applyRoute from '../../../server/api/inventory/apply.post'
 import closeRoute from '../../../server/api/inventory/close.post'
 import startRoute from '../../../server/api/inventory/start.post'
-import correctPurchaseRoute from '../../../server/api/purchases/items.patch'
+import correctPurchaseRoute from '../../../layers/core/server/api/purchases/items.patch'
 import createPurchaseRoute from '../../../layers/core/server/api/purchases/create.post'
 
 import { callRoute, type Route } from '../http'

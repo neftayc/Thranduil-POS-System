@@ -51,6 +51,18 @@ export const makeDrizzleInventoryRepository = (tx: Tx): InventoryRepository => (
     return rows.map((r) => ({ ...r, layerDate: new Date(r.layerDate), qtyRemaining: Quantity.of(r.qtyRemaining) }))
   },
 
+  async lockPurchaseLayer(purchaseItemId) {
+    const [row] = await tx.select({
+      id: stockCostLayers.id, locationId: stockCostLayers.locationId, layerDate: stockCostLayers.layerDate,
+      qtyIn: stockCostLayers.qtyIn, qtyRemaining: stockCostLayers.qtyRemaining, unitCost: stockCostLayers.costUnit
+    }).from(stockCostLayers)
+      .where(and(eq(stockCostLayers.tenantId, tenant), eq(stockCostLayers.purchaseItemId, purchaseItemId), gt(stockCostLayers.qtyRemaining, '0')))
+      .for('update')
+    return row
+      ? { ...row, layerDate: new Date(row.layerDate), qtyIn: Quantity.of(row.qtyIn), qtyRemaining: Quantity.of(row.qtyRemaining) }
+      : null
+  },
+
   async appendMovement(m) {
     const [row] = await tx.insert(stockMovements).values({
       productId: m.productId, locationId: m.locationId, movementType: m.type, qty: m.qty.toNumericString(),

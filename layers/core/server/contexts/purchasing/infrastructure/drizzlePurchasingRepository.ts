@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
 
-import { purchaseItems, purchases, suppliers } from '../../../shared/infrastructure/db/schema'
+import { purchaseItemCorrections, purchaseItems, purchases, suppliers } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { PurchasingRepository } from '../application/ports'
 import { lineTotal } from '../domain/purchase'
@@ -34,5 +34,32 @@ export const makeDrizzlePurchasingRepository = (tx: Tx): PurchasingRepository =>
       costUnitUom: l.unitCostUom, qty: l.qtyBase.toNumericString(), costUnit: l.unitCostBase, totalCost: lineTotal(l)
     }).returning({ id: purchaseItems.id })
     return row!.id
+  },
+
+  async lines(purchaseId) {
+    const [purchase] = await tx.select({ id: purchases.id }).from(purchases).where(and(eq(purchases.tenantId, tenant), eq(purchases.id, purchaseId)))
+    if (!purchase) return null
+    const rows = await tx.select({
+      id: purchaseItems.id, productId: purchaseItems.productId, unitName: purchaseItems.unitName, qtyUom: purchaseItems.qtyUom,
+      factor: purchaseItems.factorToBase, unitCostUom: purchaseItems.costUnitUom, qtyBase: purchaseItems.qty,
+      unitCostBase: purchaseItems.costUnit, total: purchaseItems.totalCost
+    }).from(purchaseItems).where(and(eq(purchaseItems.tenantId, tenant), eq(purchaseItems.purchaseId, purchaseId)))
+    return rows.map((r) => ({ ...r, unitName: r.unitName ?? '', qtyUom: r.qtyUom ?? r.qtyBase, factor: r.factor ?? '1', unitCostUom: r.unitCostUom ?? r.unitCostBase }))
+  },
+
+  async correctLine(previous, l) {
+    const { id, ...version } = previous
+    await tx.insert(purchaseItemCorrections).values({ purchaseItemId: id, previous: version, correctedBy: user })
+    await tx.update(purchaseItems).set({
+      unitName: l.unitName, qtyUom: l.qtyUom.toNumericString(), factorToBase: l.factor, costUnitUom: l.unitCostUom,
+      qty: l.qtyBase.toNumericString(), costUnit: l.unitCostBase, totalCost: lineTotal(l)
+    }).where(and(eq(purchaseItems.tenantId, tenant), eq(purchaseItems.id, id)))
+  },
+
+  async refreshTotal(purchaseId) {
+    const [row] = await tx.update(purchases)
+      .set({ totalCost: sql`(select coalesce(sum(total_cost), 0) from public.purchase_items where purchase_id = ${purchaseId})` })
+      .where(and(eq(purchases.tenantId, tenant), eq(purchases.id, purchaseId))).returning({ total: purchases.totalCost })
+    return row!.total
   }
 })

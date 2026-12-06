@@ -2,4 +2,5 @@
 export * from './domain/purchase'
 export * from './application/ports'
 export * from './application/registerPurchase'
+export * from './application/correctPurchase'
 export * from './infrastructure/purchasingPorts'

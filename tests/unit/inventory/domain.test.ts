@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyInbound,
   applyOutbound,
+  reverseInbound,
   assertAvailable,
   assertStockItem,
   consumeFifo,
@@ -43,6 +44,18 @@ describe('inventory domain', () => {
 
     it('never leaves the stock negative', () => {
       expect(() => applyOutbound({ onHand: q('1'), avgCost: '1' }, q('1.001'), 'Lápiz')).toThrow(expect.objectContaining({ message: 'Stock insuficiente para Lápiz', code: 'insufficient_stock' }))
+    })
+  })
+
+  describe('D58: reverseInbound', () => {
+    it('is the inverse of applyInbound', () => {
+      expect(reverseInbound({ onHand: q('40'), avgCost: '2.75' }, q('30'), '3', 'P')).toEqual({ onHand: q('10'), avgCost: '2.0000' })
+    })
+
+    it('leaves 0 average with no stock, never a negative average, and never negative stock', () => {
+      expect(reverseInbound({ onHand: q('5'), avgCost: '2' }, q('5'), '2', 'P')).toEqual({ onHand: q('0'), avgCost: '0.0000' })
+      expect(reverseInbound({ onHand: q('5'), avgCost: '1' }, q('4'), '2', 'P').avgCost).toBe('0.0000')
+      expect(() => reverseInbound({ onHand: q('1'), avgCost: '1' }, q('2'), '1', 'P')).toThrow('Stock insuficiente para P')
     })
   })
 

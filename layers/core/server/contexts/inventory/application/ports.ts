@@ -30,6 +30,15 @@ export interface LayerWrite {
   purchaseItemId?: string
 }
 
+export interface PurchaseLayer {
+  id: string
+  locationId: string
+  layerDate: Date
+  qtyIn: Quantity
+  qtyRemaining: Quantity
+  unitCost: string
+}
+
 export interface InventoryRepository {
   defaultLocation(): Promise<string>
   /**
@@ -39,6 +48,8 @@ export interface InventoryRepository {
   lockBalances(productIds: readonly string[], locationId: string): Promise<Map<string, LockedBalance>>
   /** Layers with stock of a product in a location, in FIFO order, under FOR UPDATE (§4.2). */
   lockLayers(productId: string, locationId: string): Promise<CostLayer[]>
+  /** The layer of a purchase line that still holds stock, under FOR UPDATE (one at most: F5-T8). */
+  lockPurchaseLayer(purchaseItemId: string): Promise<PurchaseLayer | null>
   appendMovement(movement: MovementWrite): Promise<string>
   appendLayer(layer: LayerWrite): Promise<string>
   updateLayerRemaining(layerId: string, remaining: Quantity): Promise<void>

@@ -10,6 +10,8 @@ export const invalidQty = () => new ValidationError('Cantidad inválida')
 export const invalidCost = () => new ValidationError('Costo inválido')
 export const productNotFound = () => new NotFoundError('Producto no encontrado')
 export const supplierNotFound = () => new NotFoundError('Proveedor no encontrado')
+export const purchaseNotFound = () => new NotFoundError('Compra no encontrada')
+export const invalidPurchaseLine = () => new ValidationError('Detalle de compra inválido')
 export const futureDate = () => new ValidationError('La fecha de compra no puede ser futura')
 
 export interface PurchaseLine {

@@ -21,6 +21,15 @@ export const applyInbound = (balance: StockBalance, qty: Quantity, unitCost: str
   return { onHand, avgCost: cost(value.div(onHand.toBig())) }
 }
 
+/** Undoes an inbound (purchase correction): the inverse of P5, never below zero; 0 when no stock is left. */
+export const reverseInbound = (balance: StockBalance, qty: Quantity, unitCost: string, product: string): StockBalance => {
+  if (balance.onHand.lessThan(qty)) throw insufficientStock(product)
+  const onHand = balance.onHand.minus(qty)
+  if (onHand.isZero()) return { onHand, avgCost: ZERO }
+  const value = balance.onHand.toBig().times(parseBig(balance.avgCost)).minus(qty.toBig().times(parseBig(unitCost)))
+  return { onHand, avgCost: value.lt(0) ? ZERO : cost(value.div(onHand.toBig())) }
+}
+
 /** INV3 / INV10: an outbound never leaves the stock negative and keeps the average cost. */
 export const applyOutbound = (balance: StockBalance, qty: Quantity, product: string): StockBalance => {
   if (balance.onHand.lessThan(qty)) throw insufficientStock(product)

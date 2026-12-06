@@ -86,6 +86,8 @@ export interface CountRepository {
   openSession(locationId: string, code: string, notes: string | null): Promise<{ session: CountSession; alreadyOpen: boolean }>
   /** The session, locked for the count line (FOR SHARE), or null. */
   session(id: string): Promise<CountSession | null>
+  /** The applied line of the product in the session (read under the balance lock), or null. */
+  appliedLine(sessionId: string, productId: string): Promise<Record<string, unknown> | null>
   saveLine(line: CountLineWrite): Promise<Record<string, unknown>>
   closeSession(id: string, notes: string | null): Promise<string | null>
   /** D41: last purchase cost of the product in the location, or null if it was never bought there. */

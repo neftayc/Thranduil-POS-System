@@ -47,6 +47,12 @@ export const applyCount = async (ports: CountPorts, input: ApplyCountInput) => {
   const location = session.locationId
   const balance = (await ports.repo.lockBalances([input.productId], location)).get(input.productId)!
   const system = input.systemQtyAtCount ?? balance.onHand
+  // A retried request finds its own line applied: it answers that line instead of moving the stock twice.
+  const applied = await ports.counts.appliedLine(session.id, input.productId)
+  const same = (value: unknown, q: Quantity) => Quantity.of(String(value)).equals(q)
+  if (applied && same(applied.system_qty_at_count, system) && same(applied.counted, input.counted) && same(applied.non_sellable, input.nonSellable)) {
+    return { ok: true as const, changed: false, item: applied }
+  }
   const delta = countDelta(input.counted, system)
   const ref = { refTable: 'inventory_count', refId: session.id }
   if (delta.isNegative()) {

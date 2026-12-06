@@ -32,6 +32,12 @@ export const makeDrizzleCountRepository = (tx: Tx): CountRepository => ({
     return (row as CountSession | undefined) ?? null
   },
 
+  async appliedLine(sessionId, productId) {
+    const [row] = await tx.select(item).from(t)
+      .where(and(eq(t.tenantId, tenant), eq(t.sessionId, sessionId), eq(t.productId, productId), eq(t.applied, true)))
+    return row ?? null
+  },
+
   async saveLine(l) {
     const values = {
       stockSystem: l.systemQtyAtCount.toNumericString(), systemQtyAtCount: l.systemQtyAtCount.toNumericString(),

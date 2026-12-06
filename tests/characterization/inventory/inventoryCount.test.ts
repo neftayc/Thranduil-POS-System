@@ -67,6 +67,12 @@ describe.skipIf(!enabled)('inventory count', () => {
     expect(await state()).toEqual({ balance: '18.000', layers: '18.000', movements: '18.000' })
   })
 
+  it('a retried line returns the applied line without moving the stock again', async () => {
+    expect((await apply({ stock_final: 21, system_qty_at_count: 21, non_sellable: 3 })).body)
+      .toMatchObject({ changed: false, item: { non_sellable: '3.000' } })
+    expect(await state()).toEqual({ balance: '18.000', layers: '18.000', movements: '18.000' })
+  })
+
   it('I7: closing changes only the status; two sessions opened at once give one (unique partial index)', async () => {
     try {
       expect(await api('close', { session_id: SEED_SESSION, notes: 'fin' }, 'encargado@seed.test')).toMatchObject({ status: 200, body: { ok: true } })

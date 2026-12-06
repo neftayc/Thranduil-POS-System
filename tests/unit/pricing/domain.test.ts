@@ -286,6 +286,7 @@ describe('validateRule: V1–V6', () => {
     invalid(tier('0', '1'), 'la cantidad mínima debe ser mayor que 0')
     invalid(promo('fixed_price_uom', '0'), 'el valor de la promoción debe ser mayor que 0')
     invalid(promo('percent', '101'), 'el porcentaje no puede pasar de 100')
+    invalid(promo('percent', '5', { startsAt: null as unknown as Date }), 'la promoción necesita fecha de inicio')
     invalid(presentation('paquete', '5'), 'la unidad "paquete" no está configurada para el producto')
     invalid(group('1', { startsAt: AT, endsAt: AT }), 'el inicio debe ser anterior al fin')
     invalid(group('1', { customerGroup: 'institucional' }), 'el grupo "institucional" no existe o está inactivo')

@@ -71,6 +71,8 @@ export const validateRule = (rule: PriceRule, context: RuleContext, existing: re
   const minQty = minQtyOf(rule)
   if (minQty !== null && parseBig(minQty).lte(0)) throw invalidRule('la cantidad mínima debe ser mayor que 0')
   if (rule.kind === 'promotion') {
+    // The type says Date, but an edit can send it empty: the SQL requires it (R8).
+    if (!(rule.startsAt as Date | null)) throw invalidRule('la promoción necesita fecha de inicio')
     const value = parseBig(rule.value)
     if (value.lte(0)) throw invalidRule('el valor de la promoción debe ser mayor que 0')
     if (rule.promoType === 'percent' && value.gt(100)) throw invalidRule('el porcentaje no puede pasar de 100')

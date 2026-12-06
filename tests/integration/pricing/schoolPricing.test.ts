@@ -36,4 +36,16 @@ describe.skipIf(!enabled || !process.env.SUPABASE_SERVICE_ROLE)('school lists pr
     expect(line.linked_product.sale_price).toBe(Number(pos.price_uom))
     expect(line.subtotal).toBeCloseTo(12 * Number(pos.price_uom), 6)
   })
+
+  it('a product that cannot be priced keeps its sale_price instead of failing the list', async () => {
+    await db`update public.uom_catalog set active = false where tenant_id = ${A} and code = 'unidad'`
+    try {
+      const { status, body } = await callRoute(stockAnalysis as unknown as Route, undefined, {}, { as: 'cajero@seed.test', query: { list_id: LIST } })
+      const [{ sale_price }] = await db`select sale_price from public.products where id = ${product}`
+      const line = (body.items as { id: string; variants: { default: { linked_product: { sale_price: unknown } } } }[]).find((i) => i.id === item)!
+      expect([status, Number(line.variants.default.linked_product.sale_price)]).toEqual([200, Number(sale_price)])
+    } finally {
+      await db`update public.uom_catalog set active = true where tenant_id = ${A} and code = 'unidad'`
+    }
+  })
 })

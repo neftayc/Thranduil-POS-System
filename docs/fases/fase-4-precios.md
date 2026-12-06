@@ -498,6 +498,15 @@ Aplicar la regla de `fases/README.md`. Además:
   - Ningún código TS llama a `resolve_sale_item_pricing`. Los comentarios del agente nombran ahora `pricing.resolvePrices`. La función SQL y `customer_group_for_sale` siguen, porque las usan `create_sale` y `create_sales_order` (limpieza de la Fase 6), y la paridad (T7) las vigila.
   - Se retira el script `pnpm test:agent`, roto desde que sus archivos pasaron a Vitest; esos tests corren en `pnpm test` (proyecto `unit`). Se actualizan `AGENTS.md` y `docs/yachay-agent-api.md`.
   - Se eliminan 72 avisos de ESLint del código heredado.
+- **Revisión del supervisor (2026-12-05), corregido:**
+  - editar una promoción con el inicio vacío daba 500: `validateRule` lo rechaza con «la promoción necesita fecha de inicio» (test de dominio y de ruta);
+  - una lista escolar fallaba entera si un producto no se podía cotizar (por ejemplo, unidad base inactiva): `priceSchoolItems` reintenta cada producto por separado, y el que falla conserva `sale_price` (test).
+- **Deuda declarada (no bloquea la fase):**
+  - la pantalla de precios muestra «Datos inválidos» sin detalle cuando zod rechaza el cuerpo, porque solo lee `statusMessage`; los mensajes de V1–V6 sí se ven. Se arregla con la pantalla (Fase 9);
+  - el agente cotiza en `platform_config.fallback_tenant_id`, que se borra al abrir el segundo negocio: antes de esa puerta, el agente necesita el negocio de su sesión;
+  - en `sales.vue`, un repreciado en curso puede cruzarse con un cambio del carrito (la línea nueva se cotiza aparte y no se pierde);
+  - la paridad (T7) compara `factor` y `qty_base` como `Number`, y la muestra aleatoria no fuerza empates de `created_at` (§T6);
+  - `catalog` y `pricing` se importan entre sí por sus `index.ts` (el catálogo guarda el precio con `pricing`; `pricing` usa `UnitCatalog`/`factorFor`). No hay ciclo en tiempo de carga.
 
 ---
 

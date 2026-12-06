@@ -11,7 +11,10 @@ export const priceSchoolItems = async ({ uow, tenantId }: Pick<ApiHandlerContext
   const targets = (items as SchoolItem[]).flatMap((item) =>
     (item.brands ?? []).flatMap((brand) => (brand.product ? [{ product: brand.product, qty: String(item.qty || 1) }] : [])))
   if (!targets.length) return
-  const prices = await uow.run((tx) =>
-    resolvePrices(makePricingPorts(tx, tenantId), { lines: targets.map((t) => ({ productId: t.product.id, qty: t.qty })) }))
-  targets.forEach((t, i) => { t.product.sale_price = Number(prices[i]!.priceUom) })
+  const price = (lines: typeof targets) => uow.run((tx) =>
+    resolvePrices(makePricingPorts(tx, tenantId), { lines: lines.map((t) => ({ productId: t.product.id, qty: t.qty })) }))
+  // One batch; if a product cannot be priced (e.g. its base unit is inactive), each one alone, and the failing ones
+  // keep sale_price, so one bad product does not break the whole report.
+  const prices = await price(targets).catch(() => Promise.all(targets.map((t) => price([t]).then(([r]) => r, () => null))))
+  targets.forEach((t, i) => { const r = prices[i]; if (r) t.product.sale_price = Number(r.priceUom) })
 }

@@ -92,6 +92,11 @@ describe.skipIf(!enabled)('pricing routes', () => {
     expect(await call(updateRule, { active: false }, { kind: 'presentation', id: ruleId })).toMatchObject({ status: 200 })
     expect(await read()).toMatchObject({ unit_name: 'caja', price_uom: '95.5000', active: false })
 
+    const promo = await call(createRule, { product_id: product, name: 'Ruta T8', promo_type: 'percent', promo_value: 5, starts_at: '2026-01-01T00:00:00Z' },
+      { kind: 'promotion' })
+    expect(await call(updateRule, { starts_at: null }, { kind: 'promotion', id: promo.body.id as string }))
+      .toEqual({ status: 400, body: { statusMessage: 'Regla de precio inválida: la promoción necesita fecha de inicio' } })
+
     expect(await call(createRule, { product_id: product, name: 'Ruta T8', promo_type: 'percent', promo_value: 120, starts_at: '2026-01-01T00:00:00Z' },
       { kind: 'promotion' })).toEqual({ status: 400, body: { statusMessage: 'Regla de precio inválida: el porcentaje no puede pasar de 100' } })
     expect((await call(createRule, { product_id: product }, { kind: 'wholesale' })).status).toBe(400)

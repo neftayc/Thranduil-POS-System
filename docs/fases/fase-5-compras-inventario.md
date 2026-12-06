@@ -275,6 +275,12 @@ Para cada clave `(tenant_id, product_id, location_id)` presente en saldos, movim
   1. Por cada regla P, un test contra la RPC `create_purchase` en Supabase local: unidades con factor, promedio ponderado, lote, movimiento, total.
   2. Tests que **documenten los defectos** PC2, PC3, I2, I4 e I5. Se marcan como «comportamiento que se corrige a propósito» y se invierten en T8 y T9.
 - **Terminado cuando:** los tests pasan contra la implementación actual y cada uno cita su regla (P1…, I1…).
+- **Implementado (2026-12-05):** `tests/characterization/inventory/`:
+  - `purchases.test.ts` (P1–P11) llama a la RPC como cada usuario del seed, dentro de una transacción que se revierte (`harness.ts`).
+  - `purchaseCorrection.test.ts` (PC1–PC3) e `inventoryCount.test.ts` (I1–I7) llaman a las rutas heredadas con la sesión del seed; confirman y borran lo creado (`routes.ts`).
+  - `saleStock.test.ts`: efecto en stock de `create_sale` (FIFO y lote `auto-balance`) y de `pay_sales_order` sin FIFO (O6).
+  - Defectos fijados a propósito: PC2, PC3, I2, I3/I5, I4, I6 y O6. I5 concurrente no es determinista con las rutas; lo cubren los tests de concurrencia de T6.
+  - El seed ya tenía los casos necesarios; no se modificó.
 
 ### F5-T2 — Informe de conciliación
 - **Objetivo:** conocer el descuadre real antes de migrar (§5.1).

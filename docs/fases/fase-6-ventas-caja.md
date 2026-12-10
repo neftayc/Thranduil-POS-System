@@ -1,6 +1,6 @@
 # Fase 6 — Ventas y caja
 
-> **Estado:** Por validar al iniciar · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Validada (2026-12-10) · **Detalle:** por caso de uso + modelo de dominio
 > **Arquitectura:**
 > - D8 (caja), D10 (documento de venta), D12 (devoluciones y anulaciones), D18–D19 (agente), D26–D28 y D44 (requisitos del segundo negocio)
 > - D38 (decimales), D39 (stock negativo bloqueado), D40 (costo de devolución), D42 (correlativos)
@@ -96,6 +96,36 @@ Estas reglas son la base de los tests de caracterización (T1). Cada test cita s
 - [ ] Interfaz de caja mínima acordada (pantallas de abrir y cerrar caja).
 - [ ] Decisiones pendientes de §10 resueltas en la validación de inicio.
 - [ ] Respaldo de producción antes de cada migración (D44).
+
+### 2.1 Validación de inicio (2026-12-10)
+
+**Decisiones del dueño (2026-12-10):**
+- **DP6-9:** después de una devolución parcial solo se devuelve el saldo pendiente. La anulación íntegra queda para ventas sin devoluciones previas.
+- **DP6-5:** las reservas de un pedido vencen; por defecto a las 48 h, configurable por negocio.
+- **DP6-6:** el código del pedido pasa a la serie `order/P001` (`P001-000123`).
+- **Caja (T6):** `tenant_settings.cash_sessions_required` nace en `false`. Se activa por negocio cuando el personal esté listo; mientras tanto se vende sin abrir caja. Cambia el «por defecto `true`» del plan.
+
+**Propuestas adoptadas sin cambio:**
+- **DP6-7:** el ejecutor del agente se mueve en la Fase 8; aquí solo cambia a qué llama.
+- **DP6-8:** el modelo y la API admiten varias formas de pago; la interfaz del POS, en la Fase 9.
+
+**Ajustes por decisiones ya tomadas:**
+- **D68, sin interruptor:** T5 no crea `ENGINE_REGISTER_SALE`. La paridad la prueban los tests de T1 contra la RPC heredada, y las RPC se borran al publicar, en migraciones aparte y últimas (T12).
+- **Publicación:** las partes de producción de T5, T12 y T13 quedan para la publicación, con permiso: staging, dos semanas estables y ensayo de la puerta del segundo negocio.
+
+**Contraste con el código (rama `claude/fase-6-ventas-caja` sobre `main` `c6435b0`):**
+- **RPC heredadas:**
+  - `create_sale` y `pay_sales_order` ya filtran por ubicación;
+  - `pay_sales_order` ya consume FIFO (O6 corregida en F5-T3, migración `20261206034533`);
+  - `create_sales_order`, `resolve_sale_item_pricing` y `resolve_payment_method_code` siguen vigentes.
+- **Ajustes manuales (SV2 y SV3):** ya viven en `pricing/domain/manualAdjustment.ts` (M1–M5, Fase 4). T3 los usa en vez de duplicarlos.
+- **Fase 5:** `reserveStock`, `consumeReservation`, `issue` (FIFO) y `getStock` están en `contexts/inventory`. `issue` todavía no descuenta lo reservado; T5 y T7 deben hacer que la venta consuma su propia reserva (INV4).
+- **Código heredado:**
+  - `server/modules/sales/**`: `createSale`, `holdOrder`, `payHeld`, `deleteHeld`, `listHeld` y `getPage`;
+  - rutas `server/api/sales/{create-sale,hold,held,page}` y `held/[id]`.
+- **Pantalla:** `app/pages/sales.vue:244` (`HOLD_STORAGE_KEY`) y `:247` (`isOrdersBackendMissing`) confirman O9.
+- **Agente:** `server/modules/agent/infra/supabaseSaleExecutor.ts` y `agent/app/reservations.ts` siguen como en §1.3.
+- **T1 ya avanzado:** en la Fase 5, `tests/characterization/inventory/saleStock.test.ts` cubre S1, S2 y O6. T1 completa el resto.
 
 ---
 
@@ -404,6 +434,7 @@ pnpm vitest run tests/agent
 
 | Fecha | Cambio | Motivo |
 |---|---|---|
+| 2026-12-10 | Validación de inicio (§2.1): DP6-5, DP6-6 y DP6-9 resueltas por el dueño; caja opcional al inicio; sin interruptor (D68); contraste con el código. | F6-T0 |
 | 2026-11-18 | Se definen el precio pactado, la idempotencia entre reintentos, la reversión segura y el ensayo de dos negocios. | Revisión de arquitectura v1.4 |
 | 2026-11-18 | Consolidación: DP6-1 a DP6-4 resueltas (D61, D60, D62, D55). F6-T1 se adelanta al inicio de la Fase 5. El precio en pedidos ya exige permiso desde F0-T9; desde la Fase 2 el permiso se puede conceder por usuario (D57). DP6-5 a DP6-8 siguen abiertas para la validación de inicio. | Decisiones del usuario |
 | 2026-11-18 | Documento inicial | Plan de fases |

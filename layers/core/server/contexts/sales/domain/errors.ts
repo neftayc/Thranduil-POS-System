@@ -10,3 +10,4 @@ export const emptySale = () => new ValidationError('Agrega productos a la venta'
 export const sellerNotAllowed = () => new ForbiddenError('No puedes registrar ventas a nombre de otro vendedor') // SV7
 export const sellerInactive = () => new ValidationError('El vendedor no es un miembro activo del negocio') // SV7
 export const approvalNotAllowed = () => new ForbiddenError('Solo puedes aprobar como tú mismo y con permiso de aprobación') // SV8
+export const noOpenCashSession = () => new ConflictError('No tienes una caja abierta en esta ubicación', 'no_cash_session')

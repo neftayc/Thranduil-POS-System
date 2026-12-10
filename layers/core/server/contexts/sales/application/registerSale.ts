@@ -43,7 +43,7 @@ export const registerSale = async (ports: SalesPorts, input: RegisterSaleInput):
   const methods = await repo.activePaymentMethods()
   for (const p of payments) if (!methods.has(p.method)) throw unknownPaymentMethod(p.method) // SV16
   const { cash } = settlePayments(total, payments)
-  const cashSessionId = await repo.openCashSession()
+  const cashSessionId = (await ports.cash.openSession('share'))?.id ?? null
   if (cash.isPositive() && !cashSessionId && (await repo.cashSessionsRequired())) throw cashSessionRequired() // SV9
 
   const id = await repo.insertSale({

@@ -1,5 +1,6 @@
 import type { Money } from '../../../shared/domain/money'
 import type { Quantity } from '../../../shared/domain/quantity'
+import type { CashFlow } from '../domain/sale'
 
 export type ItemKind = 'stock_item' | 'service' | 'kit'
 export type SaleSource = 'pos' | 'order' | 'agent'
@@ -54,8 +55,6 @@ export interface SalesRepository {
   activePaymentMethods(): Promise<ReadonlySet<string>>
   isActiveMember(userId: string): Promise<boolean>
   cashSessionsRequired(): Promise<boolean>
-  /** The caller's open cash session at the main location, locked FOR SHARE so a concurrent close waits for the sale. */
-  openCashSession(): Promise<string | null>
   /** Inserts the header without number; null when the business already has a sale with that client request id. */
   insertSale(header: SaleHeader): Promise<string | null>
   insertLine(saleId: string, line: PricedLine): Promise<string>
@@ -66,6 +65,8 @@ export interface SalesRepository {
 
 export interface SalesPorts {
   repo: SalesRepository
+  /** The sale locks the caller's open session FOR SHARE, so a concurrent close waits for it (SV9). */
+  cash: CashRepository
   pricing: { price(lines: readonly SaleLineInput[], customerId: string | null, canAdjust: boolean): Promise<PricedLine[]> }
   /** Consumes FIFO for stock items and kit components (SV4), checking the stock others reserved (INV4). */
   stock: { issue(saleId: string, lines: readonly { saleItemId: string; productId: string; kind: ItemKind; qtyBase: Quantity }[]): Promise<void> }
@@ -78,4 +79,25 @@ export interface SaleResult {
   id: string
   series: string | null
   number: string | null
+}
+
+export interface CashSession {
+  id: string
+  openingAmount: Money
+  openedAt: string
+}
+
+export interface CashRepository {
+  /** Inserts an open session of the caller at the main location; null when one is already open. */
+  insertSession(openingAmount: Money): Promise<string | null>
+  /** The caller's open session at the main location, optionally locked. */
+  openSession(lock: 'share' | 'update' | null): Promise<CashSession | null>
+  flows(sessionId: string): Promise<CashFlow[]>
+  insertMovement(sessionId: string, type: 'cash_in' | 'cash_out', amount: Money, reason: string): Promise<void>
+  close(sessionId: string, expected: Money, counted: Money, notes: string | null): Promise<void>
+}
+
+export interface CashPorts {
+  cash: CashRepository
+  events: { publish(type: 'CashSessionClosed', payload: Record<string, unknown>): Promise<void> }
 }

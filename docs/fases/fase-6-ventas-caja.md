@@ -315,6 +315,14 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. Al activar la caja, la primera venta en efectivo del día obliga a abrirla.
   4. **Se activa por negocio** con `tenant_settings.cash_sessions_required` (por defecto `true`), para no bloquear la operación mientras el personal se acostumbra.
 - **Terminado cuando:** un cierre con ventas en efectivo, devoluciones y movimientos manuales da el esperado correcto (test de integración).
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/cash.ts` con abrir, mover, resumir y cerrar caja, sobre `drizzleCashRepository`.
+  - Rutas `api/cash/{open,close,movement}.post.ts` y `current.get.ts`, con el permiso `cash.operate`.
+  - Interfaz mínima en el ticket del POS: estado, monto esperado y un botón para abrir o cerrar, que muestra la diferencia.
+  - La venta bloquea la caja `FOR SHARE` y el cierre `FOR UPDATE`, así que una venta queda dentro o fuera del cierre.
+  - `registerSale` usa el mismo repositorio de caja.
+  - Tests: cierre con ventas en efectivo y Yape, vuelto y salida manual, y cierre en carrera con una venta. Las devoluciones se suman en T9.
+  - Pendiente para la Fase 9: diálogos propios en vez de `window.prompt`.
 
 ### F6-T7 — Pedidos: crear, cobrar, cancelar
 - **Archivos:** `contexts/sales/application/{createOrder,payOrder,cancelOrder}.ts`, `api/sales/hold.post.ts`, `api/sales/held/[id]/pay.post.ts`, `api/sales/held/[id]/cancel.post.ts` (reemplaza `delete.post.ts`).

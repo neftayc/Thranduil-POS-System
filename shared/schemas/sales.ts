@@ -22,3 +22,15 @@ export const registerSaleSchema = z.object({
     manual_discount_reason: z.string().max(500).nullish()
   })).min(1, 'Items inválidos').max(500)
 })
+
+/** POST /api/cash/open, /api/cash/close and /api/cash/movement (F6-T6). */
+export const openCashSchema = z.object({ opening_amount: moneySchema.refine((m) => !m.isNegative(), 'Importe inválido') })
+export const closeCashSchema = z.object({
+  counted_amount: moneySchema.refine((m) => !m.isNegative(), 'Importe inválido'),
+  notes: z.string().trim().max(500).nullish()
+})
+export const cashMovementSchema = z.object({
+  type: z.enum(['cash_in', 'cash_out']),
+  amount: moneySchema.refine((m) => m.isPositive(), 'Importe inválido'),
+  reason: z.string().trim().min(1, 'Motivo obligatorio').max(500)
+})

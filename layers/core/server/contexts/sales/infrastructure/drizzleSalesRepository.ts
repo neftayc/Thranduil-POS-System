@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 
 import {
-  cashMovements, cashSessions, paymentMethodCatalog, saleItems, salePayments, sales, tenantSettings
+  cashMovements, paymentMethodCatalog, saleItems, salePayments, sales, tenantSettings
 } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { SalesRepository } from '../application/ports'
@@ -31,14 +31,6 @@ export const makeDrizzleSalesRepository = (tx: Tx): SalesRepository => ({
     const [row] = await tx.select({ required: tenantSettings.cashSessionsRequired }).from(tenantSettings)
       .where(eq(tenantSettings.tenantId, tenant))
     return row?.required ?? false
-  },
-
-  async openCashSession() {
-    const [row] = await tx.select({ id: cashSessions.id }).from(cashSessions).where(and(
-      eq(cashSessions.tenantId, tenant), eq(cashSessions.userId, user), eq(cashSessions.status, 'open'),
-      eq(cashSessions.locationId, sql`public.default_location_id(${tenant})`)
-    )).for('share')
-    return row?.id ?? null
   },
 
   async insertSale(h) {

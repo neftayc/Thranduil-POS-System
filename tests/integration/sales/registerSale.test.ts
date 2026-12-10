@@ -2,7 +2,9 @@ import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { makeReservationPorts, receive, reserveStock } from '../../../layers/core/server/contexts/inventory'
-import { makeSalesPorts, registerSale, type RegisterSaleInput } from '../../../layers/core/server/contexts/sales'
+import {
+  closeCashSession, makeCashPorts, makeSalesPorts, openCashSession, recordCashMovement, registerSale, type RegisterSaleInput
+} from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
 import { createDb } from '../../../layers/core/server/shared/infrastructure/db/client'
@@ -12,6 +14,7 @@ import { createUnitOfWork } from '../../../layers/core/server/shared/infrastruct
 const url = process.env.DATABASE_URL
 const A = '00000000-0000-0000-0000-000000000001'
 const OWNER = '00000001-0000-4000-8000-000000000001'
+const MANAGER = '00000002-0000-4000-8000-000000000002'
 const CASHIER = '00000003-0000-4000-8000-000000000003'
 const owner = { adjust: true, onBehalf: true, approve: true }
 
@@ -20,6 +23,7 @@ describe.skipIf(!url)('registerSale', () => {
   const uow = createUnitOfWork(() => db)
   const admin = postgres(process.env.DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres', { max: 1 })
   const created: string[] = []
+  const sessions: string[] = []
 
   const sell = (input: Partial<RegisterSaleInput> & Pick<RegisterSaleInput, 'lines'>, userId = OWNER) =>
     uow.run({ tenantId: A, userId }, (tx) => registerSale(makeSalesPorts(tx, A), { userId, can: owner, ...input }))
@@ -58,11 +62,12 @@ describe.skipIf(!url)('registerSale', () => {
     const sales = await admin`select sale_id from public.sale_items where product_id = any(${created}::uuid[])`
     const ids = sales.map((s) => s.sale_id)
     await admin`delete from public.outbox_events where payload->>'saleId' = any(${ids}::text[])`
-    await admin`delete from public.cash_movements where sale_id = any(${ids}::uuid[])`
+    await admin`delete from public.outbox_events where type = 'CashSessionClosed' and payload->>'sessionId' = any(${sessions}::text[])`
+    await admin`delete from public.cash_movements where sale_id = any(${ids}::uuid[]) or session_id = any(${sessions}::uuid[])`
     await admin`delete from public.sale_cost_allocations where sale_id = any(${ids}::uuid[])`
     await admin`delete from public.sale_items where sale_id = any(${ids}::uuid[])`
     await admin`delete from public.sales where id = any(${ids}::uuid[])`
-    await admin`delete from public.cash_sessions where user_id = ${OWNER} and opening_amount = 123.45`
+    await admin`delete from public.cash_sessions where id = any(${sessions}::uuid[])`
     for (const t of ['stock_reservations', 'stock_movements', 'stock_cost_layers', 'inventory_balances', 'product_prices']) {
       await admin.unsafe(`delete from public.${t} where product_id = any($1::uuid[])`, [created])
     }
@@ -72,8 +77,9 @@ describe.skipIf(!url)('registerSale', () => {
 
   it('a cash sale: FIFO cost, totals equal to the stored lines, IGV per line, payment, cash movement and number', async () => {
     const id = await product()
-    await admin`insert into public.cash_sessions (tenant_id, location_id, user_id, opening_amount)
-                values (${A}, public.default_location_id(${A}), ${OWNER}, 123.45)`
+    const [cs] = await admin`insert into public.cash_sessions (tenant_id, location_id, user_id, opening_amount)
+                             values (${A}, public.default_location_id(${A}), ${OWNER}, 123.45) returning id`
+    sessions.push(String(cs!.id))
     const r = await sell({ lines: [line(id, '12'), line(id, '1', { priceUnit: '4.50', reason: 'Cliente frecuente' })] })
     // 12 × 5.00 + 1 × 4.50; IGV included per line: 9.15 + 0.69. Cost: 10 × 2 + 3 × 3.
     expect(await saleOf(r.id)).toEqual({
@@ -111,5 +117,32 @@ describe.skipIf(!url)('registerSale', () => {
     await expect(sell({ can: { adjust: false, onBehalf: false, approve: false }, soldBy: OWNER, lines: [line(id, '1')] }, CASHIER))
       .rejects.toThrow('a nombre de otro vendedor')
     expect(await onHand(id)).toBe('20.000')
+  })
+
+  const cash = <T>(fn: (...ports: [ReturnType<typeof makeCashPorts>]) => Promise<T>) =>
+    uow.run({ tenantId: A, userId: MANAGER }, (tx) => fn(makeCashPorts(tx, A)))
+
+  it('SV13: closing gives opening + cash sales + cash in − cash out, and the difference against the count', async () => {
+    const id = await product()
+    const { id: session } = await cash((p) => openCashSession(p, { openingAmount: Money.of('50') }))
+    sessions.push(session)
+    await expect(cash((p) => openCashSession(p, { openingAmount: Money.of('1') }))).rejects.toThrow('Ya tienes una caja abierta')
+    await sell({ lines: [line(id, '2')], payments: [{ method: 'efectivo', amount: Money.of('10'), received: Money.of('20') }] }, MANAGER)
+    await sell({ lines: [line(id, '1')], paymentMethod: 'yape' }, MANAGER)
+    await cash((p) => recordCashMovement(p, { type: 'cash_out', amount: Money.of('7.50'), reason: 'Movilidad' }))
+    const r = await cash((p) => closeCashSession(p, { countedAmount: Money.of('52') }))
+    expect([r.expected.toString(), r.difference.toString()]).toEqual(['52.50', '-0.50'])
+  })
+
+  it('a close racing a cash sale leaves the sale fully inside or fully outside the session', async () => {
+    const id = await product()
+    const { id: session } = await cash((p) => openCashSession(p, { openingAmount: Money.of('0') }))
+    sessions.push(session)
+    const [sale, closed] = await Promise.all([
+      sell({ lines: [line(id, '1')] }, MANAGER),
+      cash((p) => closeCashSession(p, { countedAmount: Money.of('0') }))
+    ])
+    const [row] = await admin`select cash_session_id from public.sales where id = ${sale.id}`
+    expect(closed.expected.toString()).toBe(row!.cash_session_id === session ? '5.00' : '0.00')
   })
 })

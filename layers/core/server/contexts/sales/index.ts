@@ -2,6 +2,7 @@
 export * from './domain/errors'
 export * from './domain/sale'
 export type * from './application/ports'
+export * from './application/cash'
 export * from './application/registerSale'
 export * from './infrastructure/drizzleDocumentSeries'
 export * from './infrastructure/salesPorts'

@@ -243,6 +243,31 @@ const defaultCustomerGroups = () => [
 
 const HOLD_STORAGE_KEY = "papeleria_pos_hold_sales_v1";
 const saleRequestId = ref(crypto.randomUUID());
+
+// Minimal cash session control (F6-T6): open with an amount, close with the counted cash and show the difference.
+const cashSession = ref<{ expected: string } | null>(null);
+const loadCash = async () => {
+  try {
+    cashSession.value = (await $fetch<{ session: { expected: string } | null }>("/api/cash/current")).session;
+  } catch {
+    cashSession.value = null;
+  }
+};
+const toggleCash = async () => {
+  const opening = !cashSession.value;
+  const amount = window.prompt(opening ? "Monto inicial de la caja (S/)" : "Efectivo contado al cerrar (S/)");
+  if (amount === null) return;
+  try {
+    const res = await $fetch<{ difference?: string }>(opening ? "/api/cash/open" : "/api/cash/close", {
+      method: "POST",
+      body: opening ? { opening_amount: amount } : { counted_amount: amount },
+    });
+    message.value = opening ? "Caja abierta." : `Caja cerrada. Diferencia: S/ ${res.difference}`;
+  } catch (err) {
+    message.value = (err as { data?: { statusMessage?: string } })?.data?.statusMessage || "No se pudo actualizar la caja.";
+  }
+  await loadCash();
+};
 const DRAFT_STORAGE_KEY = "papeleria_pos_draft_v1";
 
 const isOrdersBackendMissing = (error: any) => {
@@ -1518,7 +1543,7 @@ const submitSale = async (): Promise<SaleSubmitResult> => {
     if (process.client) {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
     }
-    await loadData();
+    await Promise.all([loadData(), loadCash()]);
     focusProductSearch();
     return { ok: true, saleId, error: null };
   } catch (err: any) {
@@ -1712,7 +1737,7 @@ watch(activeTab, (tab) => {
 });
 
 onMounted(async () => {
-  await loadData();
+  await Promise.all([loadData(), loadCash()]);
   activeTab.value = parseRouteTab(route.query.view);
   if (activeTab.value === "pos") {
     focusProductSearch();
@@ -1865,6 +1890,19 @@ onBeforeUnmount(() => {
           >
             #ORD-{{ String(Date.now()).slice(-4) }}
           </p>
+          <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+            <span v-if="cashSession" class="font-semibold text-emerald-700">
+              Caja abierta · esperado S/ {{ cashSession.expected }}
+            </span>
+            <span v-else class="font-semibold text-slate-500">Caja cerrada</span>
+            <button
+              type="button"
+              class="rounded-lg border border-gray-200 px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50"
+              @click="toggleCash"
+            >
+              {{ cashSession ? "Cerrar caja" : "Abrir caja" }}
+            </button>
+          </div>
         </div>
 
         <div class="flex-1 space-y-3 overflow-y-auto p-4">

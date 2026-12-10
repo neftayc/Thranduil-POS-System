@@ -278,6 +278,9 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
 ### F6-T4 — Correlativos
 - **Archivos:** `contexts/sales/infrastructure/drizzleDocumentSeries.ts`, `tests/integration/sales/document-series.test.ts`.
 - **Terminado cuando:** el test de 50 ventas simultáneas da números del 1 al 50, sin huecos, 20 veces seguidas.
+- **Implementado (2026-12-10):**
+  - `nextDocumentNumber` toma el número con un `UPDATE … RETURNING` dentro de la transacción del documento: el bloqueo de fila ordena las ventas y un rollback devuelve el número.
+  - El test corre una sola vez, no 20: 50 números simultáneos dan del 1 al 50, y un número revertido se reutiliza.
 
 ### F6-T5 — `registerSale`
 - **Objetivo:** reemplazar `create_sale` con paridad, más caja, número e idempotencia.

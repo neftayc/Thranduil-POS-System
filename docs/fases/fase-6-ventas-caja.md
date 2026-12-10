@@ -235,6 +235,12 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   6. Métodos de pago por código, por etiqueta y desconocido.
   7. Registrar los cambios intencionales S19, S2, O1, O7 y O8 junto a la prueba que adopta la regla nueva. F5-T3 ya corrigió O6. Ambos motores deben conservar ese consumo FIFO.
 - **Terminado cuando:** pasan contra las RPC actuales y cada test cita su regla.
+- **Implementado (2026-12-10):**
+  - `tests/characterization/sales/createSale.test.ts` cubre S1 a S10, S12, S17, S19 y S20; `salesOrders.test.ts` cubre O1 a O5 y O7.
+  - S11 a S16, S18 y O6 ya estaban fijados en `inventory/saleStock.test.ts` (F5-T1).
+  - O1 ya se había corregido en F0-T9: un pedido con precio manual exige dueño o encargado y un motivo.
+  - S19 se fija con un caso de 3 líneas de 1,5 × 0,01: las líneas guardadas suman 0,06 y la cabecera 0,05.
+  - O8 vive en la ruta heredada `held/[id]/delete` y se invierte en T7.
 
 ### F6-T2 — Esquema de ventas, caja y series
 - **Archivos:** `supabase/migrations/<ts>_sales_domain_schema.sql`.

@@ -241,7 +241,8 @@ const HOLD_STORAGE_KEY = "papeleria_pos_hold_sales_v1";
 const saleRequestId = ref(crypto.randomUUID());
 
 // Minimal void and full return from the history (F6-T9); partial returns go through the API until Phase 9.
-const reverseSale = async (sale: any, kind: "void" | "return") => {
+type HistorySale = { id: string; payment_method?: string | null; sale_items?: { id: string; qty_uom?: number | null; qty?: number }[] };
+const reverseSale = async (sale: HistorySale, kind: "void" | "return") => {
   const reason = window.prompt(kind === "void" ? "Motivo de la anulación" : "Motivo de la devolución");
   if (!reason?.trim()) return;
   try {
@@ -254,7 +255,7 @@ const reverseSale = async (sale: any, kind: "void" | "return") => {
               reason,
               refund_method: sale.payment_method || "efectivo",
               client_request_id: crypto.randomUUID(),
-              items: (sale.sale_items || []).map((item: any) => ({ sale_item_id: item.id, qty: item.qty_uom ?? item.qty })),
+              items: (sale.sale_items || []).map((item) => ({ sale_item_id: item.id, qty: item.qty_uom ?? item.qty })),
             },
     });
     message.value = kind === "void" ? "Venta anulada." : "Devolución registrada.";

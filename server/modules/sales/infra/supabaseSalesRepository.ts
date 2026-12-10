@@ -1,7 +1,6 @@
 import { createError } from 'h3'
 
 import type {
-  CreateSaleInput,
   HoldOrderInput,
   SalesPageResult,
   SalesRepository
@@ -158,22 +157,6 @@ export const makeSupabaseSalesRepository = (accessToken: string): SalesRepositor
       const { data, error } = await supabase.rpc('pay_sales_order', {
         p_order_id: id,
         p_payment_method: payment_method || null
-      })
-
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
-      return { ok: true as const, saleId: data || null }
-    },
-
-    async createSale(input: CreateSaleInput) {
-      const items = Array.isArray(input?.items) ? input.items : []
-      if (!items.length) {
-        throw createError({ statusCode: 400, statusMessage: 'Items inválidos' })
-      }
-
-      const { data, error } = await supabase.rpc('create_sale', {
-        p_customer_id: input?.customer_id || null,
-        p_payment_method: input?.payment_method || null,
-        p_items: items
       })
 
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })

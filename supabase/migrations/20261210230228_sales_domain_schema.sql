@@ -166,3 +166,6 @@ select tenant_id, id, coalesce(payment_method, 'efectivo'), total, created_at fr
 update public.document_series d set next_number = m.max + 1
 from (select tenant_id, max(number) as max from public.sales group by 1) m
 where d.tenant_id = m.tenant_id and d.doc_type = 'ticket' and d.series = 'T001';
+
+-- 8. El backend comprueba que el vendedor sea un miembro activo (SV7) sin leer la membresía de otro usuario.
+grant execute on function public.membership_role(uuid, uuid) to app_backend;

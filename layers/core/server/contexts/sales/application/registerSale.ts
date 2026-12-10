@@ -1,0 +1,67 @@
+import { Money } from '../../../shared/domain/money'
+import {
+  approvalNotAllowed, cashSessionRequired, emptySale, sellerInactive, sellerNotAllowed, unknownPaymentMethod
+} from '../domain/errors'
+import { CASH, settlePayments, type PaymentInput } from '../domain/sale'
+import type { SaleLineInput, SaleResult, SaleSource, SalesPorts } from './ports'
+
+export interface RegisterSaleInput {
+  userId: string
+  can: { adjust: boolean; onBehalf: boolean; approve: boolean }
+  clientRequestId?: string | null
+  customerId?: string | null
+  soldBy?: string | null
+  approvedBy?: string | null
+  source?: SaleSource
+  sourceId?: string | null
+  lines: readonly SaleLineInput[]
+  /** Several payments (DP6-8); without them, the whole total in `paymentMethod`. */
+  payments?: readonly PaymentInput[] | null
+  paymentMethod?: string | null
+}
+
+/**
+ * Replaces create_sale (F6-T5, §4): document, lines, FIFO, payments, cash movement, number and SaleRegistered in the
+ * caller's unit of work. Repeating a client request id returns the first sale (SV14).
+ */
+export const registerSale = async (ports: SalesPorts, input: RegisterSaleInput): Promise<SaleResult & { replayed: boolean }> => {
+  const { repo } = ports
+  const replay = async () => ({ ...(await repo.findByClientRequest(input.clientRequestId!))!, replayed: true })
+  if (input.clientRequestId && (await repo.findByClientRequest(input.clientRequestId))) return replay()
+  if (!input.lines.length) throw emptySale()
+
+  const soldBy = input.soldBy ?? input.userId
+  if (soldBy !== input.userId) {
+    if (!input.can.onBehalf) throw sellerNotAllowed()
+    if (!(await repo.isActiveMember(soldBy))) throw sellerInactive()
+  }
+  if (input.approvedBy && (input.approvedBy !== input.userId || !input.can.approve)) throw approvalNotAllowed() // SV8
+  const lines = await ports.pricing.price(input.lines, input.customerId ?? null, input.can.adjust)
+  const total = Money.sumRounded(lines.map((l) => l.total)) // SV1
+  const taxTotal = Money.sumRounded(lines.map((l) => l.taxAmount))
+  const payments = input.payments?.length ? input.payments : [{ method: input.paymentMethod ?? CASH, amount: total }]
+  const methods = await repo.activePaymentMethods()
+  for (const p of payments) if (!methods.has(p.method)) throw unknownPaymentMethod(p.method) // SV16
+  const { cash } = settlePayments(total, payments)
+  const cashSessionId = await repo.openCashSession()
+  if (cash.isPositive() && !cashSessionId && (await repo.cashSessionsRequired())) throw cashSessionRequired() // SV9
+
+  const id = await repo.insertSale({
+    clientRequestId: input.clientRequestId ?? null, customerId: input.customerId ?? null, soldBy,
+    approvedBy: input.approvedBy ?? null, source: input.source ?? 'pos', sourceId: input.sourceId ?? null, cashSessionId,
+    paymentMethod: payments[0]!.method, subtotal: total.minus(taxTotal), taxTotal, total
+  })
+  // A concurrent request with the same id committed first: its sale is the result.
+  if (!id) return replay()
+
+  const items = []
+  for (const line of lines) items.push({ ...line, saleItemId: await repo.insertLine(id, line) })
+  await ports.stock.issue(id, items)
+  await repo.insertPayments(id, payments)
+  if (cashSessionId && cash.isPositive()) await repo.insertCashMovement(cashSessionId, id, cash)
+
+  const { series, number } = await ports.nextNumber()
+  await repo.setNumber(id, series, number)
+  await ports.events.publish('SaleRegistered', { saleId: id, series, number, total: total.toNumericString(), lines: lines.length })
+  return { id, series, number, replayed: false }
+}

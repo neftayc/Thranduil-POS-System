@@ -21,29 +21,11 @@ export type HoldOrderInput = {
   items: HoldOrderItem[]
 }
 
-export type CreateSaleItem = {
-  product_id: string
-  qty: number
-  unit_name: string
-  price_unit: number
-  // Optional manual overrides supported by the DB RPC (if present).
-  manual_discount_pct?: number
-  manual_discount_amount?: number
-  manual_discount_reason?: string | null
-}
-
-export type CreateSaleInput = {
-  customer_id: string | null
-  payment_method: string | null
-  items: CreateSaleItem[]
-}
-
 export type SalesRepository = {
   getPage(): Promise<SalesPageResult>
   holdOrder(input: HoldOrderInput): Promise<{ ok: true; orderId: any }>
   listHeld(): Promise<{ orders: any[] }>
   deleteHeld(orderId: string): Promise<{ ok: true }>
   payHeld(orderId: string, payment_method: string | null): Promise<{ ok: true; saleId: any }>
-  createSale(input: CreateSaleInput): Promise<{ ok: true; saleId: any }>
 }
 

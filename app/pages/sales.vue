@@ -242,6 +242,7 @@ const defaultCustomerGroups = () => [
 ];
 
 const HOLD_STORAGE_KEY = "papeleria_pos_hold_sales_v1";
+const saleRequestId = ref(crypto.randomUUID());
 const DRAFT_STORAGE_KEY = "papeleria_pos_draft_v1";
 
 const isOrdersBackendMissing = (error: any) => {
@@ -1489,6 +1490,7 @@ const submitSale = async (): Promise<SaleSubmitResult> => {
       {
         method: "POST",
         body: {
+          client_request_id: saleRequestId.value,
           customer_id: customerId.value,
           payment_method: paymentMethod.value,
           items: cleaned,
@@ -1497,6 +1499,8 @@ const submitSale = async (): Promise<SaleSubmitResult> => {
     );
 
     const saleId = res?.saleId ? String(res.saleId) : null;
+    // A lost response is retried with the same id and returns the same sale; a new sale gets a new one (SV14).
+    saleRequestId.value = crypto.randomUUID();
     latestReceipt.value = {
       saleId,
       holdName: "Venta inmediata",

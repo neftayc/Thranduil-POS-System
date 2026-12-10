@@ -1,4 +1,5 @@
 -- Rollback de 20261210230228_sales_domain_schema.sql. Pierde los números, pagos, cajas y devoluciones registrados.
+revoke execute on function public.membership_role(uuid, uuid) from app_backend;
 drop table public.cash_movements, public.sale_return_items, public.sale_returns, public.sale_payments;
 alter table public.sales drop constraint sales_cash_session_fkey;
 drop table public.cash_sessions, public.document_series;

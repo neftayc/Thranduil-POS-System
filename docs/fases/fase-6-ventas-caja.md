@@ -295,6 +295,17 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. T1 corre contra los dos motores. Las diferencias permitidas son **solo** los cambios intencionales (S2→SV16, S19→SV1, S20) y deben estar listadas en el test.
   4. El POS genera `clientRequestId` al iniciar el cobro y lo conserva hasta obtener un resultado definitivo, incluso tras perder la respuesta o recargar la pantalla. El alcance incluye usuario, negocio y ubicación del borrador.
 - **Terminado cuando:** la paridad de venta directa está en verde en staging con una caja de prueba abierta y se mantienen INV1 e INV2. La activación en la tienda requiere entregar F6-T6 y F6-T7 y completar una semana de pruebas en staging. Observar dos semanas estables en producción antes de retirar el motor anterior en F6-T12.
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/registerSale.ts`, con sus puertos y adaptadores en `infrastructure/`: precio (`salePricing`), stock (`saleStock`), repositorio y correlativos.
+  - La ruta `layers/core/server/api/sales/create-sale.post.ts` reemplaza a la heredada y responde `{ saleId, series, number }`. Sin interruptor (D68).
+  - El POS envía `client_request_id` y lo renueva solo tras una venta confirmada.
+  - La venta no toma stock reservado por otros (INV4). Los servicios no mueven stock; los kits mueven sus componentes.
+  - Si hay caja abierta, el efectivo crea un movimiento `sale_cash`. Sin caja, solo se bloquea cuando el negocio activa `cash_sessions_required`.
+  - El backend recibe permiso para `membership_role` y así comprueba que el vendedor sea un miembro activo (SV7).
+  - Test `tests/integration/sales/registerSale.test.ts`, 4 casos: venta en efectivo con FIFO, IGV, pago, caja y número; idempotencia concurrente; stock reservado; permisos y pagos.
+  - Probado por HTTP con la app local: el reintento devuelve la misma venta y un método desconocido da 400.
+  - `create_sale` sigue viva para el agente hasta T10.
+  - Pendiente: rechazar con conflicto un `client_request_id` reutilizado con otro contenido; hoy devuelve la venta original.
 
 ### F6-T6 — Caja
 - **Archivos:** `contexts/sales/application/{openCashSession,closeCashSession,recordCashMovement,getCashSummary}.ts`, rutas en `api/cash/*`, interfaz mínima en el POS (abrir con monto inicial, cerrar con monto contado, ver la diferencia).

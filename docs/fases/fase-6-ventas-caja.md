@@ -349,6 +349,11 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   2. Tras un periodo prudente (todos los equipos de la tienda abrieron el POS), quitar `isOrdersBackendMissing`, la lectura y la escritura locales.
   3. Los errores del backend se muestran; nunca se usa otro almacenamiento en silencio.
 - **Terminado cuando:** buscar `HOLD_STORAGE_KEY` e `isOrdersBackendMissing` no da resultados.
+- **Implementado (2026-12-10), versión de transición:**
+  - Se quitan `isOrdersBackendMissing`, el modo local, la escritura en `localStorage` y la insignia «Modo local». Los errores de pedidos se muestran al usuario.
+  - Al abrir el POS, si el navegador guarda ventas en espera, se ofrece subirlas como pedidos al precio vigente y luego se borran del navegador.
+  - Probado en la app local: un pedido local se subió como `P001-…` y la clave desapareció.
+  - **Pendiente (paso 2):** cuando todos los equipos de la tienda hayan abierto esta versión, borrar `uploadLocalHeldSales` y `HOLD_STORAGE_KEY`.
 
 ### F6-T9 — Anulación y devolución
 - **Archivos:** `contexts/sales/application/{voidSale,registerReturn}.ts`, `api/sales/[id]/void.post.ts`, `api/sales/[id]/return.post.ts`, interfaz mínima en el historial de ventas.

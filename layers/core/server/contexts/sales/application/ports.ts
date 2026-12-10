@@ -69,10 +69,48 @@ export interface SalesPorts {
   cash: CashRepository
   pricing: { price(lines: readonly SaleLineInput[], customerId: string | null, canAdjust: boolean): Promise<PricedLine[]> }
   /** Consumes FIFO for stock items and kit components (SV4), checking the stock others reserved (INV4). */
-  stock: { issue(saleId: string, lines: readonly { saleItemId: string; productId: string; kind: ItemKind; qtyBase: Quantity }[]): Promise<void> }
-  /** Next number of the ticket series, taken last so the series stays locked the shortest time (§4.6). */
-  nextNumber(): Promise<{ series: string; number: string }>
-  events: { publish(type: 'SaleRegistered', payload: Record<string, unknown>): Promise<void> }
+  stock: {
+    issue(saleId: string, lines: readonly { saleItemId: string; productId: string; kind: ItemKind; qtyBase: Quantity }[]): Promise<void>
+    /** Reserves the stock items and kit components of an order until `expiresAt` (INV4). */
+    reserveOrder(orderId: string, lines: readonly PricedLine[], expiresAt: Date): Promise<void>
+    /** Consumes or releases the active reservations of an order. */
+    closeOrderReservations(orderId: string, status: 'consumed' | 'released'): Promise<void>
+  }
+  orders: OrderRepository
+  /** Next number of a series; the ticket is taken last so the series stays locked the shortest time (§4.6). */
+  nextNumber(docType: 'ticket' | 'order'): Promise<{ series: string; number: string }>
+  events: { publish(type: 'SaleRegistered' | 'OrderCreated' | 'OrderPaid' | 'OrderCancelled', payload: Record<string, unknown>): Promise<void> }
+  now: () => Date
+}
+
+export interface OrderHeader {
+  code: string
+  customerId: string | null
+  paymentMethod: string | null
+  notes: string | null
+  total: Money
+  expiresAt: Date
+}
+
+export interface StoredOrder {
+  id: string
+  status: 'open' | 'paid' | 'cancelled'
+  paidSaleId: string | null
+  customerId: string | null
+  paymentMethod: string | null
+  soldBy: string
+  lines: PricedLine[]
+}
+
+export interface OrderRepository {
+  reservationHours(): Promise<number>
+  /** Inserts an open order with the caller as seller. */
+  insert(header: OrderHeader): Promise<string>
+  insertLine(orderId: string, line: PricedLine): Promise<void>
+  /** The order with its frozen lines, locked FOR UPDATE: two payments of the same order run one after the other. */
+  lock(orderId: string): Promise<StoredOrder | null>
+  markPaid(orderId: string, saleId: string): Promise<void>
+  markCancelled(orderId: string, reason: string): Promise<void>
 }
 
 export interface SaleResult {

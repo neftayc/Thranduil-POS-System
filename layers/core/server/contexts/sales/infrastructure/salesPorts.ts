@@ -2,6 +2,7 @@ import { eventPublisher } from '../../../shared/infrastructure/outbox'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { CashPorts, SalesPorts } from '../application/ports'
 import { makeDrizzleCashRepository } from './drizzleCashRepository'
+import { makeDrizzleOrderRepository } from './drizzleOrderRepository'
 import { makeDrizzleSalesRepository } from './drizzleSalesRepository'
 import { nextDocumentNumber } from './drizzleDocumentSeries'
 import { makeSalePricing } from './salePricing'
@@ -13,8 +14,10 @@ export const makeSalesPorts = (tx: Tx, tenantId: string): SalesPorts => ({
   cash: makeDrizzleCashRepository(tx),
   pricing: makeSalePricing(tx, tenantId),
   stock: makeSaleStock(tx),
-  nextNumber: () => nextDocumentNumber(tx, 'ticket'),
-  events: { publish: async (type, payload) => void (await eventPublisher.publish(tx, { tenantId, type, payload })) }
+  orders: makeDrizzleOrderRepository(tx),
+  nextNumber: (docType) => nextDocumentNumber(tx, docType),
+  events: { publish: async (type, payload) => void (await eventPublisher.publish(tx, { tenantId, type, payload })) },
+  now: () => new Date()
 })
 
 /** Ports of the cash use cases. */

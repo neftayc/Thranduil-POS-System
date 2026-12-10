@@ -4,6 +4,19 @@ import { moneySchema, quantitySchema } from './money'
 
 const decimal = z.union([z.string(), z.number()]).transform((v) => String(v)).nullish()
 
+const saleItem = z.object({
+  product_id: z.uuid(),
+  unit_name: z.string().nullish(),
+  qty: quantitySchema.refine((q) => !q.isZero(), 'Cantidad inválida'),
+  price_unit: decimal,
+  manual_discount_pct: decimal,
+  manual_discount_amount: decimal,
+  manual_discount_reason: z.string().max(500).nullish()
+}).transform((i) => ({
+  productId: i.product_id, unitName: i.unit_name, qty: i.qty, priceUnit: i.price_unit, discountPct: i.manual_discount_pct,
+  discountAmount: i.manual_discount_amount, reason: i.manual_discount_reason
+}))
+
 /** POST /api/sales/create-sale (F6-T5). `client_request_id` makes a retry return the same sale (SV14). */
 export const registerSaleSchema = z.object({
   client_request_id: z.uuid().nullish(),
@@ -12,15 +25,7 @@ export const registerSaleSchema = z.object({
   payments: z.array(z.object({ method: z.string().trim().min(1), amount: moneySchema, received: moneySchema.nullish() })).max(10).nullish(),
   sold_by: z.uuid().nullish(),
   approved_by: z.uuid().nullish(),
-  items: z.array(z.object({
-    product_id: z.uuid(),
-    unit_name: z.string().nullish(),
-    qty: quantitySchema.refine((q) => !q.isZero(), 'Cantidad inválida'),
-    price_unit: decimal,
-    manual_discount_pct: decimal,
-    manual_discount_amount: decimal,
-    manual_discount_reason: z.string().max(500).nullish()
-  })).min(1, 'Items inválidos').max(500)
+  items: z.array(saleItem).min(1, 'Items inválidos').max(500)
 })
 
 /** POST /api/cash/open, /api/cash/close and /api/cash/movement (F6-T6). */
@@ -34,3 +39,16 @@ export const cashMovementSchema = z.object({
   amount: moneySchema.refine((m) => m.isPositive(), 'Importe inválido'),
   reason: z.string().trim().min(1, 'Motivo obligatorio').max(500)
 })
+
+/** POST /api/sales/hold (F6-T7). */
+export const createOrderSchema = z.object({
+  customer_id: z.uuid().nullish(),
+  payment_method: z.string().trim().min(1).nullish(),
+  notes: z.string().trim().max(500).nullish(),
+  items: z.array(saleItem).min(1, 'Items inválidos').max(500)
+})
+
+/** POST /api/sales/held/:id/pay and /cancel (F6-T7). */
+export const payOrderSchema = z.object({ payment_method: z.string().trim().min(1).nullish() }).default({ payment_method: null })
+export const cancelOrderSchema = z.object({ reason: z.string().trim().min(1, 'Motivo obligatorio').max(500) })
+export const orderIdSchema = z.uuid()

@@ -884,7 +884,8 @@ const loadHeldSale = async (holdId: string) => {
 
   if (selected.source === "db") {
     try {
-      await $fetch(`/api/sales/held/${holdId}/delete`, { method: "POST" });
+      // Editing cancels the saved order (its stock is released) and loads it into the cart.
+      await $fetch(`/api/sales/held/${holdId}/cancel`, { method: "POST", body: { reason: "Editado en el POS" } });
     } catch (err: any) {
       message.value =
         err?.data?.statusMessage ||
@@ -909,7 +910,7 @@ const removeHeldSale = async (holdId: string) => {
 
   if (selected.source === "db") {
     try {
-      await $fetch(`/api/sales/held/${holdId}/delete`, { method: "POST" });
+      await $fetch(`/api/sales/held/${holdId}/cancel`, { method: "POST", body: { reason: "Cancelado desde el POS" } });
     } catch (err: any) {
       checkoutMessage.value =
         err?.data?.statusMessage ||
@@ -918,14 +919,14 @@ const removeHeldSale = async (holdId: string) => {
       return;
     }
     await loadHeldSales();
-    checkoutMessage.value = "Pedido eliminado.";
+    checkoutMessage.value = "Pedido cancelado.";
     return;
   }
 
   heldSales.value = heldSales.value.filter((sale) => sale.id !== holdId);
   saveHeldSalesToStorage();
   syncHeldSaleSelection();
-  checkoutMessage.value = "Pedido eliminado.";
+  checkoutMessage.value = "Pedido cancelado.";
 };
 
 const selectHeldSale = (holdId: string) => {

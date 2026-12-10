@@ -1,7 +1,6 @@
 import { createError } from 'h3'
 
 import type {
-  HoldOrderInput,
   SalesPageResult,
   SalesRepository
 } from '../ports'
@@ -79,27 +78,6 @@ export const makeSupabaseSalesRepository = (accessToken: string): SalesRepositor
       }
     },
 
-    async holdOrder(input: HoldOrderInput) {
-      const items = Array.isArray(input?.items) ? input.items : []
-      if (!items.length) {
-        throw createError({ statusCode: 400, statusMessage: 'Items inválidos' })
-      }
-
-      const { data, error } = await supabase.rpc('create_sales_order', {
-        p_customer_id: input?.customer_id || null,
-        p_payment_method: input?.payment_method || null,
-        p_items: items,
-        p_notes: input?.notes || null
-      })
-
-      if (error) {
-        // F0-T9: manual price without permission (42501) or without a reason (22023).
-        const statusCode = error.code === '42501' ? 403 : error.code === '22023' ? 400 : 500
-        throw createError({ statusCode, statusMessage: error.message })
-      }
-      return { ok: true as const, orderId: data || null }
-    },
-
     async listHeld() {
       const { data, error } = await supabase
         .from('sales_orders')
@@ -135,32 +113,6 @@ export const makeSupabaseSalesRepository = (accessToken: string): SalesRepositor
 
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })
       return { orders: data || [] }
-    },
-
-    async deleteHeld(orderId: string) {
-      const id = String(orderId || '').trim()
-      if (!id) {
-        throw createError({ statusCode: 400, statusMessage: 'Pedido inválido' })
-      }
-
-      const { error } = await supabase.from('sales_orders').delete().eq('id', id).eq('status', 'open')
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
-      return { ok: true as const }
-    },
-
-    async payHeld(orderId: string, payment_method: string | null) {
-      const id = String(orderId || '').trim()
-      if (!id) {
-        throw createError({ statusCode: 400, statusMessage: 'Pedido inválido' })
-      }
-
-      const { data, error } = await supabase.rpc('pay_sales_order', {
-        p_order_id: id,
-        p_payment_method: payment_method || null
-      })
-
-      if (error) throw createError({ statusCode: 500, statusMessage: error.message })
-      return { ok: true as const, saleId: data || null }
     }
   }
 }

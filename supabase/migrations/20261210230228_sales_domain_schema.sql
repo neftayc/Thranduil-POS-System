@@ -169,3 +169,27 @@ where d.tenant_id = m.tenant_id and d.doc_type = 'ticket' and d.series = 'T001';
 
 -- 8. El backend comprueba que el vendedor sea un miembro activo (SV7) sin leer la membresía de otro usuario.
 grant execute on function public.membership_role(uuid, uuid) to app_backend;
+
+-- 9. Instantánea comercial de cada línea de pedido (F6-T7): el cobro usa estos valores, no el precio vigente.
+--    Las líneas de pedidos ya existentes se completan con su unidad, su precio y el impuesto del negocio.
+alter table public.sales_order_items
+  add column item_kind text check (item_kind in ('stock_item', 'service', 'kit')),
+  add column qty_base numeric(12,3),
+  add column price_unit_base numeric(12,4),
+  add column manual_discount_pct numeric(6,2) not null default 0,
+  add column manual_discount_amount numeric(12,4) not null default 0,
+  add column manual_discount_reason text,
+  add column tax_rate numeric(6,4),
+  add column tax_amount numeric(12,2);
+update public.sales_order_items i set
+  item_kind = p.item_kind,
+  qty_base = round(i.qty_uom * i.factor_to_base, 3),
+  price_unit_base = case when i.factor_to_base = 0 then 0 else round(i.price_unit_uom / i.factor_to_base, 4) end,
+  tax_rate = case when p.tax_category = 'taxed' then coalesce(s.default_tax_rate, 0.18) else 0 end,
+  tax_amount = case
+    when p.tax_category <> 'taxed' then 0
+    when coalesce(s.price_includes_tax, true) then round(i.total * coalesce(s.default_tax_rate, 0.18) / (1 + coalesce(s.default_tax_rate, 0.18)), 2)
+    else round(i.total * coalesce(s.default_tax_rate, 0.18), 2) end
+from public.products p
+left join public.tenant_settings s on s.tenant_id = p.tenant_id
+where p.id = i.product_id;

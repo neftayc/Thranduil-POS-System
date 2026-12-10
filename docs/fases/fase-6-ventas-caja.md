@@ -332,6 +332,14 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. `cancelOrder`: cambia el estado a `cancelled` con motivo y libera las reservas (corrige O8).
   4. El código del pedido pasa a ser una serie `order/P001` (D42), o se mantiene el formato actual (DP6-6).
 - **Terminado cuando:** se preserva la corrección de O6 entregada en F5, se verifican O1/O7/O8 y el stock reservado queda protegido. Un pedido pactado a S/ 10 se cobra a S/ 10 aunque el precio vigente sea S/ 12; dos cobros concurrentes del mismo pedido producen una sola venta.
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/orders.ts` con `createOrder`, `payOrder` y `cancelOrder`.
+  - Rutas `api/sales/hold.post.ts`, `held/[id]/pay.post.ts` y `held/[id]/cancel.post.ts`. Se borran `delete.post.ts` y las rutas y métodos heredados.
+  - El pedido guarda la instantánea completa de cada línea: tipo, cantidad base, precio base, descuentos, motivo e impuesto. La migración de T2 rellena estas columnas en los pedidos abiertos.
+  - `payOrder` bloquea el pedido `FOR UPDATE`, consume sus reservas y llama a `registerSale` con las líneas congeladas. El vendedor es el del pedido (corrige O7).
+  - Al editar un pedido en el POS, este se cancela con el motivo «Editado en el POS».
+  - Se borra la caracterización de pedidos; la reemplazan 2 tests de integración: precio pactado con doble cobro simultáneo, y reserva frente a otra venta con cancelación.
+  - Probado por HTTP con la app local.
 
 ### F6-T8 — Eliminar el modo `localStorage` de ventas en espera
 - **Objetivo:** que las ventas en espera solo vivan en la BD (corrige O9).

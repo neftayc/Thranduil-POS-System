@@ -3,7 +3,7 @@ import {
   approvalNotAllowed, cashSessionRequired, emptySale, sellerInactive, sellerNotAllowed, unknownPaymentMethod
 } from '../domain/errors'
 import { CASH, settlePayments, type PaymentInput } from '../domain/sale'
-import type { SaleLineInput, SaleResult, SaleSource, SalesPorts } from './ports'
+import type { PricedLine, SaleLineInput, SaleResult, SaleSource, SalesPorts } from './ports'
 
 export interface RegisterSaleInput {
   userId: string
@@ -15,6 +15,8 @@ export interface RegisterSaleInput {
   source?: SaleSource
   sourceId?: string | null
   lines: readonly SaleLineInput[]
+  /** Lines already priced (an order's frozen snapshot, §4.3): used instead of pricing `lines`. */
+  frozenLines?: readonly PricedLine[] | null
   /** Several payments (DP6-8); without them, the whole total in `paymentMethod`. */
   payments?: readonly PaymentInput[] | null
   paymentMethod?: string | null
@@ -28,7 +30,6 @@ export const registerSale = async (ports: SalesPorts, input: RegisterSaleInput):
   const { repo } = ports
   const replay = async () => ({ ...(await repo.findByClientRequest(input.clientRequestId!))!, replayed: true })
   if (input.clientRequestId && (await repo.findByClientRequest(input.clientRequestId))) return replay()
-  if (!input.lines.length) throw emptySale()
 
   const soldBy = input.soldBy ?? input.userId
   if (soldBy !== input.userId) {
@@ -36,7 +37,8 @@ export const registerSale = async (ports: SalesPorts, input: RegisterSaleInput):
     if (!(await repo.isActiveMember(soldBy))) throw sellerInactive()
   }
   if (input.approvedBy && (input.approvedBy !== input.userId || !input.can.approve)) throw approvalNotAllowed() // SV8
-  const lines = await ports.pricing.price(input.lines, input.customerId ?? null, input.can.adjust)
+  const lines = input.frozenLines ?? (await ports.pricing.price(input.lines, input.customerId ?? null, input.can.adjust))
+  if (!lines.length) throw emptySale()
   const total = Money.sumRounded(lines.map((l) => l.total)) // SV1
   const taxTotal = Money.sumRounded(lines.map((l) => l.taxAmount))
   const payments = input.payments?.length ? input.payments : [{ method: input.paymentMethod ?? CASH, amount: total }]
@@ -60,7 +62,7 @@ export const registerSale = async (ports: SalesPorts, input: RegisterSaleInput):
   await repo.insertPayments(id, payments)
   if (cashSessionId && cash.isPositive()) await repo.insertCashMovement(cashSessionId, id, cash)
 
-  const { series, number } = await ports.nextNumber()
+  const { series, number } = await ports.nextNumber('ticket')
   await repo.setNumber(id, series, number)
   await ports.events.publish('SaleRegistered', { saleId: id, series, number, total: total.toNumericString(), lines: lines.length })
   return { id, series, number, replayed: false }

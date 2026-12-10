@@ -13,10 +13,7 @@ export default defineApiHandler({ permission: 'sales.register', body: registerSa
     approvedBy: body.approved_by,
     paymentMethod: body.payment_method,
     payments: body.payments,
-    lines: body.items.map((i) => ({
-      productId: i.product_id, unitName: i.unit_name, qty: i.qty, priceUnit: i.price_unit, discountPct: i.manual_discount_pct,
-      discountAmount: i.manual_discount_amount, reason: i.manual_discount_reason
-    }))
+    lines: body.items
   }))
   return { saleId: sale.id, series: sale.series, number: sale.number }
 })

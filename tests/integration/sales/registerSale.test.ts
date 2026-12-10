@@ -3,7 +3,8 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { makeReservationPorts, receive, reserveStock } from '../../../layers/core/server/contexts/inventory'
 import {
-  closeCashSession, makeCashPorts, makeSalesPorts, openCashSession, recordCashMovement, registerSale, type RegisterSaleInput
+  cancelOrder, closeCashSession, createOrder, makeCashPorts, makeSalesPorts, openCashSession, payOrder, recordCashMovement, registerSale,
+  type RegisterSaleInput
 } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
@@ -60,13 +61,17 @@ describe.skipIf(!url)('registerSale', () => {
 
   afterAll(async () => {
     const sales = await admin`select sale_id from public.sale_items where product_id = any(${created}::uuid[])`
+    const orders = (await admin`select distinct order_id from public.sales_order_items where product_id = any(${created}::uuid[])`).map((o) => o.order_id)
     const ids = sales.map((s) => s.sale_id)
     await admin`delete from public.outbox_events where payload->>'saleId' = any(${ids}::text[])`
     await admin`delete from public.outbox_events where type = 'CashSessionClosed' and payload->>'sessionId' = any(${sessions}::text[])`
     await admin`delete from public.cash_movements where sale_id = any(${ids}::uuid[]) or session_id = any(${sessions}::uuid[])`
     await admin`delete from public.sale_cost_allocations where sale_id = any(${ids}::uuid[])`
     await admin`delete from public.sale_items where sale_id = any(${ids}::uuid[])`
+    await admin`delete from public.outbox_events where type like 'Order%' and payload->>'orderId' = any(${orders}::text[])`
+    await admin`update public.sales_orders set paid_sale_id = null where id = any(${orders}::uuid[])`
     await admin`delete from public.sales where id = any(${ids}::uuid[])`
+    await admin`delete from public.sales_orders where id = any(${orders}::uuid[])`
     await admin`delete from public.cash_sessions where id = any(${sessions}::uuid[])`
     for (const t of ['stock_reservations', 'stock_movements', 'stock_cost_layers', 'inventory_balances', 'product_prices']) {
       await admin.unsafe(`delete from public.${t} where product_id = any($1::uuid[])`, [created])
@@ -144,5 +149,40 @@ describe.skipIf(!url)('registerSale', () => {
     ])
     const [row] = await admin`select cash_session_id from public.sales where id = ${sale.id}`
     expect(closed.expected.toString()).toBe(row!.cash_session_id === session ? '5.00' : '0.00')
+  })
+
+  const run = <T>(fn: (...ports: [ReturnType<typeof makeSalesPorts>]) => Promise<T>, userId = OWNER) =>
+    uow.run({ tenantId: A, userId }, (tx) => fn(makeSalesPorts(tx, A)))
+  const hold = (id: string, qty: string, userId = CASHIER) =>
+    run((p) => createOrder(p, { canAdjust: false, paymentMethod: 'efectivo', lines: [line(id, qty)] }), userId)
+  const reserved = async (id: string) =>
+    String((await admin`select coalesce(sum(qty_base), 0::numeric(12,3))::text as q from public.stock_reservations where product_id = ${id} and status = 'active'`)[0]!.q)
+
+  it('SV15: an order agreed at 5.00 is charged at 5.00 after the price rises, once, with its seller, consuming its reservation', async () => {
+    const id = await product()
+    const order = await hold(id, '4')
+    expect(order.code).toMatch(/^P001-\d{6}$/)
+    expect(await reserved(id)).toBe('4.000')
+    await admin`update public.product_prices set sale_price = 6, regular_price = 6 where product_id = ${id}`
+    const [a, b] = await Promise.all([
+      run((p) => payOrder(p, { orderId: order.id, userId: OWNER, can: { approve: false } })),
+      run((p) => payOrder(p, { orderId: order.id, userId: OWNER, can: { approve: false } }))
+    ])
+    expect(a.id).toBe(b.id)
+    const [s] = await admin`select total::text, sold_by, source from public.sales where id = ${a.id}`
+    expect({ ...s }).toEqual({ total: '20.00', sold_by: CASHIER, source: 'order' })
+    expect([await onHand(id), await reserved(id)]).toEqual(['16.000', '0.000'])
+  })
+
+  it('INV4: an order reserves its stock against other sales; cancelling keeps the order and releases it', async () => {
+    const id = await product()
+    const order = await hold(id, '18')
+    await expect(sell({ lines: [line(id, '3')] })).rejects.toThrow('Stock insuficiente para Venta')
+    await run((p) => cancelOrder(p, { orderId: order.id, reason: 'Cliente desistió' }))
+    const [o] = await admin`select status, cancel_reason from public.sales_orders where id = ${order.id}`
+    expect({ ...o }).toEqual({ status: 'cancelled', cancel_reason: 'Cliente desistió' })
+    expect(await reserved(id)).toBe('0.000')
+    await sell({ lines: [line(id, '3')] })
+    await expect(run((p) => payOrder(p, { orderId: order.id, userId: OWNER, can: { approve: false } }))).rejects.toThrow('ya no está abierto')
   })
 })

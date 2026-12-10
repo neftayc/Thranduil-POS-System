@@ -256,6 +256,12 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
      - un `sale_payment` por venta con `payment_method` y `total`;
      - `document_series.next_number` = máximo + 1.
 - **Terminado cuando:** migración limpia en CI y en un ensayo con copia local; los tests de T1 siguen en verde (las RPC siguen funcionando con valores por defecto).
+- **Implementado (2026-12-10):** migración `20261210230228_sales_domain_schema.sql` con su rollback.
+  - Series `ticket/T001`, `return_note/D001` y `order/P001` por negocio.
+  - `tenant_settings.cash_sessions_required` (por defecto `false`) y `order_reservation_hours` (48).
+  - La ubicación de la venta se llena con la principal mediante el trigger de la Fase 5.
+  - Las reservas de un pedido usan `stock_reservations` con `source_type = 'sales_order'`; no hace falta otra tabla.
+  - Pendiente: el ensayo con copia de producción, que se hace al publicar.
 
 ### F6-T3 — Dominio de ventas (puro)
 - **Archivos:** `layers/core/server/contexts/sales/domain/{SaleDocument,SaleLine,Payment,CashSession,SalesOrder,SaleReturn,DocumentSeries}.ts`, `domain/totals.ts`, `domain/manualAdjustments.ts`, `tests/unit/sales/`.

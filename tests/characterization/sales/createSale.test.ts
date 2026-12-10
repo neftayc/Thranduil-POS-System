@@ -31,17 +31,17 @@ describe.skipIf(!enabled)('characterization: create_sale', () => {
     expect(methods).toEqual(['yape', 'tarjeta', 'efectivo'])
   })
 
-  it('S7/S10/S17/S20: automatic price, base price per unit and line total; the sale has no number, series or status', async () => {
+  it('S7/S10/S17/S20: automatic price, base price per unit and line total; the sale has no series or number (columns since F6-T2)', async () => {
     const r = await rolledBack(async (sql, { as }) => {
       const id = await product(sql, as, '1.50')
       const s = await saleRow(sql, await sale(sql, [line(id, { qty: 1, unit_name: 'caja' })]))
-      const columns = await sql`select column_name from information_schema.columns where table_name = 'sales' and column_name in ('number', 'series', 'status')`
-      return { s, columns: columns.length }
+      const [doc] = await sql`select series, number from public.sales order by created_at desc limit 1`
+      return { s, doc: { ...doc } }
     })
     // A box is 12 units at 1.50: 18.00 per box.
     expect(r.s.items).toEqual([expect.objectContaining({ qty: '12.000', price_unit_uom: '18.0000', price_unit: '1.5000', factor_to_base: '12.000000', total: '18.00', unit_name: 'caja' })])
     expect(r.s.total).toBe('18.00')
-    expect(r.columns).toBe(0)
+    expect(r.doc).toEqual({ series: null, number: null })
   })
 
   it('S3/S8: a manual price needs owner or manager and a reason; the cashier is rejected', async () => {

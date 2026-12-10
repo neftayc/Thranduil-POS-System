@@ -1,5 +1,5 @@
 import { Money } from '../../../shared/domain/money'
-import type { Quantity } from '../../../shared/domain/quantity'
+import { parseBig, type Quantity } from '../../../shared/domain/quantity'
 import { insufficientCashReceived, paymentsMismatch, returnExceedsSold } from './errors'
 
 export const CASH = 'efectivo'
@@ -33,3 +33,10 @@ export const closeCash = (opening: Money, flows: readonly CashFlow[], counted: M
 export const assertReturnable = (sold: Quantity, returned: Quantity, requested: Quantity) => {
   if (requested.isZero() || returned.plus(requested).greaterThan(sold)) throw returnExceedsSold()
 }
+
+// SV11: the refund of a partial return is proportional to the line; the one that completes the line takes what is
+// left of it, so the refunds of a line add up to its total exactly.
+export const refundAmount = (line: { total: Money; refunded: Money; sold: Quantity; returned: Quantity }, qty: Quantity) =>
+  line.returned.plus(qty).equals(line.sold)
+    ? line.total.minus(line.refunded)
+    : Money.of(parseBig(line.total.toNumericString()).times(qty.toBig()).div(line.sold.toBig()).toString()).round()

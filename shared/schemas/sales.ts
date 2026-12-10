@@ -52,3 +52,13 @@ export const createOrderSchema = z.object({
 export const payOrderSchema = z.object({ payment_method: z.string().trim().min(1).nullish() }).default({ payment_method: null })
 export const cancelOrderSchema = z.object({ reason: z.string().trim().min(1, 'Motivo obligatorio').max(500) })
 export const orderIdSchema = z.uuid()
+export const saleIdSchema = orderIdSchema
+
+/** POST /api/sales/:id/void and /api/sales/:id/return (F6-T9). Return quantities are in the unit the line was sold in. */
+export const voidSaleSchema = z.object({ reason: z.string().trim().min(1, 'Motivo obligatorio').max(500) })
+export const registerReturnSchema = z.object({
+  client_request_id: z.uuid().nullish(),
+  reason: z.string().trim().min(1, 'Motivo obligatorio').max(500),
+  refund_method: z.string().trim().min(1),
+  items: z.array(z.object({ sale_item_id: z.uuid(), qty: quantitySchema.refine((q) => !q.isZero(), 'Cantidad inválida') })).min(1).max(500)
+})

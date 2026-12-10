@@ -3,7 +3,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 export const unknownPaymentMethod = (method: string) => new ValidationError(`Método de pago no reconocido: ${method}`) // SV16
 export const paymentsMismatch = () => new ValidationError('Los pagos no suman el total de la venta') // SV6
 export const insufficientCashReceived = () => new ValidationError('El efectivo recibido no cubre el pago')
-export const cashSessionRequired = () => new ConflictError('Abre la caja antes de cobrar en efectivo', 'cash_session_required') // SV9
+export const cashSessionRequired = (action = 'cobrar') => new ConflictError(`Abre la caja antes de ${action} en efectivo`, 'cash_session_required') // SV9
 export const cashSessionAlreadyOpen = () => new ConflictError('Ya tienes una caja abierta en esta ubicación', 'cash_session_open') // SV13
 export const returnExceedsSold = () => new ValidationError('La cantidad devuelta supera lo vendido pendiente') // SV11
 export const emptySale = () => new ValidationError('Agrega productos a la venta')
@@ -13,3 +13,7 @@ export const approvalNotAllowed = () => new ForbiddenError('Solo puedes aprobar 
 export const noOpenCashSession = () => new ConflictError('No tienes una caja abierta en esta ubicación', 'no_cash_session')
 export const orderNotFound = () => new NotFoundError('Pedido no encontrado')
 export const orderNotOpen = () => new ConflictError('El pedido ya no está abierto', 'order_not_open')
+export const saleNotFound = () => new NotFoundError('Venta no encontrada')
+export const saleNotVoidable = () => new ConflictError('Solo se anula una venta emitida y sin devoluciones; usa una devolución', 'sale_not_voidable') // DP6-9
+export const cashSessionClosedForVoid = () => new ConflictError('La caja de esta venta ya se cerró: registra una devolución', 'cash_session_closed') // D60
+export const returnLineNotFound = () => new ValidationError('La línea no pertenece a esta venta')

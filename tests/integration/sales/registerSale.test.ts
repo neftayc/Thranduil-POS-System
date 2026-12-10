@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { makeReservationPorts, receive, reserveStock } from '../../../layers/core/server/contexts/inventory'
 import {
-  cancelOrder, closeCashSession, createOrder, makeCashPorts, makeSalesPorts, openCashSession, payOrder, recordCashMovement, registerSale,
+  cancelOrder, closeCashSession, createOrder, makeCashPorts, makeSalesPorts, openCashSession, payOrder, recordCashMovement, registerReturn, registerSale, voidSale,
   type RegisterSaleInput
 } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
@@ -67,6 +67,7 @@ describe.skipIf(!url)('registerSale', () => {
     await admin`delete from public.outbox_events where type = 'CashSessionClosed' and payload->>'sessionId' = any(${sessions}::text[])`
     await admin`delete from public.cash_movements where sale_id = any(${ids}::uuid[]) or session_id = any(${sessions}::uuid[])`
     await admin`delete from public.sale_cost_allocations where sale_id = any(${ids}::uuid[])`
+    await admin`delete from public.sale_returns where sale_id = any(${ids}::uuid[])`
     await admin`delete from public.sale_items where sale_id = any(${ids}::uuid[])`
     await admin`delete from public.outbox_events where type like 'Order%' and payload->>'orderId' = any(${orders}::text[])`
     await admin`update public.sales_orders set paid_sale_id = null where id = any(${orders}::uuid[])`
@@ -184,5 +185,37 @@ describe.skipIf(!url)('registerSale', () => {
     expect(await reserved(id)).toBe('0.000')
     await sell({ lines: [line(id, '3')] })
     await expect(run((p) => payOrder(p, { orderId: order.id, userId: OWNER, can: { approve: false } }))).rejects.toThrow('ya no está abierto')
+  })
+
+  const layersOf = async (id: string) =>
+    (await admin`select source, qty_remaining::text as q, cost_unit::text as c from public.stock_cost_layers
+                 where product_id = ${id} and source = 'return' order by cost_unit`).map((l) => `${l.q}@${l.c}`)
+
+  it('SV12: voiding a cash sale gives back every unit at its original cost and the cash, once', async () => {
+    const id = await product()
+    const { id: session } = await cash((p) => openCashSession(p, { openingAmount: Money.of('20') }))
+    sessions.push(session)
+    const sale = await sell({ lines: [line(id, '12')] }, MANAGER)
+    await run((p) => voidSale(p, { saleId: sale.id, reason: 'Error de cobro' }), MANAGER)
+    await expect(run((p) => voidSale(p, { saleId: sale.id, reason: 'Otra vez' }), MANAGER)).rejects.toThrow('Solo se anula')
+    expect([await onHand(id), await layersOf(id)]).toEqual(['20.000', ['10.000@2.0000', '2.000@3.0000']])
+    const r = await cash((p) => closeCashSession(p, { countedAmount: Money.of('20') }))
+    expect(r.expected.toString()).toBe('20.00')
+  })
+
+  it('SV11 / DP6-9: partial returns refund in proportion up to the line total, never more; a sale with returns is not voided', async () => {
+    const id = await product()
+    const sale = await sell({ lines: [line(id, '3')], paymentMethod: 'yape' })
+    const [item] = await admin`select id from public.sale_items where sale_id = ${sale.id}`
+    const give = (qty: string) => run((p) => registerReturn(p, {
+      saleId: sale.id, reason: 'Defectuoso', refundMethod: 'yape', lines: [{ saleItemId: String(item!.id), qty: Quantity.of(qty) }]
+    }))
+    const first = await give('1')
+    expect(first.series).toBe('D001')
+    await expect(run((p) => voidSale(p, { saleId: sale.id, reason: 'x' }))).rejects.toThrow('Solo se anula')
+    await give('2')
+    await expect(give('1')).rejects.toThrow('supera')
+    const [t] = await admin`select coalesce(sum(total), 0)::text as refunded from public.sale_returns where sale_id = ${sale.id}`
+    expect([t!.refunded, await onHand(id), await layersOf(id)]).toEqual(['15.00', '20.000', ['1.000@2.0000', '2.000@2.0000']])
   })
 })

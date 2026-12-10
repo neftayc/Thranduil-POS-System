@@ -42,6 +42,9 @@ export const makeSupabaseSalesRepository = (accessToken: string): SalesRepositor
         sale_date,
         total,
         payment_method,
+        status,
+        series,
+        number,
         created_at,
         customers (name),
         sale_items (

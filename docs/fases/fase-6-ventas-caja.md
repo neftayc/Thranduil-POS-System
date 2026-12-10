@@ -362,6 +362,15 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   2. La devolución usa la serie `return_note`; el reingreso al stock crea lotes `return` con el costo original (D40); el reembolso en efectivo crea un `refund_cash` en la caja abierta de quien devuelve.
   3. Eventos `SaleVoided` y `ReturnRegistered`.
 - **Terminado cuando:** probar anulación íntegra de una venta con caja abierta y, en otra venta, devolución parcial seguida de la resolución aprobada en DP6-9. Verificar stock, asignaciones FIFO, reembolso y margen sin doble reversión.
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/reversals.ts` con `voidSale` y `registerReturn`.
+  - Rutas `api/sales/[id]/void.post.ts` (permiso `sales.void`) y `return.post.ts` (permiso `returns.register`).
+  - El stock vuelve por las asignaciones originales de cada línea, empezando por las más recientes, como lotes `return` (D40). Los kits vuelven por sus componentes.
+  - La anulación exige caja abierta (D60) y ninguna devolución previa; tras una devolución parcial solo se devuelve el saldo (DP6-9). La anulación saca de la misma caja el efectivo cobrado.
+  - El reembolso de cada devolución es proporcional, y la última devolución de una línea cierra su total (`refundAmount`). Un reembolso en efectivo exige caja abierta.
+  - Interfaz mínima en el historial: «Anular» y «Devolver todo». La devolución parcial se hace por la API hasta la Fase 9.
+  - Tests: anulación con caja (stock, lotes, costo y efectivo) y devoluciones parciales hasta el tope, más el caso unitario del reembolso.
+  - Probado en la app local.
 
 ### F6-T10 — El agente pasa a `registerSale`
 - **Objetivo:** D18, §12. El agente deja de llamar a la RPC.

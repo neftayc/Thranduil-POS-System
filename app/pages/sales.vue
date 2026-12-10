@@ -240,6 +240,30 @@ const defaultCustomerGroups = () => [
 const HOLD_STORAGE_KEY = "papeleria_pos_hold_sales_v1";
 const saleRequestId = ref(crypto.randomUUID());
 
+// Minimal void and full return from the history (F6-T9); partial returns go through the API until Phase 9.
+const reverseSale = async (sale: any, kind: "void" | "return") => {
+  const reason = window.prompt(kind === "void" ? "Motivo de la anulación" : "Motivo de la devolución");
+  if (!reason?.trim()) return;
+  try {
+    await $fetch(`/api/sales/${sale.id}/${kind}`, {
+      method: "POST",
+      body:
+        kind === "void"
+          ? { reason }
+          : {
+              reason,
+              refund_method: sale.payment_method || "efectivo",
+              client_request_id: crypto.randomUUID(),
+              items: (sale.sale_items || []).map((item: any) => ({ sale_item_id: item.id, qty: item.qty_uom ?? item.qty })),
+            },
+    });
+    message.value = kind === "void" ? "Venta anulada." : "Devolución registrada.";
+    await Promise.all([loadData(), loadCash()]);
+  } catch (err) {
+    message.value = (err as { data?: { statusMessage?: string } })?.data?.statusMessage || "No se pudo completar la operación.";
+  }
+};
+
 // Minimal cash session control (F6-T6): open with an amount, close with the counted cash and show the difference.
 const cashSession = ref<{ expected: string } | null>(null);
 const loadCash = async () => {
@@ -2003,6 +2027,15 @@ onBeforeUnmount(() => {
                       <path d="m21 21-4.3-4.3" />
                     </svg>
                   </button>
+                  <span v-if="sale.status === 'voided'" class="ml-2 text-xs font-bold text-rose-600">Anulada</span>
+                  <template v-else>
+                    <button class="ml-2 text-xs font-semibold text-slate-600 hover:text-rose-600" @click="reverseSale(sale, 'void')">
+                      Anular
+                    </button>
+                    <button class="ml-2 text-xs font-semibold text-slate-600 hover:text-indigo-600" @click="reverseSale(sale, 'return')">
+                      Devolver todo
+                    </button>
+                  </template>
                 </td>
               </tr>
             </tbody>

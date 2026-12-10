@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { assertReturnable, closeCash, settlePayments } from '../../../layers/core/server/contexts/sales'
+import { assertReturnable, closeCash, refundAmount, settlePayments } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
 
@@ -29,5 +29,14 @@ describe('sales domain', () => {
     expect(() => assertReturnable(q('3'), q('1'), q('2'))).not.toThrow()
     expect(() => assertReturnable(q('3'), q('1'), q('2.001'))).toThrow('supera')
     expect(() => assertReturnable(q('3'), q('0'), q('0'))).toThrow('supera')
+  })
+
+  it('SV11: partial refunds are proportional and the last one closes the line exactly', () => {
+    const q = (v: string) => Quantity.of(v)
+    const line = { total: m('10.00'), sold: q('3') }
+    const first = refundAmount({ ...line, refunded: m('0'), returned: q('0') }, q('1'))
+    const second = refundAmount({ ...line, refunded: first, returned: q('1') }, q('1'))
+    const last = refundAmount({ ...line, refunded: first.plus(second), returned: q('2') }, q('1'))
+    expect([first, second, last].map(String)).toEqual(['3.33', '3.33', '3.34'])
   })
 })

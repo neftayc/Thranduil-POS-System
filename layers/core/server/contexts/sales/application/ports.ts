@@ -59,8 +59,38 @@ export interface SalesRepository {
   insertSale(header: SaleHeader): Promise<string | null>
   insertLine(saleId: string, line: PricedLine): Promise<string>
   insertPayments(saleId: string, payments: readonly { method: string; amount: Money }[]): Promise<void>
-  insertCashMovement(sessionId: string, saleId: string, amount: Money): Promise<void>
+  insertCashMovement(sessionId: string, movement: { type: 'sale_cash' | 'refund_cash'; amount: Money; saleId: string; returnId?: string }): Promise<void>
   setNumber(saleId: string, series: string, number: string): Promise<void>
+  /** An issued or voided sale with what each line already gave back, locked FOR UPDATE (one void or return at a time). */
+  lockSale(saleId: string): Promise<StoredSale | null>
+  markVoided(saleId: string, reason: string): Promise<void>
+  findReturnByClientRequest(clientRequestId: string): Promise<string | null>
+  /** Null when the business already has a return with that client request id. */
+  insertReturn(header: ReturnHeader): Promise<string | null>
+  insertReturnLine(returnId: string, line: { saleItemId: string; qtyBase: Quantity; amount: Money }): Promise<void>
+}
+
+export interface StoredSale {
+  id: string
+  status: 'issued' | 'voided'
+  total: Money
+  locationId: string
+  cashSessionId: string | null
+  cashSessionOpen: boolean
+  /** Cash taken by the sale (its sale_cash movement). */
+  cash: Money
+  lines: { id: string; qtyBase: Quantity; factor: string; total: Money; returnedBase: Quantity; refunded: Money }[]
+}
+
+export interface ReturnHeader {
+  saleId: string
+  series: string
+  number: string
+  reason: string
+  total: Money
+  refundMethod: string
+  cashSessionId: string | null
+  clientRequestId: string | null
 }
 
 export interface SalesPorts {
@@ -75,11 +105,17 @@ export interface SalesPorts {
     reserveOrder(orderId: string, lines: readonly PricedLine[], expiresAt: Date): Promise<void>
     /** Consumes or releases the active reservations of an order. */
     closeOrderReservations(orderId: string, status: 'consumed' | 'released'): Promise<void>
+    /**
+     * D40 / SV11: gives back `qtyBase` of a line after the `alreadyBase` already returned, at the cost of its original
+     * allocations, most recent first; each one enters as a `return` layer (kits through their components).
+     */
+    giveBack(sale: { id: string; locationId: string }, line: { id: string; qtyBase: Quantity }, alreadyBase: Quantity, qtyBase: Quantity,
+      ref: { type: 'sale_void' | 'return'; refTable: string; refId: string }): Promise<void>
   }
   orders: OrderRepository
   /** Next number of a series; the ticket is taken last so the series stays locked the shortest time (§4.6). */
-  nextNumber(docType: 'ticket' | 'order'): Promise<{ series: string; number: string }>
-  events: { publish(type: 'SaleRegistered' | 'OrderCreated' | 'OrderPaid' | 'OrderCancelled', payload: Record<string, unknown>): Promise<void> }
+  nextNumber(docType: 'ticket' | 'order' | 'return_note'): Promise<{ series: string; number: string }>
+  events: { publish(type: 'SaleRegistered' | 'SaleVoided' | 'ReturnRegistered' | 'OrderCreated' | 'OrderPaid' | 'OrderCancelled', payload: Record<string, unknown>): Promise<void> }
   now: () => Date
 }
 

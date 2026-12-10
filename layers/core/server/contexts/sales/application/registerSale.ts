@@ -60,7 +60,7 @@ export const registerSale = async (ports: SalesPorts, input: RegisterSaleInput):
   for (const line of lines) items.push({ ...line, saleItemId: await repo.insertLine(id, line) })
   await ports.stock.issue(id, items)
   await repo.insertPayments(id, payments)
-  if (cashSessionId && cash.isPositive()) await repo.insertCashMovement(cashSessionId, id, cash)
+  if (cashSessionId && cash.isPositive()) await repo.insertCashMovement(cashSessionId, { type: 'sale_cash', amount: cash, saleId: id })
 
   const { series, number } = await ports.nextNumber('ticket')
   await repo.setNumber(id, series, number)

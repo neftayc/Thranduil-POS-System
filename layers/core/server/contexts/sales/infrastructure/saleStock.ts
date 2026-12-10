@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 
-import { assertAvailable, consumeReservation, issue, makeReservationPorts, releaseReservation, reserveStock } from '../../inventory'
+import { assertAvailable, consumeReservation, issue, makeReservationPorts, receive, releaseReservation, reserveStock } from '../../inventory'
 import { Quantity } from '../../../shared/domain/quantity'
 import { kitComponents, saleCostAllocations, stockReservations } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
@@ -70,5 +70,33 @@ export const makeSaleStock = (tx: Tx): SalesPorts['stock'] => ({
     ))
     const ports = makeReservationPorts(tx)
     for (const r of rows) await (status === 'consumed' ? consumeReservation : releaseReservation)(ports, r.id)
+  },
+
+  async giveBack(sale, line, alreadyBase, qtyBase, ref) {
+    // The line's allocations, most recent layer first; a kit line holds one group per component.
+    const rows = await tx.execute<{ product_id: string; qty: string; cost_unit: string }>(sql`
+      select a.product_id, a.qty::text, a.cost_unit::text
+      from public.sale_cost_allocations a join public.stock_cost_layers l on l.id = a.layer_id
+      where a.tenant_id = ${tenant} and a.sale_item_id = ${line.id}
+      order by l.layer_date desc, l.fifo_order desc`)
+    const ports = makeReservationPorts(tx)
+    const balances = await ports.repo.lockBalances(rows.map((r) => r.product_id), sale.locationId)
+    for (const [productId, sold] of byProduct(rows.map((r) => ({ productId: r.product_id, qty: Quantity.of(r.qty) })))) {
+      // Component units in proportion to the line's base units (1 for a stock item).
+      const share = (q: Quantity) => Quantity.of(sold.toBig().times(q.toBig()).div(line.qtyBase.toBig()).round(3).toString())
+      let skip = share(alreadyBase)
+      let take = share(qtyBase)
+      for (const r of rows.filter((x) => x.product_id === productId)) {
+        if (take.isZero()) break
+        let qty = Quantity.of(r.qty)
+        const skipped = skip.lessThan(qty) ? skip : qty
+        skip = skip.minus(skipped)
+        qty = qty.minus(skipped)
+        const chunk = take.lessThan(qty) ? take : qty
+        if (chunk.isZero()) continue
+        take = take.minus(chunk)
+        await receive(ports, balances.get(productId)!, sale.locationId, chunk, r.cost_unit, ref, { source: 'return' })
+      }
+    }
   }
 })

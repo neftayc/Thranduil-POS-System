@@ -269,6 +269,11 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   1. SV1 (totales e impuesto por línea con `Money`), SV2–SV3 (ajustes manuales), SV6 (pagos), SV11–SV13 (devolución, anulación, caja).
   2. Pruebas con los mismos valores de los tests de caracterización, para comprobar la paridad del cálculo.
 - **Terminado cuando:** 100% de ramas en `domain/` y paridad de precios finales con S9–S10 en todos los casos de T1.
+- **Implementado (2026-12-10), versión mínima:**
+  - `contexts/sales/domain/sale.ts` cubre los pagos (SV6), el cierre de caja (SV13) y el tope de devolución (SV11); los errores están en `domain/errors.ts`.
+  - El precio, los ajustes manuales (SV2 y SV3) y el impuesto por línea (SV1) ya viven en `pricing` (`resolvePrice`, `applyManualAdjustment`, `computeLineTax`). `registerSale` los recibe por un puerto, porque `application/` no puede importar otro contexto.
+  - No se crean entidades por archivo (`SaleDocument`, `CashSession`…): serían tipos sin reglas.
+  - Tests en `tests/unit/sales/domain.test.ts`, solo de dinero y cantidades: 3 casos.
 
 ### F6-T4 — Correlativos
 - **Archivos:** `contexts/sales/infrastructure/drizzleDocumentSeries.ts`, `tests/integration/sales/document-series.test.ts`.

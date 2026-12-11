@@ -178,6 +178,17 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
   - búsqueda con `utils/productSearch.ts` + debounce.
 - **Terminado cuando:** `nuxi analyze` muestra `xlsx` en un chunk aparte que no se carga al abrir la página; Playwright cubre crear, editar, conversiones e importación.
 
+- **Avance (2026-12-11):** hecho.
+  - **Test:** `tests/e2e/products.spec.ts`, con el dueño, cubre tres casos.
+    - Crear con precio y stock inicial: un solo `adjustment_in` al costo dado.
+    - Editar: el stock y el costo quedan de solo lectura, cambia el precio y se agrega una presentación «caja = 12». También cambia el precio en la lista.
+    - Importar un Excel de una fila: precio y stock inicial como ajuste.
+    - Pasó antes y después de dividir la página.
+  - **División:** `products.vue` pasa de 1.643 a 289 líneas. Quedan `ProductTable` (UTable paginada de 50 en 50), `ProductForm`, `ConversionsEditor`, `ExcelImportDialog`, `useProducts.ts` y `composables/products/`. La búsqueda espera 200 ms antes de buscar.
+  - **`xlsx` aparte:** queda en su propio chunk, que solo carga el botón de importar. El build lo confirma: la ruta `/products` no lo precarga.
+  - **Fuera del formulario:** `item_kind` y los atributos por módulo (§8.2) no están en el formulario actual. Se agregan cuando haga falta un tipo de producto nuevo.
+  - **Base local:** el test deja productos inactivos (`sku` `E2E-%`), porque la pantalla no borra. Rompen el conteo de `tests/isolation` en la base local; en el CI, E2E usa su propia base. Hay que borrarlos tras correr E2E en local.
+
 #### F9-T6 — `pages/combos.vue` (1621 líneas) · junto con F8-T9
 - **División:** `ComboList.vue`, `ComboEditor.vue`, `ComboLineRow.vue`, `ComboPricing.vue` (modos `base_cost`, `plus10`, `absolute`); composable `useKitWorkspace`.
 - **Eliminar:** el respaldo en `localStorage` (`LOCAL_COMBO_STORAGE_KEY`, :483-493), igual que el modo local del POS.

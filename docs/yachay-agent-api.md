@@ -272,12 +272,9 @@ en `server/utils/agent.ts`.
 
 > Desde el 2026-12-11 (F8-T6) el modo `legacy` y el interruptor `POS_AGENT_SELECTOR` no existen: el agente usa siempre el selector `llm`. Lo que sigue describe cómo se introdujo.
 
-Plan en 3 pasos (dueño, 2026-11-15): con `POS_AGENT_SELECTOR=llm` el **agente selector** (paso 2,
-`salesSelector.ts`, Agente 1) entrega el **consolidado** y el **registrador** (`app/registrar.ts`)
-valida solo lo necesario para registrar. Con `legacy` (por defecto) todo sigue como antes. El
-interruptor se evalúa en tiempo de ejecución (`POS_AGENT_SELECTOR`, `NUXT_POS_AGENT_SELECTOR` o
-`runtimeConfig`) y se registra en el log al arrancar. Mientras el selector no esté conectado en
-`server/utils/agent.ts`, `llm` usa el camino actual y lo avisa en el log.
+Plan en 3 pasos (dueño, 2026-11-15): el **agente selector** (paso 2, `salesSelector.ts`,
+Agente 1) entrega el **consolidado** y el **registrador** (`registrar.ts`) valida solo lo necesario
+para registrar.
 
 ```jsonc
 { "contract": "sale-consolidated/1",

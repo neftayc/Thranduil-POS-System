@@ -334,9 +334,9 @@ export const useSupplierQuotes = () => {
         row.id === selectedQuoteId.value
           ? {
               ...row,
-              total_items: Number(result.total_items || row.total_items),
-              total_units: Number(result.total_units || row.total_units),
-              total_cost: Number(result.total_cost || row.total_cost)
+              total_items: Number(result.total_items ?? row.total_items),
+              total_units: Number(result.total_units ?? row.total_units),
+              total_cost: Number(result.total_cost ?? row.total_cost)
             }
           : row
       )

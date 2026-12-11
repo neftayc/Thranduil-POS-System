@@ -331,6 +331,14 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
   3. Inventariar adaptadores PostgREST y RPC de **todas** las funciones que siguen operativas, incluidas papelería y agente. Mover los accesos a datos restantes al backend con verificación de negocio, incluso si el traslado de la ruta a su capa corresponde a F8. Conservar la integración con Supabase Auth.
   4. Tras probar esos consumidores, revocar los privilegios directos de `authenticated` sobre datos comerciales y la ejecución de RPC comerciales aún expuestas, incluidos privilegios heredados de `PUBLIC`. Probar en staging POS, compras, listas, agente y reportes con los permisos finales. Registrar evidencia en [F2 §1.2](fase-2-multi-negocio.md#12-puerta-para-el-segundo-negocio).
 - **Terminado cuando:** concuerdan los resultados SQL, los flujos siguen operando con los permisos finales y una sesión ordinaria carece de acceso directo a datos comerciales.
+- **Implementado (2026-12-11):**
+  1. **Módulos viejos borrados.** `server/modules/reports` y `server/modules/dashboard`, con `fetchAll` y los dos repositorios, se borraron en T4 y T8.
+  2. **Regla de lint.** `papeleria/reports-sql-only` en `eslint.config.mjs` da error si un archivo de `contexts/reports` importa el cliente de Supabase o llama a `.range(`. Se probó con un archivo temporal: marcó los dos casos.
+  3. **Inventario.** Está en [anexo de acceso directo](anexos/fase-7-acceso-directo.md); el navegador no llama a PostgREST.
+     - **Fuga corregida.** Las seis rutas CRUD de listas escolares usaban el cliente admin sin filtrar por negocio: un negocio veía y podía editar las instituciones, grados, secciones y listas de otro. Ahora cada consulta lleva el negocio de la sesión (`requireTenantId`) y cada alta lo fija.
+     - **Prueba local.** «Perf Uno» ya no ve la institución del negocio A, y la que crea queda en su negocio.
+     - **Pendiente para F8.** El catálogo del agente lee productos, clientes y métodos de pago de todos los negocios. No mezcla dinero ni stock, porque la venta se registra con RLS en el negocio correcto.
+  4. **Retiro de privilegios de `authenticated`.** Queda para staging, con permiso: las pantallas de productos, clientes, proveedores, cotizaciones y combos todavía los usan. Se hará cuando F8 las pase a Drizzle.
 
 ---
 

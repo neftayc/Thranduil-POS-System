@@ -1,12 +1,14 @@
 import { defineEventHandler, getQuery, readBody, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
-import { requireSessionOrRoleForWrite } from '../../utils/auth'
+import { requireSessionOrRoleForWrite, requireTenantId } from '../../utils/auth'
 
 const SCHOOL_EDIT_ROLES = ['owner', 'manager'] as const
 
 export default defineEventHandler(async (event) => {
   // S1: session for reads; owner or manager for writes (products.edit, §10.1). Checked before the admin client.
   await requireSessionOrRoleForWrite(event, SCHOOL_EDIT_ROLES)
+  // F7-T12: the admin client sees every business, so each query names the session's business.
+  const tenantId = await requireTenantId(event)
   const supabase = getSupabaseAdminClient()
   const method = event.method
 
@@ -17,7 +19,7 @@ export default defineEventHandler(async (event) => {
     const { data, error } = await supabase
       .from('school_list_item_brands')
       .select('id, item_id, brand, is_default, product_id, products(name, sale_price)')
-      .eq('item_id', query.item_id)
+      .eq('tenant_id', tenantId).eq('item_id', query.item_id)
       .order('brand')
     if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     return (data || []).map((b: any) => ({
@@ -43,11 +45,11 @@ export default defineEventHandler(async (event) => {
     }
 
     if (body.id) {
-      const { data, error } = await supabase.from('school_list_item_brands').update(payload).eq('id', body.id).select().single()
+      const { data, error } = await supabase.from('school_list_item_brands').update(payload).eq('tenant_id', tenantId).eq('id', body.id).select().single()
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })
       return data
     } else {
-      const { data, error } = await supabase.from('school_list_item_brands').insert(payload).select().single()
+      const { data, error } = await supabase.from('school_list_item_brands').insert({ ...payload, tenant_id: tenantId }).select().single()
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })
       return data
     }
@@ -62,12 +64,12 @@ export default defineEventHandler(async (event) => {
       const { error } = await supabase
         .from('school_list_item_brands')
         .delete()
-        .eq('item_id', query.item_id)
+        .eq('tenant_id', tenantId).eq('item_id', query.item_id)
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })
       return { success: true }
     }
     if (!query.id) throw createError({ statusCode: 400, statusMessage: 'id o item_id requerido' })
-    const { error } = await supabase.from('school_list_item_brands').delete().eq('id', query.id)
+    const { error } = await supabase.from('school_list_item_brands').delete().eq('tenant_id', tenantId).eq('id', query.id)
     if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     return { success: true }
   }

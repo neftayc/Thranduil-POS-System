@@ -1,12 +1,14 @@
 import { defineEventHandler, getQuery, readBody, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
-import { requireSessionOrRoleForWrite } from '../../utils/auth'
+import { requireSessionOrRoleForWrite, requireTenantId } from '../../utils/auth'
 
 const SCHOOL_EDIT_ROLES = ['owner', 'manager'] as const
 
 export default defineEventHandler(async (event) => {
   // S1: session for reads; owner or manager for writes (products.edit, §10.1). Checked before the admin client.
   await requireSessionOrRoleForWrite(event, SCHOOL_EDIT_ROLES)
+  // F7-T12: the admin client sees every business, so each query names the session's business.
+  const tenantId = await requireTenantId(event)
   const supabase = getSupabaseAdminClient()
   const method = event.method
 
@@ -20,8 +22,8 @@ export default defineEventHandler(async (event) => {
     let q = supabase
       .from('school_lists')
       .select('*')
-      .eq('institution_id', query.institution_id)
-      .eq('grade_id', query.grade_id)
+      .eq('tenant_id', tenantId).eq('institution_id', query.institution_id)
+      .eq('tenant_id', tenantId).eq('grade_id', query.grade_id)
       .eq('section_id', query.section_id)
       .order('year', { ascending: false })
       .limit(1)
@@ -35,7 +37,7 @@ export default defineEventHandler(async (event) => {
     const { data: items } = await supabase
       .from('school_list_items')
       .select('*')
-      .eq('list_id', listData.id)
+      .eq('tenant_id', tenantId).eq('list_id', listData.id)
       .order('sort_order')
 
     return { list: listData, items: items || [] }
@@ -55,7 +57,7 @@ export default defineEventHandler(async (event) => {
       active: body.active !== false,
       notes: body.notes || null
     }
-    const { data, error } = await supabase.from('school_lists').insert(payload).select().single()
+    const { data, error } = await supabase.from('school_lists').insert({ ...payload, tenant_id: tenantId }).select().single()
     if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     return data
   }
@@ -67,7 +69,7 @@ export default defineEventHandler(async (event) => {
     const { data, error } = await supabase
       .from('school_lists')
       .update({ active: body.active })
-      .eq('id', body.id)
+      .eq('tenant_id', tenantId).eq('id', body.id)
       .select()
       .single()
     if (error) throw createError({ statusCode: 500, statusMessage: error.message })

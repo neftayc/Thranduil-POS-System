@@ -33,6 +33,15 @@ export default createConfigForNuxt({
       rules: strictRules
     },
     {
+      // F7-T12: reports are computed in SQL through Drizzle; no Supabase client, no paging loops (fetchAll).
+      name: 'papeleria/reports-sql-only',
+      files: ['layers/core/server/contexts/reports/**/*.ts'],
+      rules: {
+        'no-restricted-imports': ['error', { patterns: [{ regex: 'supabase', message: 'Los reportes leen con Drizzle y SQL (F7-T12).' }] }],
+        'no-restricted-syntax': ['error', { selector: "CallExpression[callee.property.name='range']", message: 'Sin paginar en bucle: el cálculo va en SQL (F7-T12).' }]
+      }
+    },
+    {
       name: 'papeleria/legacy-warnings',
       // Only TS/Vue files: the base configs scope their TypeScript rules to them, and enabling those on .js/.cjs breaks the parser.
       files: ['**/*.{ts,mts,vue}'],

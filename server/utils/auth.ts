@@ -187,6 +187,13 @@ export const requireSessionOrRoleForWrite = async (event: H3Event, writeRoles: r
   await requireRole(event, writeRoles)
 }
 
+// The business selected in the verified session; routes on the admin client filter by it (F7-T12).
+export const requireTenantId = async (event: H3Event) => {
+  const { tenantId } = await getSessionContext(event)
+  if (!tenantId) throw createError({ statusCode: 403, statusMessage: 'Selecciona un negocio' })
+  return tenantId
+}
+
 // Revokes this terminal's session and always clears the local cookies.
 export const signOutCurrentSession = async (event: H3Event): Promise<SignOutResult> => {
   let result: SignOutResult

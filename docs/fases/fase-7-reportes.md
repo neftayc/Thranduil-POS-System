@@ -214,6 +214,15 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **Archivos:** función SQL; `queries/salesSummary.ts`; nuevo `api/reports/sales-summary.get.ts`; en `pages/sales.vue` la pestaña `reports` consume el endpoint en lugar de sumar `salesHistory`. Coordinar con F9-T2, que parte esa página.
 - **Permiso:** `reports.sales`.
 - **Terminado cuando:** con 20.000 ventas, «Ventas registradas» coincide con `count(*)` del periodo; el historial del POS sigue paginado y separado del resumen.
+- **Implementado (2026-12-11):**
+  - **SQL.** `report_sales_summary(p_from, p_to)` (migración `20261211131033`), que devuelve un `jsonb`. Sin fechas resume el día de hoy en la zona del negocio.
+    - Cantidad y venta neta siguen la regla de T0.
+    - Por método de pago: lo cobrado en el rango, menos lo cobrado en ventas anuladas en el rango, menos las devoluciones del rango según su método de reembolso.
+    - Top 12 productos de las ventas emitidas.
+  - **Indicadores.** Por vendedor, por hora y por ubicación quedan fuera, porque la pestaña no los muestra (regla de T8: solo indicadores con consumidor).
+  - **Ruta y página.** `layers/core/server/api/reports/sales-summary.get.ts` (`reports.sales`). La pestaña «Reportes» de `sales.vue` la carga al abrirse. El historial sigue con sus 50 ventas, separado del resumen.
+  - **Test.** Lo cubre el test del dashboard: la venta del día suma 1 y 10,00 al resumen de hoy.
+  - **Medición en SQL, «Perf Uno»:** 3 años tardan 0,35 s y un mes 0,06 s.
 
 #### F7-T6 — R2 Resumen financiero
 - **SQL:** `report_financial_summary(p_from, p_to)` → ingresos, costo FIFO (desde `sale_cost_allocations`), margen, compras, ajustes de inventario valorizados, valor del inventario al cierre. Sin periodos fijos (decisión F7-T0).

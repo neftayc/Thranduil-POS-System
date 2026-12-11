@@ -112,47 +112,22 @@ const productFilterOptions: Array<{ key: ProductFilterKey; label: string }> = [
   { key: "regalos", label: "Regalos" },
 ];
 
-const averageTicket = computed(() =>
-  totalSalesCount.value ? totalRevenue.value / totalSalesCount.value : 0,
+// F7-T5: the «Reportes» tab reads the server summary of today's sales, not the 50 loaded in the history.
+type SalesSummary = { salesCount: number; revenue: number; avgTicket: number; byMethod: { code: string; count: number; total: number }[]; topProducts: { name: string; qty: number; total: number }[] };
+const salesSummary = ref<SalesSummary | null>(null);
+const loadSalesSummary = async () => {
+  try {
+    salesSummary.value = await $fetch<SalesSummary>("/api/reports/sales-summary");
+  } catch {
+    salesSummary.value = null;
+  }
+};
+const summaryByMethod = computed(() =>
+  (salesSummary.value?.byMethod || []).map((row) => ({ ...row, label: paymentLabel(row.code), total: toNumber(row.total, 0) })),
 );
-
-const paymentBreakdown = computed(() => {
-  const map: Record<string, { label: string; count: number; total: number }> =
-    {};
-
-  for (const sale of salesHistory.value) {
-    const code = normalizePaymentCode(sale?.payment_method || "efectivo");
-    if (!map[code]) {
-      map[code] = { label: paymentLabel(code), count: 0, total: 0 };
-    }
-    map[code].count += 1;
-    map[code].total += toNumber(sale?.total, 0);
-  }
-
-  return Object.entries(map)
-    .map(([code, value]) => ({ code, ...value }))
-    .sort((a, b) => b.total - a.total);
-});
-
-const topProductsReport = computed(() => {
-  const map: Record<string, { name: string; qty: number; total: number }> = {};
-
-  for (const sale of salesHistory.value) {
-    const items = Array.isArray(sale?.sale_items) ? sale.sale_items : [];
-    for (const item of items) {
-      const name = String(item?.products?.name || "Producto");
-      if (!map[name]) {
-        map[name] = { name, qty: 0, total: 0 };
-      }
-      map[name].qty += toNumber(item?.qty_uom ?? item?.qty, 0);
-      map[name].total += toNumber(item?.total, 0);
-    }
-  }
-
-  return Object.values(map)
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 12);
-});
+const summaryTopProducts = computed(() =>
+  (salesSummary.value?.topProducts || []).map((row) => ({ ...row, qty: toNumber(row.qty, 0), total: toNumber(row.total, 0) })),
+);
 
 const openDetails = (sale: any) => {
   selectedSale.value = sale;
@@ -1595,6 +1570,7 @@ watch(
 );
 
 watch(activeTab, (tab) => {
+  if (tab === "reports") void loadSalesSummary();
   if (tab === "pos") {
     focusProductSearch();
   }
@@ -2233,7 +2209,7 @@ onBeforeUnmount(() => {
             Ventas registradas
           </p>
           <p class="mt-1 text-3xl font-bold text-slate-800">
-            {{ totalSalesCount }}
+            {{ salesSummary?.salesCount ?? 0 }}
           </p>
         </article>
         <article
@@ -2243,7 +2219,7 @@ onBeforeUnmount(() => {
             Ingreso total
           </p>
           <p class="mt-1 text-3xl font-bold text-emerald-600">
-            {{ formatMoney(totalRevenue) }}
+            {{ formatMoney(toNumber(salesSummary?.revenue, 0)) }}
           </p>
         </article>
         <article
@@ -2253,7 +2229,7 @@ onBeforeUnmount(() => {
             Ticket promedio
           </p>
           <p class="mt-1 text-3xl font-bold text-indigo-600">
-            {{ formatMoney(averageTicket) }}
+            {{ formatMoney(toNumber(salesSummary?.avgTicket, 0)) }}
           </p>
         </article>
       </section>
@@ -2268,11 +2244,11 @@ onBeforeUnmount(() => {
           </div>
           <div class="p-4">
             <div
-              v-if="paymentBreakdown.length"
+              v-if="summaryByMethod.length"
               class="divide-y divide-gray-50 rounded-xl border border-gray-100"
             >
               <article
-                v-for="row in paymentBreakdown"
+                v-for="row in summaryByMethod"
                 :key="row.code"
                 class="flex items-center justify-between px-4 py-3"
               >
@@ -2307,11 +2283,11 @@ onBeforeUnmount(() => {
           </div>
           <div class="p-4">
             <div
-              v-if="topProductsReport.length"
+              v-if="summaryTopProducts.length"
               class="divide-y divide-gray-50 rounded-xl border border-gray-100"
             >
               <article
-                v-for="product in topProductsReport"
+                v-for="product in summaryTopProducts"
                 :key="product.name"
                 class="flex items-center justify-between gap-3 px-4 py-3"
               >

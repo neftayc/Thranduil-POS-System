@@ -116,6 +116,30 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
   3. Arnés `vitest bench` que mida p95 por endpoint contra Supabase local.
   4. Correr el arnés contra la implementación actual y guardar la línea base en el «Registro de cambios».
 - **Terminado cuando:** existe la línea base de tiempo de cada reporte y los tests de exactitud corren (los actuales pueden fallar por truncado: se documenta).
+- **Implementado (2026-12-11):**
+  - `scripts/seed-perf.sql`, solo local, crea los negocios «Perf Uno» y «Perf Dos». Cada uno tiene:
+    - 5.000 productos;
+    - 1.000 compras con 5.000 líneas y un lote FIFO por línea;
+    - 20.000 ventas con 100.000 líneas en 3 años, con asignaciones FIFO, pagos y movimientos;
+    - un 2 % de ventas anuladas y un 1 % de devoluciones;
+    - 2 ubicaciones.
+
+    Su dueño es un usuario propio (`perf@seed.test`), así que no cambia lo que cuentan los tests de aislamiento. `-v drop=1` borra los datos. La primera carga tarda unos 30 s; volver a cargar tarda unos 4 min porque primero borra.
+  - `scripts/perf-reports.mjs` inicia sesión, elige «Perf Uno» y mide cada ruta de reporte. Solo acepta la app local.
+  - **Línea base** (3 corridas por ruta, app de desarrollo):
+
+    | Ruta | Resultado | Mediana |
+    |---|---|---|
+    | `/api/dashboard/stats` | 500, tiempo agotado en la base | 7,0 s |
+    | `/api/reports/financial-summary` | 500, tiempo agotado | 8,4 s |
+    | `/api/reports/product-profitability` | 500, tiempo agotado | 8,6 s |
+    | `/api/reports/executive-profitability` | 500, tiempo agotado | 11,4 s |
+    | `/api/reports/sales-restock` | 500, tiempo agotado | 10,5 s |
+    | `/api/reports/school-restock` | 200 | 4,7 s |
+    | `/api/sales/page` | 200, 1,3 MB | 9,2 s |
+
+    La causa es la vista `product_catalog`, que calcula FIFO por producto, más la paginación en serie con `fetchAll`.
+  - **Tests de exactitud.** Se escriben con cada reporte nuevo (T4 a T11), con datos pequeños creados por el propio test, porque el CI no carga el dataset grande. Comparan el resultado contra un cálculo SQL directo. El volumen grande solo se usa para medir.
 
 #### F7-T2 — Índices
 - **Objetivo:** que los índices sirvan a los rangos y agrupaciones reales y que el tiempo medido cumpla el presupuesto por reporte.
@@ -242,6 +266,8 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | F7-T1: datos sintéticos (`scripts/seed-perf.sql`, unos 30 s) y medición (`scripts/perf-reports.mjs`). Línea base con 20.000 ventas por negocio: cinco de siete reportes fallan. |
+| 2026-12-11 | Validación de inicio (F7-T0): diferencias con el código, transición de D53, devoluciones imputadas en su propia fecha (decisión del dueño), Unovis para gráficos y tests solo para los reportes de dinero. |
 | 2026-11-18 | Se verificó el reporte ejecutivo de main y se precisaron la conciliación por periodo y el cierre del acceso directo a los datos. |
 | 2026-11-18 | Consolidación: D53 resuelve los periodos de reporte (rango libre + `tenant_settings.reporting_start_date`). |
 | 2026-11-18 | Documento inicial (antes de implementar). |

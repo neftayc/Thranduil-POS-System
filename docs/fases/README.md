@@ -19,7 +19,7 @@ La referencia revisada es `main` en `5b4f612`. La guía de F0-T0 ya está prepar
 | 4 | [Precios e impuestos](fase-4-precios.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-05) |
 | 5 | [Compras e inventario](fase-5-compras-inventario.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-06); conciliación, borrado de `create_purchase` y job diario al publicar |
 | 6 | [Ventas y caja](fase-6-ventas-caja.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-11); ensayo en staging, retiro de RPC y columnas de `products` al publicar |
-| 7 | [Reportes](fase-7-reportes.md) | Por reporte | Por validar al iniciar |
+| 7 | [Reportes](fase-7-reportes.md) | Por reporte | Validada (2026-12-11) |
 | 8 | [Módulos](fase-8-modulos.md) | Por módulo | Por validar al iniciar |
 | 9 | [Frontend](fase-9-frontend.md) | Por página | Por validar al iniciar (puede avanzar en paralelo desde la Fase 1) |
 

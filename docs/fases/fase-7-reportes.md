@@ -1,6 +1,6 @@
 # Fase 7 — Reportes (lado de lectura)
 
-> **Estado:** Por validar al iniciar · **Detalle:** por reporte · Escrito el 2026-11-18, antes de implementar las Fases 0 a 6.
+> **Estado:** Validada (2026-12-11) · **Detalle:** por reporte · Escrito el 2026-11-18, antes de implementar las Fases 0 a 6.
 > Arquitectura de referencia: [`../arquitectura.md`](../arquitectura.md) §9 (CQRS ligero), D30 (gráficos), D38 (dinero), D44 (respaldos).
 > Auditoría de origen: [`../auditoria-2026-11-18.md`](../auditoria-2026-11-18.md), hallazgos P1–P4.
 
@@ -86,6 +86,26 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
   3. Aplicar D53. Mapear los parámetros históricos al nuevo selector de fechas durante la transición y retirar los alias junto con su último consumidor. Acordar con el dueño cómo imputar devoluciones entre periodos. Probar la propuesta de reconocer la venta en su fecha local, el reverso en su fecha efectiva y el movimiento de caja en la sesión que lo recibió. Conciliar dos días y verificar que cada reversión se contabilice una vez.
   4. Elegir ECharts (`vue-echarts`) o Unovis (D30) con una prueba de un gráfico de R4. *Criterio:* el que dé tema claro y oscuro con menos código.
 - **Terminado cuando:** los contratos y su transición están registrados, hay un ejemplo acordado de devolución entre periodos y se eligió la librería.
+- **Validación (2026-12-11):**
+  - **Tabla 4.1 contra el código.** Las diferencias desde el 2026-11-18:
+    - **R1:** `supabaseDashboardRepository.ts` sigue igual: lee `product_catalog`, `purchases`, `sales` y `stock_movements` completos y suma en JS.
+    - **R2 a R4:** siguen en `server/modules/reports/infra/supabaseReportsRepository.ts` (947 líneas). Los periodos fijos están en sus líneas 16 a 51 y en las tres páginas. Los alias `LEGACY_PERIOD_ALIASES` están en `executive-profitability.get.ts:13`.
+    - **R5 a R7:** ya leen el stock de `product_catalog` (F6-T12).
+    - **R8:** el historial sale de `contexts/sales/infrastructure/salesPage.ts`, con las últimas 50 ventas.
+  - **R10.** La Fase 6 calcula el efectivo esperado y la diferencia (`getCashSummary`, `closeCashSession`), pero no deja una consulta de cierre Z. Se hace en F7-T11.
+  - **D53.**
+    - `tenant_settings` tiene `timezone`, pero no `reporting_start_date`: se agrega en F7-T6.
+    - Durante la transición, los periodos fijos se traducen a rangos: `recovery_2025_to_2026_03_08` es del 2025-01-01 al 2026-03-08, y `standard_from_2026_03_09` va desde el 2026-03-09 hasta hoy. Los alias viejos (`…_2026_02_28`, `…_2026_03_01`) apuntan a esos mismos rangos.
+    - Las páginas pasan a un selector de fechas en su tarea, y el último consumidor de los códigos retira los alias.
+  - **Devoluciones entre periodos (dueño, 2026-12-11).** Cada hecho cuenta en su fecha local:
+    - la venta, en la fecha de la venta;
+    - la devolución o la anulación, en su propia fecha;
+    - el efectivo, en la sesión de caja que lo recibió o lo pagó.
+
+    Ejemplo: una venta de S/ 50 del 30-11 que se devuelve el 02-12 da +50 en noviembre y −50 en diciembre, y el reporte de noviembre ya cerrado no cambia. Las ventas netas de un rango son las ventas emitidas del rango, menos las devoluciones del rango, menos las anulaciones del rango. Una venta anulada en su mismo día suma 0 ese día.
+  - **Gráficos (D30): Unovis (`@unovis/vue`).** Se tematiza con variables CSS, así que el modo claro y oscuro sale de los mismos tokens de Tailwind, y pesa menos que ECharts. Se confirma en F7-T8 con el gráfico de tendencia de R4; si no da los dos temas con poco código, se cambia a `vue-echarts`.
+  - **Tests (criterio del 2026-12-10).** Solo hay tests de exactitud para los reportes que calculan dinero: R1, R2, R3, R4 y R10. En R5 a R8 basta comprobar que no se truncan con el dataset grande. Como medición de tiempo, un solo script en lugar de un arnés `vitest bench` por reporte.
+  - **Consumidores de `product_catalog` para F7-T3:** `salesPage.ts`, `purchasesPage.ts`, `inventoryPage.ts`, el catálogo y los precios (Drizzle), `supabaseProductsRepository.ts`, `supabaseDashboardRepository.ts`, las cotizaciones de proveedores, `aiLogic.ts`, `schoolPricing.ts`, la búsqueda y el catálogo del agente.
 
 #### F7-T1 — Dataset de rendimiento y arnés de pruebas
 - **Objetivo:** poder medir exactitud y tiempo de cada reporte antes de cambiarlo.

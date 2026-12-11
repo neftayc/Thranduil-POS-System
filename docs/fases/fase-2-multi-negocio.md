@@ -57,6 +57,7 @@ Registro único para autorizar el alta en producción. F6-T13 acredita el flujo 
 - [ ] Dos negocios sintéticos superan las pruebas de aislamiento. Cada módulo y canal habilitado tiene credenciales y ámbito comprobados. Los que estén pendientes quedan inaccesibles desde API, tareas y eventos.
 - [ ] Selector, concesiones, suspensión, invitación y recuperación probados con dos negocios y un usuario con roles diferentes en ambos.
 - [ ] Alta en staging con la configuración prevista y recorrido completo de [ventas y caja](fase-6-ventas-caja.md) F6-T13. Sentry activo y siete días de conciliación sin diferencias.
+  - 2026-12-11: ensayo local de F6-T13 superado, con el negocio B y un usuario con membresías en A y B. Falta el ensayo en staging.
 - [ ] Límites de uso, SMTP, alojamiento comercial, Supabase Pro y restauración PITR ensayada (D26–D28, D44). Registrar fecha, versión, responsable y evidencia antes del alta real.
 
 #### Lo que debe desaparecer (F2-T9)

@@ -431,6 +431,26 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
 - **Evidencia.** Una venta de S/ 10, un pago, un movimiento de caja, descuento de stock y consumo FIFO por la cantidad vendida una sola vez, reserva consumida y un único número de documento. La caja cuadra y A conserva sus datos. Ejecutar también con el rol sin permiso, membresía suspendida y dos terminales.
 - **Operación (D26–D28 y D44).** Antes del alta, el equipo de aplicación configura y prueba los límites de Upstash para login, vinculación, agente y consumo de IA. El responsable de infraestructura valida el correo de invitación y recuperación mediante Resend, el plan comercial de alojamiento y una restauración con PITR en un entorno aislado. Registrar la evidencia en la misma lista de F2.
 - **Cierre.** Registrar versión y resultado y actualizar la lista única de [F2 §1.2](fase-2-multi-negocio.md#12-puerta-para-el-segundo-negocio). Los requisitos de fases posteriores quedan pendientes para el alta comercial.
+- **Ensayo local (2026-12-11, commit `deb11f9`):**
+  - **Montaje.** Negocio B «Ferretería Seed» y el usuario `00000006`, encargado en A y cajero en B. El usuario abrió caja en B con S/ 50 y creó el pedido `P001-000004` a S/ 10. Luego se subió el precio del catálogo a S/ 12.
+  - **Cobro.** El pedido se cobró desde dos «terminales» a la vez y después se reintentó, como tras una respuesta perdida. Se cerró la caja contando S/ 60.
+  - **Resultado:**
+    - una venta `T001-5` de S/ 10.00;
+    - un pago y un movimiento de caja;
+    - stock de 5 a 4 y FIFO por 1 unidad;
+    - la reserva quedó consumida;
+    - los tres cobros devolvieron la misma venta (el segundo y el reintento como repetición);
+    - la caja esperaba S/ 60.00, con diferencia 0.00;
+    - las tablas de A no cambiaron.
+  - **Permisos.** El rol sin permiso y la membresía suspendida los cubren el guard de rutas y el test de aislamiento de la Fase 2.
+  - **Pendiente para el alta (dueño e infraestructura):**
+    - el mismo ensayo en staging;
+    - los límites de Upstash;
+    - el correo por Resend;
+    - el plan de alojamiento;
+    - la restauración PITR.
+
+    El ensayo fue un script local que no se versionó, porque no protege nada que no cubran ya los tests de ventas.
 
 ### F6-T14 — Cierre de fase
 - **Pasos:** completar el «Registro de cambios»; actualizar `arquitectura.md` con las decisiones de §10; pasar el estado a **Terminada**; validar la Fase 7.

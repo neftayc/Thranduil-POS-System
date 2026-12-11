@@ -28,141 +28,36 @@ const SIDEBAR_STORAGE_KEY = "thranduil_sidebar_collapsed_v1";
 
 const { themes, activeTheme, setTheme, initTheme } = useTheme();
 
-const navItems = computed<NavItem[]>(() => {
-  const base: NavItem[] = [
-    {
-      to: "/",
-      label: "Dashboard",
-      hint: "Resumen del negocio",
-      group: "operacion",
-    },
-    {
-      to: "/sales",
-      permission: "sales.register",
-      label: "Caja y TPV",
-      hint: "Venta directa en caja",
-      group: "operacion",
-    },
-    {
-      to: "/utiles",
-      permission: "products.view",
-      label: "Útiles",
-      hint: "Pedidos escolares inteligentes",
-      group: "operacion",
-    },
-    {
-      to: "/combos",
-      permission: "products.view",
-      label: "Combos",
-      hint: "Planifica combos por stock",
-      group: "operacion",
-    },
-    {
-      to: "/purchases",
-      permission: "products.view",
-      label: "Compras",
-      hint: "Ingreso de mercaderia",
-      group: "operacion",
-    },
-    {
-      to: "/inventory",
-      permission: "inventory.count",
-      label: "Inventario",
-      hint: "Control de stock",
-      group: "operacion",
-    },
-    {
-      to: "/products",
-      permission: "products.view",
-      label: "Productos",
-      hint: "Catalogo y precios",
-      group: "operacion",
-    },
-    {
-      to: "/customers",
-      permission: "customers.edit",
-      label: "Clientes",
-      hint: "Base comercial",
-      group: "gestion",
-    },
-    {
-      to: "/suppliers",
-      permission: "products.view",
-      label: "Proveedores",
-      hint: "Contactos de compra",
-      group: "gestion",
-    },
-  ];
-
-  // Pages that used to be shown by role; each now declares the permission it needs.
-  base.push(
-    {
-      to: "/stock-ai",
-      label: "Compra Escolar",
-      hint: "Reporte de compra urgente por stock",
-      group: "operacion",
-      permission: "purchases.register",
-    },
-    {
-      to: "/ventas-por-confirmar",
-      label: "Ventas por confirmar",
-      hint: "Revisa lo que dejó el agente de voz",
-      group: "operacion",
-      permission: "sales.approve",
-    },
-    {
-      to: "/product-profitability",
-      label: "Rentabilidad",
-      hint: "Compras y ventas por producto",
-      group: "gestion",
-      permission: "reports.costs",
-    },
-    {
-      to: "/financial-summary",
-      label: "Resumen financiero",
-      hint: "Totales de compras, ventas y ganancia",
-      group: "gestion",
-      permission: "reports.costs",
-    },
-    {
-      to: "/executive-profitability",
-      label: "Reporte ejecutivo",
-      hint: "Semanas, meses, anos y total",
-      group: "gestion",
-      permission: "reports.costs",
-    },
-    {
-      to: "/pricing",
-      label: "Reglas de venta",
-      hint: "Mayorista y promos",
-      group: "gestion",
-      permission: "pricing.edit",
-    },
-    {
-      to: "/school-lists",
-      label: "Listas Escolares",
-      hint: "Colegios, grados y útiles",
-      group: "gestion",
-      permission: "settings.manage",
-    },
-    {
-      to: "/maintenance",
-      label: "Mantenimiento",
-      hint: "Variables globales",
-      group: "gestion",
-      permission: "settings.manage",
-    },
-    {
-      to: "/users",
-      label: "Usuarios",
-      hint: "Roles y accesos",
-      group: "gestion",
-      permission: "users.manage",
-    },
-  );
-
-  return base.filter((item) => !item.permission || session.can(item.permission));
-});
+// Menu from the manifests of the business's active modules (F8-T2), filtered by the user's permissions.
+const modules = useModulesStore();
+watch(
+  () => session.tenantId,
+  (id) => {
+    // Also covers the first page load, where module.global only runs on the server and skips the check.
+    if (import.meta.client && id)
+      modules
+        .load(id)
+        .then(() => {
+          if (!modules.isPageEnabled(route.path)) navigateTo("/");
+        })
+        .catch(() => {});
+  },
+  { immediate: true },
+);
+const navItems = computed<NavItem[]>(() =>
+  modules.modules
+    .filter((m) => m.active)
+    .flatMap((m) => m.menu)
+    .filter((item) => !item.permission || session.can(item.permission))
+    .sort((a, b) => a.order - b.order)
+    .map((item) => ({
+      to: item.to,
+      label: item.label,
+      hint: item.hint,
+      group: item.group === "operation" ? "operacion" : "gestion",
+      permission: item.permission,
+    })),
+);
 
 const operationItems = computed(() =>
   navItems.value.filter((item) => item.group === "operacion"),
@@ -302,6 +197,7 @@ const signOut = async () => {
     return;
   }
   session.reset();
+  modules.reset();
   await navigateTo("/login");
 };
 

@@ -8,9 +8,9 @@ import { createRequire } from 'node:module'
 
 dotenv.config({ quiet: true })
 const jiti = createRequire(import.meta.resolve('nuxt/package.json'))('jiti').createJiti(import.meta.url)
-const { makeSalesSelector } = await jiti.import('../server/modules/agent/app/salesSelector.ts')
-const { makeSalesReviewer } = await jiti.import('../server/modules/agent/app/salesReviewer.ts')
-const { makeOpenAISelectorModel, makeOpenAIReviewerModel } = await jiti.import('../server/modules/agent/infra/openaiSalesSelector.ts')
+const { makeSalesSelector } = await jiti.import('../layers/modules/agent/server/application/salesSelector.ts')
+const { makeSalesReviewer } = await jiti.import('../layers/modules/agent/server/application/salesReviewer.ts')
+const { makeOpenAISelectorModel, makeOpenAIReviewerModel } = await jiti.import('../layers/modules/agent/server/infrastructure/openaiSalesSelector.ts')
 
 const args = process.argv.slice(2)
 const flag = name => { const i = args.indexOf(name); if (i < 0) return null; const [, value] = args.splice(i, 2); return value }

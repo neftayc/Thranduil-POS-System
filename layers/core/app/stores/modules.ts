@@ -1,13 +1,34 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-// Enabled optional modules of the business (arquitectura §13). Empty until Phase 8: no module exists yet and
-// nothing reads this store. Phase 8 fills `enabled` from the tenant's module list (a `modules` field in
-// /api/auth/me or its own endpoint) and menu items will declare the module they belong to.
+import type { Permission } from '../../server/shared/domain/permissions'
+
+declare const $fetch: <T>(url: string) => Promise<T>
+
+export type ModuleMenuEntry = { to: string; label: string; hint: string; group: 'operation' | 'management'; order: number; permission?: Permission }
+export type TenantModule = { id: string; name: string; kind: string; dependsOn: string[]; active: boolean; menu: ModuleMenuEntry[]; pages: string[] }
+
+const owns = (prefixes: readonly string[], path: string) => prefixes.some(p => path === p || path.startsWith(`${p}/`))
+
+// Modules of the selected business (F8-T1). Loaded once per business; `reset` on sign-out or business change.
 export const useModulesStore = defineStore('modules', () => {
-  const enabled = ref<readonly string[]>([])
+  const modules = ref<TenantModule[]>([])
+  const loadedFor = ref('')
 
-  const isEnabled = (moduleId: string): boolean => enabled.value.includes(moduleId)
+  const load = async (tenantId: string) => {
+    if (loadedFor.value === tenantId) return
+    modules.value = await $fetch<TenantModule[]>('/api/modules')
+    loadedFor.value = tenantId
+  }
 
-  return { enabled, isEnabled }
+  const isEnabled = (moduleId: string): boolean => modules.value.some(m => m.id === moduleId && m.active)
+  /** False when the page belongs to a module that is off for the business. */
+  const isPageEnabled = (path: string): boolean => !modules.value.some(m => !m.active && owns(m.pages, path))
+
+  const reset = () => {
+    modules.value = []
+    loadedFor.value = ''
+  }
+
+  return { modules, load, isEnabled, isPageEnabled, reset }
 })

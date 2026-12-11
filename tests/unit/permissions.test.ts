@@ -22,6 +22,7 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean]> = {
   'cash.view_all': [true, true, false],
   'products.view': [true, true, true],
   'products.edit': [true, true, false],
+  'kits.plan': [true, true, false],
   'pricing.edit': [true, false, false],
   'purchases.register': [true, true, false],
   'inventory.count': [true, true, true],
@@ -31,14 +32,17 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean]> = {
   'reports.sales': [true, true, false],
   'reports.costs': [true, false, false],
   'users.manage': [true, false, false],
-  'settings.manage': [true, false, false]
+  'settings.manage': [true, false, false],
+  'school_lists.view': [true, true, true],
+  'school_lists.edit': [true, true, false],
+  'school_stock.view': [true, true, true]
 }
 const ORDER: Role[] = ['owner', 'manager', 'cashier']
 
 describe('permission matrix (§10.1)', () => {
-  it('lists exactly the 20 permissions of the matrix', () => {
+  it('lists exactly the 24 permissions of the matrix', () => {
     expect([...PERMISSIONS].sort()).toEqual(Object.keys(MATRIX).sort())
-    expect(PERMISSIONS).toHaveLength(20)
+    expect(PERMISSIONS).toHaveLength(24)
     expect([...ROLES]).toEqual(ORDER)
   })
 

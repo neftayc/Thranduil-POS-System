@@ -9,7 +9,7 @@ import { createClient } from '@supabase/supabase-js'
 
 dotenv.config({ quiet: true })
 const jiti = createRequire(import.meta.resolve('nuxt/package.json'))('jiti').createJiti(import.meta.url)
-const { readSelectorRows, buildSelectorCatalog } = await jiti.import('../server/modules/agent/infra/supabaseSelectorCatalog.ts')
+const { readSelectorRows, buildSelectorCatalog } = await jiti.import('../layers/modules/agent/server/infrastructure/supabaseSelectorCatalog.ts')
 const url = process.env.SUPABASE_URL || process.env.NUXT_PUBLIC_SUPABASE_URL
 if (!url || !process.env.SUPABASE_SERVICE_ROLE) { console.error('Faltan SUPABASE_URL / SUPABASE_SERVICE_ROLE en .env'); process.exit(1) }
 const db = createClient(url, process.env.SUPABASE_SERVICE_ROLE, { auth: { persistSession: false } })

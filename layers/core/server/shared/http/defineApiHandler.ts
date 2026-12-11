@@ -6,7 +6,7 @@ import { DomainError, ValidationError } from '../domain/errors'
 import { effectivePermissions, isPermission, type Permission, type Role } from '../domain/permissions'
 import { dispatchAfterCommit, hasPublished } from '../infrastructure/outbox'
 import { unitOfWork, type Tx } from '../infrastructure/unitOfWork'
-import { getSessionContext, getUserRole, requireSession } from '../../../../../server/utils/auth'
+import { getSessionContext, getUserRole, requireSession } from '../../utils/auth'
 
 type ApiUser = NonNullable<H3Event['context']['user']>
 

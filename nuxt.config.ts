@@ -1,6 +1,6 @@
 export default defineNuxtConfig({
   // D48: layers are registered explicitly (layers/modules/* and layers/verticals/* are grouping folders).
-  extends: ['./layers/core'],
+  extends: ['./layers/core', './layers/modules/agent', './layers/modules/kits', './layers/verticals/papeleria'],
   ssr: false,
   // Agent worktrees (with their own node_modules) and SQL/backups are not app code: don't watch them (EMFILE).
   ignore: ['.claude/**', 'supabase/**', 'integrations/**/.venv/**'],

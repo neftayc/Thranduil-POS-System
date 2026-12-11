@@ -202,6 +202,7 @@ const buildStarterCombos = (): ComboPlan[] => [
 
 const loading = ref(false)
 const message = ref("")
+const session = useSessionStore()
 const products = ref<ProductItem[]>([])
 const comboPlans = ref<ComboPlan[]>(buildStarterCombos())
 const activeSearchLineId = ref("")
@@ -209,11 +210,10 @@ const activeComboId = ref("")
 const comboSearch = ref("")
 const comboSaveState = ref<ComboSaveState>("idle")
 const comboLastSavedAt = ref("")
-const comboSaveMode = ref<"remote" | "local">("remote")
 const combosReadyForAutosave = ref(false)
 const isHydratingCombos = ref(false)
 let comboAutosaveTimer: ReturnType<typeof setTimeout> | null = null
-const LOCAL_COMBO_STORAGE_KEY = "papeleria_combo_workspace_v1"
+const convertingKit = ref(false)
 
 const numberFormatter = new Intl.NumberFormat("es-PE", {
   minimumFractionDigits: 0,
@@ -245,9 +245,8 @@ const comboSaveLabel = computed(() => {
   if (comboSaveState.value === "saving") return "Guardando cambios..."
   if (comboSaveState.value === "pending") return "Cambios pendientes de guardar"
   if (comboSaveState.value === "saved") {
-    const sourceLabel = comboSaveMode.value === "local" ? " (local)" : ""
-    if (comboLastSavedAt.value) return `Guardado${sourceLabel}: ${comboLastSavedAt.value}`
-    return `Cambios guardados${sourceLabel}`
+    if (comboLastSavedAt.value) return `Guardado: ${comboLastSavedAt.value}`
+    return "Cambios guardados"
   }
   if (comboSaveState.value === "error") return "Error al guardar los combos"
   return "Aún no se guardaron cambios"
@@ -464,28 +463,6 @@ const serializeComboPlans = () =>
     })),
   }))
 
-const saveComboPlansToLocal = (payload: any[]) => {
-  if (!import.meta.client) return false
-  try {
-    localStorage.setItem(LOCAL_COMBO_STORAGE_KEY, JSON.stringify(payload))
-    return true
-  } catch {
-    return false
-  }
-}
-
-const loadComboPlansFromLocal = (): any[] | null => {
-  if (!import.meta.client) return null
-  try {
-    const raw = localStorage.getItem(LOCAL_COMBO_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : null
-  } catch {
-    return null
-  }
-}
-
 const hydrateComboPlans = (input: any): ComboPlan[] => {
   if (!Array.isArray(input)) return []
 
@@ -551,7 +528,6 @@ const persistComboPlans = async () => {
   message.value = ""
 
   const payload = serializeComboPlans()
-  const savedLocal = saveComboPlansToLocal(payload)
 
   try {
     const res = await $fetch<{ ok: boolean; updated_at: string | null }>("/api/combos/plans", {
@@ -559,17 +535,9 @@ const persistComboPlans = async () => {
       body: { combos: payload },
     })
 
-    comboSaveMode.value = "remote"
     comboSaveState.value = "saved"
     comboLastSavedAt.value = res.updated_at ? formatDateTime(res.updated_at) : formatDateTime(new Date().toISOString())
   } catch (err: any) {
-    if (savedLocal) {
-      comboSaveMode.value = "local"
-      comboSaveState.value = "saved"
-      comboLastSavedAt.value = formatDateTime(new Date().toISOString())
-      return
-    }
-
     comboSaveState.value = "error"
     message.value = getErrorMessage(err, "No se pudieron guardar los combos.")
   }
@@ -590,19 +558,8 @@ const loadSavedComboPlans = async () => {
   try {
     const res = await $fetch<{ combos: any[] | null; updated_at: string | null }>("/api/combos/plans")
     if (!Array.isArray(res.combos) || !res.combos.length) {
-      const localCombos = loadComboPlansFromLocal()
-      if (Array.isArray(localCombos) && localCombos.length) {
-        isHydratingCombos.value = true
-        comboPlans.value = hydrateComboPlans(localCombos)
-        if (!comboPlans.value.length) comboPlans.value = buildStarterCombos()
-        syncSequencesFromCombos(comboPlans.value)
-        comboSaveMode.value = "local"
-        comboSaveState.value = "saved"
-        comboLastSavedAt.value = ""
-      } else {
-        comboSaveState.value = "idle"
-        syncSequencesFromCombos(comboPlans.value)
-      }
+      comboSaveState.value = "idle"
+      syncSequencesFromCombos(comboPlans.value)
       return
     }
 
@@ -611,25 +568,44 @@ const loadSavedComboPlans = async () => {
     if (!comboPlans.value.length) comboPlans.value = buildStarterCombos()
     syncSequencesFromCombos(comboPlans.value)
 
-    comboSaveMode.value = "remote"
     comboLastSavedAt.value = res.updated_at ? formatDateTime(res.updated_at) : ""
     comboSaveState.value = "saved"
   } catch (err: any) {
-    const localCombos = loadComboPlansFromLocal()
-    if (Array.isArray(localCombos) && localCombos.length) {
-      isHydratingCombos.value = true
-      comboPlans.value = hydrateComboPlans(localCombos)
-      if (!comboPlans.value.length) comboPlans.value = buildStarterCombos()
-      syncSequencesFromCombos(comboPlans.value)
-      comboSaveMode.value = "local"
-      comboSaveState.value = "saved"
-      comboLastSavedAt.value = ""
-    } else {
-      comboSaveState.value = "error"
-      message.value = getErrorMessage(err, "No se pudieron cargar los combos guardados.")
-    }
+    comboSaveState.value = "error"
+    message.value = getErrorMessage(err, "No se pudieron cargar los combos guardados.")
   } finally {
     isHydratingCombos.value = false
+  }
+}
+
+/** «Convertir en kit» (F8-T9): the core's saveProduct creates the kit product; its sale discounts the components. */
+const convertToKit = async (metric: ComboMetrics) => {
+  const qtyByProduct = new Map<string, number>()
+  metric.flatLines.forEach((row) => {
+    if (row.product) qtyByProduct.set(row.product.id, (qtyByProduct.get(row.product.id) || 0) + row.quantity)
+  })
+  if (!qtyByProduct.size) {
+    message.value = "Elige al menos un producto para el combo antes de convertirlo en kit."
+    return
+  }
+  if (!confirm(`¿Crear el producto kit «${metric.combo.name}» a ${formatMoney(metric.comboPrice)}?`)) return
+  convertingKit.value = true
+  message.value = ""
+  try {
+    await $fetch("/api/products/catalog-upsert", {
+      method: "POST",
+      body: {
+        p_name: metric.combo.name,
+        p_item_kind: "kit",
+        p_sale_price: metric.comboPrice.toFixed(2),
+        p_components: [...qtyByProduct].map(([product_id, qty]) => ({ product_id, qty: String(qty) })),
+      },
+    })
+    message.value = `Kit «${metric.combo.name}» creado. Ya se puede vender en el POS.`
+  } catch (err: any) {
+    message.value = getErrorMessage(err, "No se pudo crear el kit.")
+  } finally {
+    convertingKit.value = false
   }
 }
 
@@ -1417,6 +1393,11 @@ onBeforeUnmount(() => {
                   {{ activeComboMetric.marginPct.toFixed(2) }}%
                 </p>
               </article>
+            </div>
+            <div v-if="session.can('products.edit')" class="mt-3 flex justify-end">
+              <button class="ui-btn" :disabled="convertingKit" @click="convertToKit(activeComboMetric)">
+                {{ convertingKit ? "Creando kit..." : "Convertir en kit" }}
+              </button>
             </div>
           </section>
 

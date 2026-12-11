@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 // Step 2, sales selector: deterministic parts (catalog text, guards, contract) with a mock model. Offline.
-const sel = await import('../server/modules/agent/app/salesSelector.ts')
-const { buildSelectorCatalog } = await import('../server/modules/agent/infra/supabaseSelectorCatalog.ts')
+const sel = await import('../layers/modules/agent/server/application/salesSelector.ts')
+const { buildSelectorCatalog } = await import('../layers/modules/agent/server/infrastructure/supabaseSelectorCatalog.ts')
 
 const catalog = JSON.parse(readFileSync(new URL('./fixtures/selector-catalog.json', import.meta.url)))
 const golden = JSON.parse(readFileSync(new URL('./fixtures/golden-dictados.json', import.meta.url)))
@@ -132,7 +132,7 @@ test('solo hechos: el código no relee el texto del vendedor; la lectura de la I
 
 test('el lenguaje lo interpreta la IA (decisión del dueño): el código no tiene reglas de palabras, empates, cantidades ni dictado', () => {
   for (const name of ['contradictions', 'leadingQuantity', 'modelCodes']) assert.equal(sel[name], undefined, name)
-  const source = readFileSync(new URL('../server/modules/agent/app/salesSelector.ts', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../layers/modules/agent/server/application/salesSelector.ts', import.meta.url), 'utf8')
   for (const banned of ['normalizeText', 'leadingQuantity', 'phraseInDictation', 'decideMatch', 'fixBrandDictation']) assert.ok(!source.includes(banned), banned)
 })
 
@@ -161,8 +161,8 @@ test('ejemplo literal del dueño en el set (D11) y en el prompt la regla complet
 
 // ------------------------------------------------------------ wiring with process 2 (buildDraft + registrar)
 
-const { makeConsolidatedRegistrar } = await import('../server/modules/agent/app/registrar.ts')
-const { saleConsolidatedSchema } = await import('../server/modules/agent/contracts.ts')
+const { makeConsolidatedRegistrar } = await import('../layers/modules/agent/server/application/registrar.ts')
+const { saleConsolidatedSchema } = await import('../layers/modules/agent/server/application/contracts.ts')
 // Validation catalog from the snapshot (official price = the presentation price).
 const validationCatalog = {
   getProduct: async id => { const p = catalog.products.find(x => x.id === id); return p ? { id: p.id, name: p.name, sku: '', brand: p.brand, unit: p.unit, stock: p.stock } : null },
@@ -229,7 +229,7 @@ test('aclaración con otra cantidad: el registrador acepta la cantidad del selec
 
 // ------------------------------------------------------------ reviewer (second AI pass)
 
-const rev = await import('../server/modules/agent/app/salesReviewer.ts')
+const rev = await import('../layers/modules/agent/server/application/salesReviewer.ts')
 const reviewer = issues => rev.makeSalesReviewer(async () => ({ output: { issues }, usage: { input_tokens: 5, cached_tokens: 2, output_tokens: 3, latency_ms: 7, model: 'mock' } }))
 const consolidatedOf = lines => sel.toConsolidated(output(lines), catalog)
 
@@ -277,6 +277,6 @@ test('revisor: sin dudas no cambia nada; si falla, nada pasa sin revisar (todas 
 test('revisor: el prompt revisa omisiones, sobrantes, cantidades, aclaraciones y ambigüedades; el código no relee el texto', () => {
   const system = rev.reviewerSystemPrompt(catalog)
   for (const rule of [/Falta algún artículo/, /Sobra alguna línea/, /cantidad no corresponde/, /aclaración o corrección se aplicó a una línea/, /dos lecturas posibles/, /NO corriges nada/]) assert.match(system, rule)
-  const source = readFileSync(new URL('../server/modules/agent/app/salesReviewer.ts', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../layers/modules/agent/server/application/salesReviewer.ts', import.meta.url), 'utf8')
   for (const banned of ['normalizeText', 'leadingQuantity', 'decideMatch', 'split(']) assert.ok(!source.includes(banned), banned)
 })

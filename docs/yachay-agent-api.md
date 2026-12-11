@@ -68,8 +68,12 @@ En `nuxt build` + `node .output/server/index.mjs` las variables se leen en
 ejecución con prefijo `NUXT_` (`NUXT_POS_AGENT_TOKEN`, `NUXT_POS_AGENT_SESSION_KEY`, …);
 `nuxt dev` las toma del `.env`.
 
-- `POS_AGENT_TOKEN`: credencial **conector → POS** (servicio). Debe coincidir en
-  ambos procesos. No identifica a ningún vendedor.
+- **Credencial por negocio (F8-T5, D54):** el dueño la crea con `POST /api/agent/credentials` (`{ "label": "…" }`, permiso `settings.manage`).
+  - El token se muestra una sola vez y en la base solo queda su SHA-256.
+  - El negocio del agente sale de esa credencial: catálogo, precios, ventas, operaciones y sesiones de vendedores.
+  - Con `GET /api/agent/credentials` se listan y con `DELETE /api/agent/credentials/:id` se revocan.
+  - En el conector, cada negocio es un «sistema» de `systems.json` con su propio `service_token_env`.
+- `POS_AGENT_TOKEN`: credencial única **conector → POS**, de transición. Mientras exista, apunta al negocio de respaldo; se retira cuando cada negocio tenga la suya. No identifica a ningún vendedor.
 - `POS_AGENT_SESSION_KEY`: cifra (AES-256-GCM) las sesiones Supabase que abre cada
   vendedor en `/vincular`. Cambiarla invalida todas las sesiones vigentes.
 - `POS_AGENT_SELLER_ACCESS_TOKEN` **ya no existe**: cada venta se registra con la

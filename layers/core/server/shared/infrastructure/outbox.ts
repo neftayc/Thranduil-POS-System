@@ -24,22 +24,23 @@ export type OutboxEvent = {
 export type SubscriberHandler = (event: OutboxEvent, tx: Tx) => Promise<void>
 
 export type SubscriberRegistry = {
-  subscribe: (type: string, subscriberId: string, handler: SubscriberHandler) => void
-  subscribersFor: (type: string) => string[]
+  /** `moduleId`: the subscriber belongs to an optional module and only receives events of businesses that have it on. */
+  subscribe: (type: string, subscriberId: string, handler: SubscriberHandler, moduleId?: string) => void
+  subscribersFor: (type: string) => { id: string; moduleId?: string }[]
   handlerFor: (type: string, subscriberId: string) => SubscriberHandler | undefined
 }
 
 export const createSubscriberRegistry = (): SubscriberRegistry => {
-  const byType = new Map<string, Map<string, SubscriberHandler>>()
+  const byType = new Map<string, Map<string, { handler: SubscriberHandler; moduleId?: string }>>()
   return {
-    subscribe: (type, subscriberId, handler) => {
-      const subscribers = byType.get(type) ?? new Map<string, SubscriberHandler>()
+    subscribe: (type, subscriberId, handler, moduleId) => {
+      const subscribers = byType.get(type) ?? new Map<string, { handler: SubscriberHandler; moduleId?: string }>()
       if (subscribers.has(subscriberId)) throw new Error(`Subscriber ${subscriberId} already registered for ${type}`)
-      subscribers.set(subscriberId, handler)
+      subscribers.set(subscriberId, { handler, moduleId })
       byType.set(type, subscribers)
     },
-    subscribersFor: type => [...(byType.get(type)?.keys() ?? [])],
-    handlerFor: (type, subscriberId) => byType.get(type)?.get(subscriberId)
+    subscribersFor: type => [...(byType.get(type)?.entries() ?? [])].map(([id, s]) => ({ id, moduleId: s.moduleId })),
+    handlerFor: (type, subscriberId) => byType.get(type)?.get(subscriberId)?.handler
   }
 }
 
@@ -59,7 +60,16 @@ export const hasPublished = (tx: Tx): boolean => publishedIn.has(tx)
 
 export const createEventPublisher = (registry: SubscriberRegistry): EventPublisher => ({
   publish: async (tx, { tenantId, type, payload }) => {
-    const subscribers = registry.subscribersFor(type)
+    const registered = registry.subscribersFor(type)
+    // Subscribers of an optional module only get the event when the business has the module on (F8-T1).
+    const moduleIds = [...new Set(registered.flatMap(s => (s.moduleId ? [s.moduleId] : [])))]
+    const active = moduleIds.length === 0
+      ? new Set<string>()
+      : new Set((await tx.execute<{ module_id: string }>(sql`
+          select module_id from public.tenant_modules
+          where tenant_id = ${tenantId}::uuid and enabled and module_id in ${sql`(${sql.join(moduleIds.map(m => sql`${m}`), sql`, `)})`}`))
+          .map(r => r.module_id))
+    const subscribers = registered.filter(s => !s.moduleId || active.has(s.moduleId)).map(s => s.id)
     // With nobody subscribed the event is born dispatched, so it never counts as pending.
     const rows = await tx.execute<{ id: string }>(sql`
       insert into public.outbox_events (tenant_id, type, payload, dispatched_at)

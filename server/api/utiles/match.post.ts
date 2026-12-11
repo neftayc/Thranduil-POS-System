@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, readBody } from 'h3'
-import { requireAccessToken } from '../../utils/auth'
-import { getSupabaseUserClient } from '../../utils/supabase'
+import { requireAccessToken } from '../../../layers/core/server/utils/auth'
+import { getSupabaseUserClient } from '../../../layers/core/server/utils/supabase'
 import { matchProductsCore } from '../../utils/aiLogic'
 
 export default defineEventHandler(async (event) => {

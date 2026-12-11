@@ -6,14 +6,14 @@ import dotenv from 'dotenv'
 dotenv.config({ quiet: true })
 const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
 const jiti = requireNuxt('jiti').createJiti(import.meta.url)
-const search = await jiti.import('../../server/modules/agent/app/productSearch.ts')
+const search = await jiti.import('../../layers/modules/agent/server/application/productSearch.ts')
 const catalog = JSON.parse(fs.readFileSync(new URL('../../tests/fixtures/catalog-snapshot.json', import.meta.url)))
 const file = process.argv.find(a => a.endsWith('.json')) || 'tests/fixtures/agent-search-cases.json'
 const cases = JSON.parse(fs.readFileSync(new URL('../../' + file, import.meta.url)))
 const verbose = process.argv.includes('-v')
 let vectorSearch = null
 if (process.argv.includes('--vectors')) {
-  const { makeOpenAIEmbedder, productDocument } = await jiti.import('../../server/modules/agent/infra/openaiEmbeddings.ts')
+  const { makeOpenAIEmbedder, productDocument } = await jiti.import('../../layers/modules/agent/server/infrastructure/openaiEmbeddings.ts')
   const embed = makeOpenAIEmbedder(process.env.OPENAI_API_KEY, process.env.POS_AGENT_EMBEDDING_MODEL)
   const vectors = await embed(catalog.map(d => productDocument({ ...d, category: d.category })))
   const cos = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s }

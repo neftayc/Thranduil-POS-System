@@ -26,17 +26,17 @@ const run = async (handler, token, q) => {
 }
 
 test('products/search: 401 sin sesión, incluso con una consulta corta', async () => {
-  const handler = (await import('../server/api/products/search.get.ts')).default
+  const handler = (await import('../layers/core/server/api/products/search.get.ts')).default
   assert.equal((await run(handler, null, 'cuaderno')).statusCode, 401)
   assert.equal((await run(handler, null, 'x')).statusCode, 401)
   assert.equal((await run(handler, 'tok-falso', 'cuaderno')).statusCode, 401)
 })
 
 test('products/search: con sesión usa el cliente de usuario, no el admin', async () => {
-  const handler = (await import('../server/api/products/search.get.ts')).default
+  const handler = (await import('../layers/core/server/api/products/search.get.ts')).default
   assert.deepEqual((await run(handler, 'tok-cashier', 'x')).value, [])
   const r = await run(handler, 'tok-cashier', 'cuaderno')
   assert.equal(r.message, 'Falta SUPABASE_URL') // reached getSupabaseUserClient
-  const source = await readFile(new URL('../server/api/products/search.get.ts', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../layers/core/server/api/products/search.get.ts', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /getSupabaseAdminClient/)
 })

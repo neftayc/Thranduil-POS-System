@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 
 
 const { resolveSession, signOutSession, makeRefreshCoalescer, isSessionFailure } =
-  await import('../server/modules/auth/app/session.ts')
-const { signIn } = await import('../server/modules/auth/app/signIn.ts')
+  await import('../layers/core/server/contexts/identity/application/session.ts')
+const { signIn } = await import('../layers/core/server/contexts/identity/application/signIn.ts')
 
 const b64 = obj => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = (payload) => `${b64({ alg: 'HS256' })}.${b64(payload)}.firma`
@@ -224,8 +224,8 @@ test('salir con el proveedor caído informa que no se confirmó la revocación',
   assert.ok(out.reason)
 })
 
-// ---- HTTP glue (server/utils/auth.ts) over a fake h3 event ----
-const auth = await import('../server/utils/auth.ts')
+// ---- HTTP glue (layers/core/server/utils/auth.ts) over a fake h3 event ----
+const auth = await import('../layers/core/server/utils/auth.ts')
 
 const fakeEvent = (repo, cookies = {}) => ({
   cookies: { ...cookies },

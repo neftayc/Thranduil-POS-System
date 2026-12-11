@@ -321,17 +321,17 @@ join public.products p on p.sku = c.sku;
 -- ---------------------------------------------------------------------------------------------------
 -- 9. School institution with grade, section and list
 -- ---------------------------------------------------------------------------------------------------
-insert into public.institutions (id, name, short_name) values
+insert into public.pap_institutions (id, name, short_name) values
   ('5c000001-0000-4000-8000-000000000001', 'Institución Educativa Seed Nº 100', 'IE Seed 100');
-insert into public.school_grades (id, institution_id, level, name, sort_order) values
+insert into public.pap_grades (id, institution_id, level, name, sort_order) values
   ('5c000002-0000-4000-8000-000000000002', '5c000001-0000-4000-8000-000000000001', 'primaria', '1.º grado', 1);
-insert into public.school_sections (id, grade_id, name) values
+insert into public.pap_sections (id, grade_id, name) values
   ('5c000003-0000-4000-8000-000000000003', '5c000002-0000-4000-8000-000000000002', 'A');
-insert into public.school_lists (id, institution_id, grade_id, section_id, year, notes) values
+insert into public.pap_lists (id, institution_id, grade_id, section_id, year, notes) values
   ('5c000004-0000-4000-8000-000000000004', '5c000001-0000-4000-8000-000000000001',
    '5c000002-0000-4000-8000-000000000002', '5c000003-0000-4000-8000-000000000003',
    extract(year from now())::int, 'Lista sintética');
-insert into public.school_list_items (list_id, item_description, qty, sort_order) values
+insert into public.pap_list_items (list_id, item_description, qty, sort_order) values
   ('5c000004-0000-4000-8000-000000000004', 'Cuaderno A4 cuadriculado 100 hojas', 4, 1),
   ('5c000004-0000-4000-8000-000000000004', 'Lápiz grafito 2B', 6, 2),
   ('5c000004-0000-4000-8000-000000000004', 'Caja de colores x12', 1, 3),

@@ -341,6 +341,13 @@ export default defineModule({
 - **Tablas con prefijo por módulo** (`pap_`, `fer_`, `tal_`, `crd_`), todas con `tenant_id` + RLS, en la carpeta única de migraciones.
 - **Plantillas de giro:** al crear un negocio con `business_type` se activan sus módulos por defecto y se cargan unidades y categorías iniciales.
 - **No** se carga código de terceros ni código dinámico. Los módulos los desarrolla el equipo del proyecto.
+- **Lo aprendido en la Fase 8:**
+  - **Rutas:** el manifiesto declara los prefijos de API (`routes.api`) y el guard responde 404 cuando el módulo está apagado. Las rutas que no pasan por el guard, como el conector del agente y `/vincular`, comprueban el módulo al resolver el negocio.
+  - **Eventos:** un suscriptor de módulo solo recibe los de los negocios que tienen el módulo activo.
+  - **Dependencias:** un módulo no importa otro (regla `module-not-to-other-modules`). Si un manifiesto declara `dependsOn`, se habilita en `.dependency-cruiser.cjs` solo ese par.
+  - **Permisos:** los de módulos y verticales (`kits.plan`, `school_*`) viven en la única matriz (`permissions.ts`, §10.1) y solo los usan sus rutas.
+  - **Alta de negocio:** `createTenant` usa la función `create_tenant`, ejecutable solo por el backend, y aplica la plantilla de giro en la misma transacción.
+  - **Páginas:** las de los módulos siguen en `app/pages` hasta la Fase 9; el middleware de módulos las bloquea cuando el módulo está apagado.
 
 ---
 
@@ -390,6 +397,7 @@ Los permisos se verifican en el dominio y en `defineApiHandler`; el frontend sol
 | `cash.view_all` (ver todas las cajas y arqueos) | ✓ | ✓ | — |
 | `products.view` | ✓ | ✓ | ✓ |
 | `products.edit` | ✓ | ✓ | — |
+| `kits.plan` (planificar combos y convertirlos en kits, módulo `kits`) | ✓ | ✓ | — |
 | `pricing.edit` (reglas de precio) | ✓ | — | — |
 | `purchases.register` | ✓ | ✓ | — |
 | `inventory.count` (registrar conteo) | ✓ | ✓ | ✓ |
@@ -400,6 +408,9 @@ Los permisos se verifican en el dominio y en `defineApiHandler`; el frontend sol
 | `reports.costs` (costos, márgenes, rentabilidad) | ✓ | — | — |
 | `users.manage` | ✓ | — | — |
 | `settings.manage` (mantenimiento, módulos, configuración) | ✓ | — | — |
+| `school_lists.view` (ver instituciones, grados y listas; vertical `papeleria`) | ✓ | ✓ | ✓ |
+| `school_lists.edit` (editar instituciones, grados y listas) | ✓ | ✓ | — |
+| `school_stock.view` (stock por lista escolar) | ✓ | ✓ | ✓ |
 
 **Concesiones por usuario (D57):** además de su rol, el dueño puede conceder permisos puntuales a un usuario. El caso típico es `sales.manual_discount` para un cajero de confianza, que así puede fijar precios en ventas y pedidos. El permiso efectivo es `permisos del rol ∪ permisos concedidos`.
 
@@ -456,7 +467,7 @@ layers/
         http/            guard, defineApiHandler
       api/               adaptadores HTTP del núcleo
   modules/
-    kits/  agent/         (quotes después de F9; credit y einvoice-pe a futuro)
+    kits/  agent/         nuxt.config.ts + module.ts + server/ (quotes después de F9; credit y einvoice-pe a futuro)
   verticals/
     papeleria/  (ferreteria/  taller/  — a futuro)
 shared/                  esquemas zod compartidos cliente/servidor (carpeta `shared/` de Nuxt 4)
@@ -515,7 +526,7 @@ La Fase 9 puede avanzar en paralelo desde la Fase 1, pantalla por pantalla, conf
 | 3 | Registrar y comprobar `pnpm db:backup` antes de aplicar migraciones a la base real. | Publicación de migraciones |
 | 4 | ~~Validar la matriz de permisos~~ — validada el 2026-11-18 | — |
 | 5 | Desactivar el webhook de WhatsApp en Meta (D17). | Publicación de F0-T2 |
-| 6 | Definir quién da la validación final del benchmark del selector `llm` (D19) | Fase 8 |
+| 6 | ~~Definir quién da la validación final del benchmark del selector `llm` (D19)~~ — resuelto el 2026-12-11: basta con que el benchmark pase con el mismo resultado que antes de borrar `legacy`; no requiere aprobación manual del dueño | — |
 | 7 | Crear el proyecto Supabase de staging y su entorno en Vercel (D43) | Fase 2 |
 | 8 | Verificar el plan comercial de Vercel para la primera tienda y la restauración con PITR para el segundo negocio (D44). | Operación comercial / alta del segundo negocio |
 

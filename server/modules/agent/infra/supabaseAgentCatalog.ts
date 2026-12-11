@@ -16,6 +16,8 @@ const stopwords = new Set(['de', 'del', 'el', 'la', 'los', 'las', 'un', 'una', '
 const tokens = (text: string) => text.match(/[\p{L}\p{N}]+/gu)?.filter(term => !stopwords.has(term.toLowerCase())).slice(0, 16) || []
 
 export type HybridSearchOptions = {
+  /** Business whose catalog is read (F8-T5): every query is filtered by it. */
+  tenantId?: string
   /** Query/catalog embeddings. Without it the search is lexical only (still attribute-aware). */
   embed?: Embedder
   embeddingModel?: string
@@ -41,6 +43,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
   reindex(all?: boolean): Promise<{ embedded: number; skipped: number }>
 } => {
   const db = options.db ?? getSupabaseAdminClient()
+  const tenantId = options.tenantId ?? ''
   let docsCache: { at: number; docs: SearchDoc[]; brands: Set<string> } | null = null
   let hybridAvailable = true
   let lastBackgroundIndex = 0
@@ -51,7 +54,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
     if (docsCache && Date.now() - docsCache.at < CACHE_MS) return docsCache
     const docs: SearchDoc[] = []
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from('product_catalog_lite').select('id, name, sku, brand, product_type').eq('active', true).range(from, from + 999)
+      const { data, error } = await db.from('product_catalog_lite').select('id, name, sku, brand, product_type').eq('tenant_id', tenantId).eq('active', true).range(from, from + 999)
       if (error) throw error
       docs.push(...(data || []).map((row: any) => ({ id: row.id, name: row.name, sku: row.sku, brand: row.brand, category: row.product_type })))
       if (!data || data.length < 1000) break
@@ -90,6 +93,9 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
           id: row.product_id, name: row.name, sku: row.sku, brand: row.brand, category: row.category, synonyms: row.synonyms || [],
           lexical_rank: row.lexical_rank, vector_rank: row.vector_rank, vector_similarity: row.vector_similarity
         }))
+        // search_products_hybrid spans every business: keep only this business's active products.
+        const own = new Set(docs.map(doc => doc.id))
+        retrieved.splice(0, retrieved.length, ...retrieved.filter(doc => own.has(doc.id)))
         // The trigram pass may miss heavy typos: complement with the in-memory lexical pass.
         const seen = new Set(retrieved.map(doc => doc.id))
         for (const doc of retrieveLexical(text, docs, 20)) if (!seen.has(doc.id)) retrieved.push({ ...doc, lexical_rank: null })
@@ -103,7 +109,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
   const getProducts = async (input: string[]) => {
     const ids = input.filter(isUuid)
     if (!ids.length) return []
-    const { data, error } = await db.from('product_catalog_lite').select(columns).eq('active', true).in('id', ids)
+    const { data, error } = await db.from('product_catalog_lite').select(columns).eq('tenant_id', tenantId).eq('active', true).in('id', ids)
     if (error) throw error
     return (data || []).map(product)
   }
@@ -117,7 +123,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
     },
     async findProducts(text, sku) {
       if (sku?.trim()) {
-        const { data, error } = await db.from('product_catalog_lite').select(columns).eq('active', true).eq('sku', sku.trim()).limit(8)
+        const { data, error } = await db.from('product_catalog_lite').select(columns).eq('tenant_id', tenantId).eq('active', true).eq('sku', sku.trim()).limit(8)
         if (error) throw error
         return (data || []).map(product)
       }
@@ -129,14 +135,14 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
     },
     async getProduct(id) {
       if (!isUuid(id)) return null
-      const { data, error } = await db.from('product_catalog_lite').select(columns).eq('active', true).eq('id', id).maybeSingle()
+      const { data, error } = await db.from('product_catalog_lite').select(columns).eq('tenant_id', tenantId).eq('active', true).eq('id', id).maybeSingle()
       if (error) throw error
       return data ? product(data) : null
     },
     async findCustomers(text) {
       const terms = tokens(text)
       if (!terms.length) return []
-      let query = db.from('customers').select('id, name')
+      let query = db.from('customers').select('id, name').eq('tenant_id', tenantId)
       for (const term of terms) query = query.ilike('name', `%${term}%`)
       const { data, error } = await query.order('name').limit(8)
       if (error) throw error
@@ -144,17 +150,17 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
     },
     async customerExists(id) {
       if (!isUuid(id)) return false
-      const { data, error } = await db.from('customers').select('id').eq('id', id).maybeSingle()
+      const { data, error } = await db.from('customers').select('id').eq('tenant_id', tenantId).eq('id', id).maybeSingle()
       if (error) throw error
       return Boolean(data)
     },
     async paymentMethods() {
-      const { data, error } = await db.from('payment_method_catalog').select('code, label').eq('active', true).order('sort_order')
+      const { data, error } = await db.from('payment_method_catalog').select('code, label').eq('tenant_id', tenantId).eq('active', true).order('sort_order')
       if (error) throw error
       return data || []
     },
     async stockLevels(ids) {
-      const { data, error } = await db.from('product_catalog_lite').select('id, name, unit, stock_on_hand, min_stock').in('id', ids)
+      const { data, error } = await db.from('product_catalog_lite').select('id, name, unit, stock_on_hand, min_stock').eq('tenant_id', tenantId).in('id', ids)
       if (error) throw error
       return (data || []).map((row: any) => ({ id: row.id, name: row.name, unit: row.unit, stock: Number(row.stock_on_hand), min_stock: Number(row.min_stock || 0) }))
     }

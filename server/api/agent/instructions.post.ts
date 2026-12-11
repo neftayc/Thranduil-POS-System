@@ -3,7 +3,7 @@ import { requireAgentCredential, requireSeller, getAgentHandler } from '../../ut
 import { AgentConflictError, AgentForbiddenError, instructionSchema } from '../../modules/agent/contracts'
 
 export default defineEventHandler(async (event) => {
-  requireAgentCredential(event)
+  await requireAgentCredential(event)
   // Every instruction re-validates the seller: session not revoked/expired, user active, valid role.
   const seller = await requireSeller(event)
   if (!String(getHeader(event, 'content-type') || '').toLowerCase().startsWith('application/json')) {

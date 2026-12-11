@@ -17,6 +17,8 @@ declare module 'h3' {
     role?: string
     /** Business selected in the session (guard); unset on the account routes before a selection. */
     tenantId?: string
+    /** Business of the sales agent's connector credential (F8-T5); never taken from the request. */
+    agentTenantId?: string
   }
 }
 

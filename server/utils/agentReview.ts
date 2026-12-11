@@ -7,7 +7,7 @@ import { makeDrizzleAgentStore } from '../modules/agent/infra/drizzleAgentStore'
 import { makeFileAgentStore } from '../modules/agent/infra/fileAgentStore'
 import { makeSupabaseAgentCatalog } from '../modules/agent/infra/supabaseAgentCatalog'
 import { makeDomainSaleExecutor } from '../modules/agent/infra/domainSaleExecutor'
-import { makeAgentQuote, makeFallbackTenant } from '../modules/agent/infra/agentQuote'
+import { makeAgentQuote } from '../modules/agent/infra/agentQuote'
 import { memoizeByKey } from '../modules/agent/app/runtimeModes'
 import {
   makeReviewDesk, ReviewConflictError, ReviewInvalidError, ReviewNotFoundError, ReviewPendingError, type Reviewer
@@ -24,7 +24,7 @@ export const requireReviewer = async (event: H3Event): Promise<Reviewer & { acce
 }
 
 // Read-only catalog (no embeddings, no background indexing): only facts to verify the resolution.
-const catalogFor = memoizeByKey(() => makeSupabaseAgentCatalog())
+const catalogFor = memoizeByKey(tenantId => makeSupabaseAgentCatalog({ tenantId }))
 
 /**
  * Same store as the sales agent (dry-run keeps its own folder) and the same executor (create_sale),
@@ -34,18 +34,21 @@ export const getReviewDesk = (event: H3Event, { id, role, accessToken }: Reviewe
   const config = useRuntimeConfig(event)
   const { dryRun } = getAgentModes(event)
   const dir = String(config.posAgentStorageDir)
+  // The reviewer's business (F8-T5): the desk only sees and registers that business's operations.
+  const tenantId = event.context.tenantId!
+  const tenant = async () => tenantId
   return {
     dryRun,
     ttlHours: Number(config.posAgentReviewTtlHours || 48),
     desk: makeReviewDesk({
-      store: dryRun ? makeFileAgentStore(join(dir, 'dry-run')) : makeDrizzleAgentStore(async () => event.context.tenantId!),
-      catalog: { ...catalogFor('review'), quote: makeAgentQuote(id) },
+      store: dryRun ? makeFileAgentStore(join(dir, 'dry-run')) : makeDrizzleAgentStore(tenant),
+      catalog: { ...catalogFor(tenantId), quote: makeAgentQuote(id, tenant) },
       dryRun,
       reviewTtlMs: Number(config.posAgentReviewTtlHours || 48) * 60 * 60 * 1000,
       // In dry-run the desk never calls execute; this is a second barrier.
       execute: dryRun
         ? async () => { throw new Error('Modo de solo validación (POS_AGENT_DRY_RUN): no se registran ventas.') }
-        : makeDomainSaleExecutor({ user: { id, role }, authorize: async () => accessToken, tenantId: makeFallbackTenant() })
+        : makeDomainSaleExecutor({ user: { id, role }, authorize: async () => accessToken, tenantId: tenant })
     })
   }
 }

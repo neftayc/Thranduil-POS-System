@@ -1,8 +1,11 @@
 import { defineEventHandler, getHeader } from 'h3'
+import { getSupabaseAdminClient } from '../../../layers/core/server/utils/supabase'
 import { getAgentModes, requireAgentCredential, requireSeller, SELLER_SESSION_HEADER } from '../../utils/agent'
 
 export default defineEventHandler(async (event) => {
-  requireAgentCredential(event)
+  const tenantId = await requireAgentCredential(event)
+  // Currency and locale of the credential's business (D54).
+  const { data: settings } = await getSupabaseAdminClient().from('tenant_settings').select('currency, locale').eq('tenant_id', tenantId).maybeSingle()
   // With a seller session the context confirms who is selling; an invalid session is a 403.
   const seller = getHeader(event, SELLER_SESSION_HEADER) ? await requireSeller(event) : null
   const config = useRuntimeConfig(event)
@@ -26,8 +29,8 @@ export default defineEventHandler(async (event) => {
         'Si no se indica un cliente específico, se registra una venta al público sin cliente asociado.'
       ],
       capabilities: ['register_sale', 'pending_review_sale', 'cancel_sale', 'stock_alerts'],
-      locale: 'es-PE',
-      currency: 'PEN',
+      locale: settings?.locale ?? 'es-PE',
+      currency: settings?.currency ?? 'PEN',
       identification: 'required',
       seller: seller ? { name: seller.name, role: seller.role } : null,
       execution_configured: String(config.posAgentSessionKey || '').length >= 32,

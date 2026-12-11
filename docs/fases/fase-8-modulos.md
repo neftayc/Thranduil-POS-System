@@ -182,6 +182,25 @@
 - **Archivos:** `server/utils/agent.ts` (o su sucesor en la capa), `api/agent/context.get.ts` (hoy fija `'PEN'`: debe leer `tenant_settings`), `integrations/yachay-connector/systems.json` y su documentación (`docs/yachay-agent-api.md`).
 - **Terminado cuando:** test de aislamiento: la credencial del negocio A no puede leer el catálogo ni registrar ventas en el negocio B.
 
+- **Implementado (2026-12-11):**
+  - **Migración `agent_credentials`:** guarda solo el SHA-256 del token y es de uso exclusivo del backend.
+    - Dos funciones `security definer`, ejecutables solo por `app_backend`, buscan el negocio: una a partir de la credencial y otra a partir del código de `/vincular`.
+  - **Negocio del agente:** sale siempre de la credencial, nunca de la instrucción.
+    - El catálogo, los precios, las ventas, las operaciones y las sesiones de vendedores usan ese negocio.
+    - La revisión usa el negocio del revisor.
+    - `/vincular` usa el negocio del código.
+  - **Rutas:** `GET`, `POST` y `DELETE /api/agent/credentials`, con `settings.manage`. El token solo se muestra al crearlo.
+  - **Contexto:** `context.get.ts` toma la moneda y el idioma de `tenant_settings`.
+  - **Catálogo del agente (heredado de F7):** las 8 consultas filtran por negocio. `search_products_hybrid` busca en todos los negocios, así que sus resultados se limitan a los productos activos del negocio.
+  - **Transición:** `POS_AGENT_TOKEN` sigue aceptándose y apunta al negocio de respaldo hasta que cada negocio tenga su credencial. Se retira después de publicar.
+  - **Test `tests/isolation/agentCredentials.test.ts`:**
+    - cada token resuelve a su propio negocio;
+    - un token revocado o falso no resuelve a ninguno;
+    - un negocio no puede revocar la credencial del otro;
+    - el catálogo de A no ve productos ni clientes de B.
+  - **Comprobado en el build:** crear una credencial, pedir `/api/agent/context` con ella (200, PEN), con un token falso (401) y después de revocarla (401).
+  - **Pendiente:** un `systems.json` con un sistema por negocio, cuando exista el segundo negocio.
+
 ### F8-T6 — Módulo `agent`: eliminar el modo `legacy` (D19)
 - **Requisito:** validación final del benchmark del selector `llm` (pendiente #6) y ramas del agente resueltas.
 - **Pasos:**

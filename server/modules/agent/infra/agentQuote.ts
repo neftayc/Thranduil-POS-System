@@ -19,10 +19,9 @@ export const makeFallbackTenant = (db: SupabaseClient = getSupabaseAdminClient()
   return () => (tenant ??= read().catch((err) => { tenant = undefined; throw err }))
 }
 
-export const makeAgentQuote = (userId: string, db: SupabaseClient = getSupabaseAdminClient()): ValidationCatalog['quote'] => {
-  const fallbackTenant = makeFallbackTenant(db)
+export const makeAgentQuote = (userId: string, tenant: () => Promise<string>): ValidationCatalog['quote'] => {
   return async (product, qty, unit, customerId) => {
-    const tenantId = await fallbackTenant()
+    const tenantId = await tenant()
     const [r] = await unitOfWork.run({ tenantId, userId }, (tx) =>
       resolvePrices(makePricingPorts(tx, tenantId), {
         lines: [{ productId: product.id, unit: unit || product.unit, qty: String(qty) }],

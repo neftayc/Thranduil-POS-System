@@ -13,7 +13,7 @@ const schema = z.discriminatedUnion('action', [
 ])
 
 export default defineEventHandler(async (event) => {
-  requireAgentCredential(event)
+  await requireAgentCredential(event)
   const parsed = schema.safeParse(await readBody(event).catch(() => null))
   if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Contrato yachay-identification/1 inválido' })
   const sessions = getSellerSessions(event)

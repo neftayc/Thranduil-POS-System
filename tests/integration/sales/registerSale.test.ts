@@ -104,14 +104,20 @@ describe.skipIf(!url)('registerSale', () => {
     expect(a.id).toBe(b.id)
     expect([a.replayed, b.replayed].sort()).toEqual([false, true])
     expect(await onHand(id)).toBe('17.000')
+    // F6-T11: one SaleRegistered per confirmed sale, none for the replay.
+    const [e] = await admin`select count(*)::int as n from public.outbox_events where type = 'SaleRegistered' and payload->>'saleId' = ${a.id}`
+    expect(e!.n).toBe(1)
   })
 
   it('INV4: a sale cannot take reserved stock; nothing is left behind when it fails', async () => {
     const id = await product()
     await uow.run({ tenantId: A, userId: OWNER }, (tx) =>
       reserveStock(makeReservationPorts(tx), { productId: id, qty: Quantity.of('15'), sourceType: 'quote', sourceId: crypto.randomUUID() }))
+    const before = await admin`select count(*)::int as n from public.outbox_events where type = 'SaleRegistered'`
     await expect(sell({ lines: [line(id, '6')] })).rejects.toThrow('Stock insuficiente para Venta')
-    expect(await onHand(id)).toBe('20.000')
+    const after = await admin`select count(*)::int as n from public.outbox_events where type = 'SaleRegistered'`
+    // F6-T11: a rolled back sale leaves no event.
+    expect([await onHand(id), after[0]!.n]).toEqual(['20.000', before[0]!.n])
     await sell({ lines: [line(id, '5')] })
     expect(await onHand(id)).toBe('15.000')
   })

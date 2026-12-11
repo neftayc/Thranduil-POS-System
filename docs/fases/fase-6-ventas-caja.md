@@ -404,6 +404,10 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
 ### F6-T11 — Eventos de venta
 - **Archivos:** emisión dentro de los casos de uso; prueba del despachador de la Fase 1.
 - **Terminado cuando:** cada caso de uso deja exactamente un evento por operación confirmada y ninguno si se revierte.
+- **Implementado (2026-12-11):**
+  - Cada caso de uso publica su evento en la tabla `outbox` dentro de su propia transacción: `SaleRegistered`, `SaleVoided`, `ReturnRegistered`, `OrderCreated`, `OrderPaid`, `OrderCancelled` y `CashSessionClosed`. Si la operación se revierte, el evento también se revierte.
+  - Un reintento con la misma clave (venta, devolución, pago de pedido) termina antes de publicar, así que no duplica el evento.
+  - Hay dos comprobaciones en el test de ventas: la venta repetida deja un solo `SaleRegistered`, y la venta revertida por falta de stock no deja ninguno. No hace falta un test por evento: todos siguen el mismo camino.
 
 ### F6-T12 — Retiro de lo reemplazado
 - **Pasos:**

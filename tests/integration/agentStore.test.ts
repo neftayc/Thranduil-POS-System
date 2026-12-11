@@ -11,7 +11,7 @@ import { makeDrizzleAgentStore } from '../../layers/modules/agent/server/infrast
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const A = '00000000-0000-0000-0000-000000000001'
-const B = '00000000-0000-0000-0000-0000000000a1'
+const B = '00000000-0000-0000-0000-000000000002'
 
 describe.skipIf(!url)('agent store in the database', () => {
   const admin = postgres(adminUrl, { max: 2, prepare: false })

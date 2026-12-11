@@ -9,13 +9,14 @@ import { makeSupabaseAgentCatalog } from '../../layers/modules/agent/server/infr
 const ready = Boolean(process.env.DATABASE_URL && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE)
 const adminUrl = process.env.DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const A = { tenantId: '00000000-0000-0000-0000-000000000001', userId: '00000001-0000-4000-8000-000000000001' }
-const B = { tenantId: '00000000-0000-0000-0000-0000000000a1', userId: '000000a0-0000-4000-8000-0000000000a0' }
+const B = { tenantId: '00000000-0000-0000-0000-000000000002', userId: '00000004-0000-4000-8000-000000000004' }
 
 describe.skipIf(!ready)('agent credentials per business', () => {
   const admin = postgres(adminUrl, { max: 1, prepare: false })
   afterAll(async () => {
     await admin`delete from public.agent_credentials where label = 'zz-test'`
     await admin`delete from public.agent_identifications where user_code like 'ZZ%'`
+    await admin`delete from public.customers where name = 'zz cliente B'`
     await admin.end({ timeout: 5 })
   })
 
@@ -47,7 +48,8 @@ describe.skipIf(!ready)('agent credentials per business', () => {
 
   it("the catalog of A neither finds nor prices B's products or customers", async () => {
     const [product] = await admin`select id from public.products where tenant_id = ${B.tenantId} and active limit 1`
-    const [customer] = await admin`select id from public.customers where tenant_id = ${B.tenantId} limit 1`
+    // The seed gives B no customer: the test adds one and removes it in afterAll.
+    const [customer] = await admin`insert into public.customers (tenant_id, name) values (${B.tenantId}, 'zz cliente B') returning id`
     const catalogA = makeSupabaseAgentCatalog({ tenantId: A.tenantId })
     const catalogB = makeSupabaseAgentCatalog({ tenantId: B.tenantId })
     expect(await catalogB.getProduct(product!.id)).not.toBeNull()

@@ -12,7 +12,7 @@ import { createModuleRegistry } from '../../layers/core/server/shared/modules/re
 const url = process.env.DATABASE_URL
 const adminUrl = process.env.DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const A = { tenantId: '00000000-0000-0000-0000-000000000001', userId: '00000001-0000-4000-8000-000000000001' }
-const B = { tenantId: '00000000-0000-0000-0000-0000000000a1', userId: '000000a0-0000-4000-8000-0000000000a0' }
+const B = { tenantId: '00000000-0000-0000-0000-000000000002', userId: '00000004-0000-4000-8000-000000000004' }
 const TYPE = 'zz.modules.happened'
 
 describe.skipIf(!url)('modules per business', () => {

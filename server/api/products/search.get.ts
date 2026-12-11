@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const { data: ftData, error: ftError } = await supabase
-      .from('products')
+      .from('product_catalog')
       .select('id, sku, name, brand, sale_price, unit, stock_on_hand')
       .textSearch('name', tsQuery, { type: 'websearch', config: 'simple' })
       .order('name')
@@ -51,7 +51,7 @@ export default defineEventHandler(async (event) => {
   // ── Estrategia 2: fallback con múltiples ilike en AND ───────────────
   // Cada token debe aparecer en algún lugar del nombre (cualquier orden)
   let dbQuery = supabase
-    .from('products')
+    .from('product_catalog')
     .select('id, sku, name, brand, sale_price, unit, stock_on_hand')
     .order('name')
     .limit(30)

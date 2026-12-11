@@ -34,7 +34,7 @@ export default defineApiHandler({ permission: 'products.view' }, async (ctx) => 
         id, item_description, qty,
         brands:school_list_item_brands(
           is_default,
-          product:products(id, name, sale_price, stock_on_hand)
+          product:products(id, name, sale_price)
         )
       )
     `)

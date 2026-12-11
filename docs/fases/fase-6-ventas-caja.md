@@ -420,6 +420,11 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. Eliminar `server/modules/sales/**`.
   4. Inventariar las funciones SQL por finalidad. Conservar las de integridad, Auth, membresías, hook, aislamiento, búsqueda, eventos y lectura que mantienen dependencias vivas; retirar las RPC comerciales sustituidas.
 - **Terminado cuando:** la lista de funciones coincide con la permitida y está guardada en `docs/fases/anexos/fase-6-funciones-restantes.md`.
+- **Implementado (2026-12-11):**
+  - Se borró `server/modules/sales/**`. Las lecturas de la página de ventas (`page.get.ts`, `held.get.ts`) pasaron a `contexts/sales/infrastructure/salesPage.ts`, con el permiso `sales.register` y el mismo formato de respuesta.
+  - Cinco lecturas seguían tomando el stock de `products.stock_on_hand`, que ya nadie actualiza, y mostraban datos viejos: la búsqueda de productos, `aiLogic` y las dos de listas escolares. Ahora leen `product_catalog`.
+  - Las RPC reemplazadas y las columnas `stock_on_hand` y `avg_cost` se borran al publicar, en una migración aparte y última, después de la conciliación. El inventario y el orden están en el [anexo](anexos/fase-6-funciones-restantes.md).
+  - Probado en la app local: página de ventas, pedidos abiertos, búsqueda y listas escolares.
 
 ### F6-T13 — Puerta del segundo negocio
 - **Ensayo obligatorio en staging.** Con A y B sintéticos, un usuario con ambas membresías elige B y abre caja. Crear un pedido en B a S/ 10, cambiar el precio de catálogo a S/ 12 y cobrar el pedido en efectivo. Simular la pérdida de respuesta después del commit y repetir el cobro con el mismo identificador. Cerrar la caja.

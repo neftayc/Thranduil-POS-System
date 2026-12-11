@@ -64,19 +64,7 @@ const salesPrimaryCtaTo = { path: '/sales', query: { view: 'pos' } }
           placeholder="Buscar general..."
           class="ui-input w-64 pl-10"
         />
-        <svg
-          class="absolute left-3 top-3 h-5 w-5 text-gray-400"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-          />
-        </svg>
+        <UIcon name="i-lucide-search" class="absolute left-3 top-3 h-5 w-5 text-gray-400" />
       </div>
 
       <NuxtLink
@@ -93,19 +81,7 @@ const salesPrimaryCtaTo = { path: '/sales', query: { view: 'pos' } }
         class="relative hidden h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-400 shadow-xs transition-all hover:border-indigo-200 hover:text-indigo-600 md:inline-flex"
         title="Ver pedidos"
       >
-        <svg
-          class="h-6 w-6"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-          />
-        </svg>
+        <UIcon name="i-lucide-bell" class="h-6 w-6" />
         <span
           class="absolute top-3 right-3 h-2 w-2 rounded-full border border-white bg-rose-500"
         />
@@ -115,19 +91,7 @@ const salesPrimaryCtaTo = { path: '/sales', query: { view: 'pos' } }
         v-else
         class="relative hidden h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-400 shadow-xs transition-all hover:border-indigo-200 hover:text-indigo-600 md:inline-flex"
       >
-        <svg
-          class="h-6 w-6"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-          />
-        </svg>
+        <UIcon name="i-lucide-bell" class="h-6 w-6" />
         <span
           class="absolute top-3 right-3 h-2 w-2 rounded-full border border-white bg-rose-500"
         />

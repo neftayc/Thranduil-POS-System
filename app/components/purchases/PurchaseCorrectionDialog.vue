@@ -61,41 +61,14 @@ const {
           class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-800 transition-colors"
           @click="closeDetails"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
+          <UIcon name="i-lucide-x" class="size-5" />
         </button>
       </div>
 
       <div class="border-b border-slate-200 bg-white px-6 py-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="relative w-full sm:max-w-md">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
+            <UIcon name="i-lucide-search" class="pointer-events-none absolute left-3 top-1/2 size-3.75 -translate-y-1/2 text-slate-400" />
             <input
               v-model="detailSearch"
               type="text"

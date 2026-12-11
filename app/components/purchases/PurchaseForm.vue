@@ -94,21 +94,7 @@ const {
 
       <div class="mt-4 flex justify-center">
         <button class="ui-btn-secondary px-4 py-2" @click="addLine">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M8 12h8" />
-            <path d="M12 8v8" />
-          </svg>
+          <UIcon name="i-lucide-circle-plus" class="size-4" />
           Agregar línea
         </button>
       </div>
@@ -128,26 +114,7 @@ const {
         </button>
         <button v-if="canManage" class="ui-btn w-full min-w-0 sm:w-auto sm:min-w-[200px]" :disabled="loading" @click="submitPurchase">
           <span v-if="loading" class="flex items-center gap-2">
-            <svg
-              class="animate-spin h-4 w-4 text-white"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <UIcon name="i-lucide-loader-circle" class="h-4 w-4 animate-spin text-white" />
             Procesando...
           </span>
           <span v-else>Confirmar Compra</span>

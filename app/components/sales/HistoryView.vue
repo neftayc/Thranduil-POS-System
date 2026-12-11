@@ -125,20 +125,7 @@ const {
                   class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-slate-500 shadow-xs transition-all hover:bg-gray-50 hover:text-indigo-600"
                   @click="openDetails(sale)"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                  </svg>
+                  <UIcon name="i-lucide-search" class="size-4" />
                 </button>
                 <span v-if="sale.status === 'voided'" class="ml-2 text-xs font-bold text-rose-600">Anulada</span>
                 <template v-else>

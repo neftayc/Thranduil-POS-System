@@ -1,6 +1,6 @@
 # Fase 9 — Frontend (páginas, componentes y estado)
 
-> **Estado:** En curso (iniciada el 2026-12-11, tras fusionar la Fase 8) · **Detalle:** por página · Escrito el 2026-11-18.
+> **Estado:** Terminada en desarrollo el 2026-12-11, salvo F9-T3 (`utiles.vue`) y F9-T9 (reposición), que esperan saldo en OpenAI junto con F8-T6 y F8-T11 · **Detalle:** por página · Escrito el 2026-11-18.
 > Arquitectura de referencia: [`../arquitectura.md`](../arquitectura.md) §11 (frontend y regla de Pinia), D29 (Nuxt UI + VueUse), D30 (gráficos), D31 (zod compartido), D34 (Nuxt 4), D36, D45 (permisos).
 
 ---
@@ -287,6 +287,13 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
   3. Suite Playwright mínima en CI: login, venta, compra, cierre de caja.
   4. Actualizar `arquitectura.md` §11 con lo aprendido.
 - **Terminado cuando:** CI en verde con las reglas nuevas.
+
+- **Avance (2026-12-11):** hecho, salvo lo que depende de F9-T3 y F9-T9.
+  - **Paso 1:** ESLint aplica `max-lines` 500 como error a todos los `.vue` (bloque `papeleria/vue-size`). Por ahora excluye `utiles.vue`, `stock-ai.vue`, `QuotesView.vue` y `SalesSuggestedView.vue`, que salen de la lista en F9-T3 y F9-T9.
+  - **Paso 2:** los 32 iconos SVG hechos a mano pasan a `<UIcon name="i-lucide-…">`. El bloque `papeleria/no-hand-written-icons` prohíbe `<svg>` nuevos, salvo `BrandLogo`, el gráfico de tendencias y los archivos pendientes.
+    - **Iconos sin internet:** se instaló `@iconify-json/lucide` y se configuró `icon: { provider: 'none', fallbackToApi: false, clientBundle: { scan: true } }`, así que no se piden a `api.iconify.design`.
+  - **Paso 3:** el CI ya corre todo `tests/e2e`, ahora con venta, compra, productos, combos, precios e inventario. El cierre de caja no tiene test, porque la caja es opcional por defecto (DP de la Fase 6). Se agrega cuando se active.
+  - **Paso 4:** `arquitectura.md` §11 recoge lo aprendido.
 
 ---
 

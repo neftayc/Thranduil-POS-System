@@ -90,9 +90,7 @@ onMounted(() => {
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <UIcon name="i-lucide-circle-dollar-sign" class="h-6 w-6" />
           </div>
           <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-600">
             {{ loading ? '...' : `${stats.salesCount} ventas` }}
@@ -105,9 +103,7 @@ onMounted(() => {
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-            </svg>
+            <UIcon name="i-lucide-shopping-bag" class="h-6 w-6" />
           </div>
           <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-600">Hoy</span>
         </div>
@@ -118,9 +114,7 @@ onMounted(() => {
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
-            </svg>
+            <UIcon name="i-lucide-minus" class="h-6 w-6" />
           </div>
           <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-600">Atención</span>
         </div>
@@ -132,9 +126,7 @@ onMounted(() => {
         <div class="absolute -top-10 -right-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
         <div class="relative z-10">
           <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20">
-            <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
+            <UIcon name="i-lucide-plus" class="h-6 w-6 text-white" />
           </div>
           <p class="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-100">Objetivo mensual</p>
           <h3 class="text-3xl font-bold tracking-tight">{{ loading ? '...' : `${Math.max(0, Math.min(100, stats.marginPct)).toFixed(1)}%` }}</h3>

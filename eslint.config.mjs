@@ -60,6 +60,31 @@ export default createConfigForNuxt({
       ignores: STRICT,
       // Core rules only (no plugin prefix): plugin rules need the TS parser.
       rules: Object.fromEntries([...errorRules].filter((name) => !name.includes('/')).map((name) => [name, 'warn']))
+    },
+    {
+      // F9-T14: after the legacy blocks so it stays an error in app/ as well. The four files still over the limit
+      // leave this list in F9-T3/T9, when they are split.
+      name: 'papeleria/vue-size',
+      files: ['app/**/*.vue', 'layers/**/*.vue'],
+      ignores: ['app/pages/utiles.vue', 'app/pages/stock-ai.vue', 'app/components/stock-ai/QuotesView.vue', 'app/components/stock-ai/SalesSuggestedView.vue'],
+      rules: {
+        'max-lines': ['error', { max: 500, skipBlankLines: false, skipComments: false }]
+      }
+    },
+    {
+      // F9-T14: icons are <UIcon> (bundled lucide); <svg> only in the brand mark and in real charts.
+      name: 'papeleria/no-hand-written-icons',
+      files: ['app/**/*.vue', 'layers/**/*.vue'],
+      ignores: [
+        'app/components/BrandLogo.vue',
+        'app/components/reports/ExecutiveTrendChart.vue',
+        'app/pages/utiles.vue',
+        'app/pages/stock-ai.vue',
+        'app/components/stock-ai/**'
+      ],
+      rules: {
+        'vue/no-restricted-html-elements': ['error', { element: 'svg', message: 'Usa <UIcon> (F9-T14).' }]
+      }
     }
   ]
 })

@@ -54,6 +54,7 @@
     "node": "26.x"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.165",
     "@nuxt/eslint-config": "^1.17.0",
     "@playwright/test": "^1.65.2",
     "@types/big.js": "^7.0.0",

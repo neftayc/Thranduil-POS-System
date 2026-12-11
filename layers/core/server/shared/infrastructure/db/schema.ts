@@ -325,31 +325,27 @@ export const agentCredentials = pgTable("agent_credentials", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend"] }),
 ]);
 
-export const comboWorkspaces = pgTable("combo_workspaces", {
+export const kitWorkspaces = pgTable("kit_workspaces", {
 	userId: uuid("user_id").notNull(),
 	combos: jsonb().default([]).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 }, (table) => [
-	index("combo_workspaces_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	index("kit_workspaces_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.userId],
 			foreignColumns: [authUsers.id],
-			name: "combo_workspaces_user_id_fkey"
+			name: "kit_workspaces_user_id_fkey"
 		}).onDelete("cascade"),
 	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
-			name: "combo_workspaces_tenant_fk"
+			name: "kit_workspaces_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("combo_workspaces_delete_own", { as: "permissive", for: "delete", to: ["public"] }),
-	pgPolicy("combo_workspaces_insert_own", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("combo_workspaces_select_own", { as: "permissive", for: "select", to: ["public"] }),
-	pgPolicy("combo_workspaces_update_own", { as: "permissive", for: "update", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("combo_workspaces_combos_check", sql`jsonb_typeof(combos) = 'array'::text`),
+	check("kit_workspaces_combos_check", sql`jsonb_typeof(combos) = 'array'::text`),
 ]);
 
 export const inventoryCountSessions = pgTable("inventory_count_sessions", {

@@ -1,0 +1,11 @@
+alter table public.kit_workspaces rename to combo_workspaces;
+alter index public.kit_workspaces_tenant_idx rename to combo_workspaces_tenant_idx;
+alter table public.combo_workspaces rename constraint kit_workspaces_pkey to combo_workspaces_pkey;
+alter table public.combo_workspaces rename constraint kit_workspaces_combos_check to combo_workspaces_combos_check;
+alter table public.combo_workspaces rename constraint kit_workspaces_user_id_fkey to combo_workspaces_user_id_fkey;
+alter table public.combo_workspaces rename constraint kit_workspaces_tenant_fk to combo_workspaces_tenant_fk;
+grant all on public.combo_workspaces to authenticated;
+create policy combo_workspaces_select_own on public.combo_workspaces for select to authenticated using (auth.uid() = user_id);
+create policy combo_workspaces_insert_own on public.combo_workspaces for insert to authenticated with check (auth.uid() = user_id);
+create policy combo_workspaces_update_own on public.combo_workspaces for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy combo_workspaces_delete_own on public.combo_workspaces for delete to authenticated using (auth.uid() = user_id);

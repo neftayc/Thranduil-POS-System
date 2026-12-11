@@ -1,12 +1,13 @@
 import { defineModule } from '../../core/server/shared/modules/defineModule'
 
-// Combo planner (D50: kit composition and stock stay in the core), F8-T2: menu and pages. Its API moves here in F8-T9.
+// Combo planner (D50): drafts per user in kit_workspaces; a planned combo becomes a kit product through the core's
+// saveProduct, which keeps the composition and the stock (F8-T9).
 export default defineModule({
   id: 'kits',
   name: 'Combos',
   kind: 'module',
   menu: [
-    { to: '/combos', label: 'Combos', hint: 'Planifica combos por stock', group: 'operation', order: 40, permission: 'products.view' }
+    { to: '/combos', label: 'Combos', hint: 'Planifica combos por stock', group: 'operation', order: 40, permission: 'kits.plan' }
   ],
-  routes: { pages: ['/combos'] }
+  routes: { api: ['/api/combos'], pages: ['/combos'] }
 })

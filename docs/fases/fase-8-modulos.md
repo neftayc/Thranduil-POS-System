@@ -260,6 +260,20 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
 - **Permisos:** `kits.plan` (dueño y encargado).
 - **Terminado cuando:** un combo planificado se convierte en kit, se vende en el POS y descuenta el stock de sus componentes (esto lo resuelve el núcleo).
 
+- **Implementado (2026-12-11):**
+  - **Migración `kit_workspaces`:** renombra `combo_workspaces`, que ya tenía `tenant_id` y `tenant_guard`. Deja la tabla solo para el backend, sin las políticas por usuario.
+  - **Rutas `/api/combos/plans`:** pasan a `layers/modules/kits` con `defineApiHandler` y `kits.plan`. Cada usuario guarda su borrador por negocio.
+  - **Permiso `kits.plan`:** dueño y encargado; ya está en la matriz §10.1. El menú de «Combos» lo exige.
+  - **Manifiesto:** declara `api: ['/api/combos']`, así que con el módulo apagado esas rutas responden 404.
+  - **«Convertir en kit»:** crea el producto `item_kind = kit` con `saveProduct` (`/api/products/catalog-upsert`, `products.edit`), al precio del combo y con la suma por producto de sus líneas.
+  - **Borrador:** se quitó el respaldo en `localStorage`; se guarda solo en la base.
+  - **Comprobado en el build:**
+    - el dueño guarda y lee su borrador;
+    - un cajero recibe 403;
+    - un combo convertido en kit se vende en `create-sale` y descuenta sus dos componentes por FIFO (29 → 27 y 11 → 10).
+    - Después se borraron los datos de la prueba.
+  - **Diferencia con el plan:** `pages/combos.vue` sigue en `app/pages` hasta la Fase 9, como las páginas del agente.
+
 ### F8-T10 — Vertical `papeleria`: datos y API
 - **Pasos:**
   1. Renombrar las tablas con prefijo de módulo: `institutions` → `pap_institutions`, `school_grades` → `pap_grades`, `school_sections` → `pap_sections`, `school_lists` → `pap_lists`, `school_list_items` → `pap_list_items`, `school_list_item_brands` → `pap_list_item_brands`. Ya tienen `tenant_id` (Fase 2). Referencian `products` del núcleo; el núcleo no las referencia.

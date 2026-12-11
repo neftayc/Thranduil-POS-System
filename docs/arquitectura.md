@@ -390,6 +390,7 @@ Los permisos se verifican en el dominio y en `defineApiHandler`; el frontend sol
 | `cash.view_all` (ver todas las cajas y arqueos) | ✓ | ✓ | — |
 | `products.view` | ✓ | ✓ | ✓ |
 | `products.edit` | ✓ | ✓ | — |
+| `kits.plan` (planificar combos y convertirlos en kits, módulo `kits`) | ✓ | ✓ | — |
 | `pricing.edit` (reglas de precio) | ✓ | — | — |
 | `purchases.register` | ✓ | ✓ | — |
 | `inventory.count` (registrar conteo) | ✓ | ✓ | ✓ |

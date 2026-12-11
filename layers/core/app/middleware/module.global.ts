@@ -8,7 +8,7 @@ declare const navigateTo: (path: string) => unknown
 // so the session is loaded; without a business it does nothing.
 export default defineNuxtRouteMiddleware(async (to) => {
   // The server render has no session cookie to forward: the check runs in the browser.
-  if (typeof window === 'undefined') return
+  if (!('document' in globalThis)) return
   const { tenantId } = useSessionStore()
   if (!tenantId) return
   const modules = useModulesStore()

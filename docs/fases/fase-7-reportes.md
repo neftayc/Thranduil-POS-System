@@ -197,6 +197,16 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **Archivos:** función SQL; `contexts/reports/queries/dashboard.ts`; `api/dashboard/stats.get.ts` (ruta conservada); `pages/index.vue` (solo la fuente de datos).
 - **Permiso:** `reports.sales` para los totales de venta; los campos de costo y margen solo con `reports.costs` (si no, `null`).
 - **Terminado cuando:** el test de exactitud pasa con 20.000 ventas (hoy fallaría) y p95 < 300 ms.
+- **Implementado (2026-12-11):**
+  - **SQL.** Función `report_dashboard(p_from, p_to)` (migración `20261211130743`), `STABLE` y `SECURITY INVOKER`. Toma los límites del rango en la zona horaria del negocio.
+    - Ventas netas = ventas del rango − anulaciones del rango − devoluciones del rango (T0).
+    - Costo de lo vendido = asignaciones FIFO de las ventas del rango − costo devuelto (lotes `return`) del rango.
+  - **Código.** Contexto nuevo `contexts/reports` (`queries/dashboard.ts`) con la ruta `layers/core/server/api/dashboard/stats.get.ts`.
+    - Permiso `reports.sales` y rango opcional (`shared/schemas/reports.ts`).
+    - Compras, costo y valor del inventario vuelven en `null` sin `reports.costs`, y la página muestra «—».
+    - Se borraron `server/api/dashboard` y `server/modules/dashboard`. `pages/index.vue` ya no suma en el navegador.
+  - **Test.** Una venta en efectivo suma 10,00 de venta neta y 4,00 de costo FIFO; anularla el mismo día deja los totales como estaban. Sin `reports.costs`, el costo es `null`.
+  - **Medición en SQL, «Perf Uno»:** todo el historial (20.000 ventas) tarda 0,36 s y un año 0,11 s. Antes, la ruta fallaba a los 7 s.
 
 #### F7-T5 — R8 Resumen de ventas del POS
 - **Objetivo:** que la pestaña «Reportes» del POS deje de calcular sobre las últimas 50 ventas.

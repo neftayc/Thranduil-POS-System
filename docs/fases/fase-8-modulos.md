@@ -349,6 +349,18 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
   - **Documentación:** §8.5 y §13 de la arquitectura recogen lo aprendido; `docs/yachay-agent-api.md` explica las credenciales por negocio (T5).
   - **Falta:** probar que la lectura por foto funciona con la papelería activa y el agente apagado. Depende de T11.
 
+### Revisión del supervisor (2026-12-11): aprobada con observaciones, sin bloqueantes
+- **Corregido:**
+  - **Códigos de `/vincular`:** `agent_identification_tenant` solo considera identificaciones pendientes y no vencidas. Si el mismo código está pendiente en dos negocios, es inválido (400) y nunca se resuelve al negocio equivocado. Lo cubre `tests/isolation/agentCredentials.test.ts`.
+  - **Bloqueo del agente:** la conexión del bloqueo admite varios negocios a la vez (`POS_AGENT_LOCK_CONNECTIONS`, 10 por defecto). Antes un negocio esperaba al otro en lugar de recibir «ocupado».
+  - **Seed:** usa las tablas `pap_*`. El CI fallaba al aplicar las migraciones y el seed.
+- **Antes de publicar:**
+  - Retirar `POS_AGENT_TOKEN` y el negocio de respaldo, que hoy reciben los códigos desconocidos.
+  - Comprobar en staging que el turno del agente no choca con `idle_in_transaction_session_timeout`.
+- **Para después:**
+  - Cachear por sesión los módulos activos en el guard; hoy cuesta una consulta por petición.
+  - La futura ruta de alta de negocio debe limitar quién crea negocios, porque `create_tenant` no valida `p_owner`.
+
 ## 5. Cómo verificar
 
 | Verificación | Cómo |

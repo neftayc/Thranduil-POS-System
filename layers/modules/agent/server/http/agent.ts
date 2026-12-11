@@ -50,7 +50,9 @@ export const requireAgentCredential = async (event: H3Event): Promise<string> =>
 
 /** /vincular has no credential: the business is the one of the identification code. */
 export const useIdentificationTenant = async (event: H3Event, userCode: string) => {
-  event.context.agentTenantId = await requireAgentModule((await identificationTenant(userCode.replace('-', '').toUpperCase())) ?? await fallbackTenant())
+  const found = await identificationTenant(userCode.replace('-', '').toUpperCase())
+  if (found === 'ambiguous') throw createError({ statusCode: 400, statusMessage: 'Código inválido. Pide uno nuevo en Claude.' })
+  event.context.agentTenantId = await requireAgentModule(found ?? await fallbackTenant())
 }
 
 /**

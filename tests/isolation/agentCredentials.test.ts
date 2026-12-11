@@ -2,7 +2,7 @@ import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { unitOfWork } from '../../layers/core/server/shared/infrastructure/unitOfWork'
-import { createAgentCredential, credentialTenant, revokeAgentCredential } from '../../layers/modules/agent/server/infrastructure/agentCredentials'
+import { createAgentCredential, credentialTenant, identificationTenant, revokeAgentCredential } from '../../layers/modules/agent/server/infrastructure/agentCredentials'
 import { makeSupabaseAgentCatalog } from '../../layers/modules/agent/server/infrastructure/supabaseAgentCatalog'
 
 // F8-T5 (D54): the connector's business comes from its credential, and the agent of A never reads B's catalog.
@@ -15,6 +15,7 @@ describe.skipIf(!ready)('agent credentials per business', () => {
   const admin = postgres(adminUrl, { max: 1, prepare: false })
   afterAll(async () => {
     await admin`delete from public.agent_credentials where label = 'zz-test'`
+    await admin`delete from public.agent_identifications where user_code like 'ZZ%'`
     await admin.end({ timeout: 5 })
   })
 
@@ -28,6 +29,20 @@ describe.skipIf(!ready)('agent credentials per business', () => {
     expect(await unitOfWork.run(B, tx => revokeAgentCredential(tx, a.id))).toBe(false)
     expect(await unitOfWork.run(A, tx => revokeAgentCredential(tx, a.id))).toBe(true)
     expect(await credentialTenant(a.token)).toBeNull()
+  })
+
+  it('a /vincular code resolves only to the one business where it is pending and unexpired', async () => {
+    const add = (tenant: string, code: string, status: string, expiresInMs: number) => admin`
+      insert into public.agent_identifications (tenant_id, id, user_code, data)
+      values (${tenant}, gen_random_uuid(), ${code}, ${admin.json({ status, expires_at: Date.now() + expiresInMs })})`
+    await add(A.tenantId, 'ZZ0001', 'pending', 60_000)
+    await add(B.tenantId, 'ZZ0001', 'approved', 60_000)
+    await add(B.tenantId, 'ZZ0002', 'pending', -60_000)
+    expect(await identificationTenant('ZZ0001')).toBe(A.tenantId)
+    expect(await identificationTenant('ZZ0002')).toBeNull()
+    // B issuing the same pending code makes it invalid for both: it never lands in the wrong business.
+    await add(B.tenantId, 'ZZ0001', 'pending', 60_000)
+    expect(await identificationTenant('ZZ0001')).toBe('ambiguous')
   })
 
   it("the catalog of A neither finds nor prices B's products or customers", async () => {

@@ -27,7 +27,9 @@ export const getLockDb = () => {
   if (!lockClient) {
     const url = process.env.DATABASE_URL
     if (!url) throw new Error('DATABASE_URL is not set')
-    lockClient = createDb(url)
+    // Each business holds its lock on its own connection for the whole agent turn, so one connection per
+    // concurrently active business: with a single one, a second business would wait instead of being told «busy».
+    lockClient = createDb(url, { max: Number(process.env.POS_AGENT_LOCK_CONNECTIONS || 10) })
   }
   return lockClient.db
 }

@@ -25,9 +25,13 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Business of a pending seller identification, for /vincular (a public page: the code is the only input).
-create function public.agent_identification_tenant(p_user_code text) returns uuid
+-- Businesses with a pending, unexpired identification under this code (expires_at is epoch ms). Codes are unique
+-- per business only: the caller treats more than one business as an invalid code, never picks one.
+create function public.agent_identification_tenant(p_user_code text) returns setof uuid
 language sql stable security definer set search_path = '' as $$
-  select tenant_id from public.agent_identifications where user_code = p_user_code order by updated_at desc limit 1
+  select distinct tenant_id from public.agent_identifications
+  where user_code = p_user_code and data->>'status' = 'pending'
+    and (data->>'expires_at')::bigint > (extract(epoch from now()) * 1000)::bigint
 $$;
 
 revoke all on function public.agent_credential_tenant(text) from public, anon, authenticated;

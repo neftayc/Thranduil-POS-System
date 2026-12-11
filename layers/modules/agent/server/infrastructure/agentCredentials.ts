@@ -13,8 +13,12 @@ export const credentialTenant = async (token: string): Promise<string | null> =>
   (await getDb().execute<{ tenant: string | null }>(sql`select public.agent_credential_tenant(${hashAgentToken(token)}) as tenant`))[0]?.tenant ?? null
 
 /** Business of a pending seller identification code (the /vincular page only has the code). */
-export const identificationTenant = async (userCode: string): Promise<string | null> =>
-  (await getDb().execute<{ tenant: string | null }>(sql`select public.agent_identification_tenant(${userCode}) as tenant`))[0]?.tenant ?? null
+/** The business of a pending /vincular code: null if none; 'ambiguous' if the code is pending in more than one. */
+export const identificationTenant = async (userCode: string): Promise<string | null | 'ambiguous'> => {
+  const rows = await getDb().execute<{ tenant: string }>(sql`select public.agent_identification_tenant(${userCode}) as tenant`)
+  if (rows.length > 1) return 'ambiguous'
+  return rows[0]?.tenant ?? null
+}
 
 /** Creates a credential for the transaction's business; the token is returned once and never stored. */
 export const createAgentCredential = async (tx: Tx, label: string) => {

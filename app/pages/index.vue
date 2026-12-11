@@ -23,13 +23,6 @@ const money = (value: number | null) => (value === null ? '—' : formatMoney(va
 
 const lowStockItems = ref<any[]>([])
 
-const numberFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2
-})
-
-const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
-
 const criticalStockItems = computed(() => lowStockItems.value.slice(0, 6))
 
 const coverageRatio = computed(() => {
@@ -110,7 +103,7 @@ onMounted(loadStats)
           <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-600">Hoy</span>
         </div>
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Compras registradas</p>
-        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatUnits(stats.purchasesCount) }}</h3>
+        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatNumber(stats.purchasesCount) }}</h3>
       </article>
 
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
@@ -123,7 +116,7 @@ onMounted(loadStats)
           <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-600">Atención</span>
         </div>
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Stock crítico</p>
-        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatUnits(stats.lowStock) }}</h3>
+        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatNumber(stats.lowStock) }}</h3>
       </article>
 
       <article class="relative overflow-hidden rounded-2xl bg-indigo-600 p-6 text-white shadow-lg shadow-indigo-500/30">
@@ -201,7 +194,7 @@ onMounted(loadStats)
           >
             <div class="min-w-0">
               <p class="truncate text-sm font-bold text-slate-800">{{ item.name }}</p>
-              <p class="text-xs font-bold text-rose-600">Quedan {{ formatUnits(Number(item.stock_on_hand || 0)) }} u.</p>
+              <p class="text-xs font-bold text-rose-600">Quedan {{ formatNumber(Number(item.stock_on_hand || 0)) }} u.</p>
             </div>
             <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-400 transition-all group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white">
               +
@@ -237,13 +230,13 @@ onMounted(loadStats)
         <tbody>
           <tr>
             <td class="font-bold text-slate-700">Productos activos</td>
-            <td class="font-bold text-slate-800">{{ loading ? '...' : formatUnits(stats.activeProducts) }}</td>
+            <td class="font-bold text-slate-800">{{ loading ? '...' : formatNumber(stats.activeProducts) }}</td>
             <td>Catálogo habilitado para venta</td>
             <td><span class="ui-pill">Operativo</span></td>
           </tr>
           <tr>
             <td class="font-bold text-slate-700">Stock total</td>
-            <td class="font-bold text-slate-800">{{ loading ? '...' : formatUnits(stats.stockUnits) }}</td>
+            <td class="font-bold text-slate-800">{{ loading ? '...' : formatNumber(stats.stockUnits) }}</td>
             <td>Unidades disponibles en inventario</td>
             <td><span class="ui-pill">Disponible</span></td>
           </tr>
@@ -255,7 +248,7 @@ onMounted(loadStats)
           </tr>
           <tr>
             <td class="font-bold text-slate-700">Alertas de stock</td>
-            <td class="font-bold text-rose-500">{{ loading ? '...' : formatUnits(stats.lowStock) }}</td>
+            <td class="font-bold text-rose-500">{{ loading ? '...' : formatNumber(stats.lowStock) }}</td>
             <td>Productos bajo mínimo definido</td>
             <td><span class="ui-pill ui-pill-low">Atención</span></td>
           </tr>

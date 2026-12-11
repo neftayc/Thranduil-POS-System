@@ -82,35 +82,9 @@ const sortBy = ref<
   | 'recovery-desc'
 >('pending-desc')
 
-const numberFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 3
-})
+const formatQty = (value: unknown) => formatNumber(value, { maxDecimals: 3 })
 
-const percentFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2
-})
-
-const formatNumber = (value: number) => numberFormatter.format(Number(value || 0))
-const formatPercent = (value: number) => `${percentFormatter.format(Number(value || 0))}%`
-
-const formatIsoDate = (value: string | null) => {
-  if (!value) return ''
-  const parts = value.split('-')
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`
-  return value
-}
-
-const generatedAtLabel = computed(() => {
-  if (!generatedAt.value) return ''
-  const date = new Date(generatedAt.value)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('es-PE', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date)
-})
+const generatedAtLabel = computed(() => (generatedAt.value ? formatDateTime(generatedAt.value, { dateStyle: 'medium' }) : ''))
 
 const periodRangeLabel = computed(() => {
   if (!reportPeriodStart.value) return ''
@@ -305,14 +279,14 @@ onMounted(loadData)
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Productos visibles</p>
-        <p class="mt-2 text-3xl font-bold text-slate-800">{{ formatNumber(filteredSummary.total_products) }}</p>
-        <p class="mt-1 text-xs font-medium text-slate-500">Con ventas: {{ formatNumber(filteredSummary.with_sales) }}</p>
+        <p class="mt-2 text-3xl font-bold text-slate-800">{{ formatQty(filteredSummary.total_products) }}</p>
+        <p class="mt-1 text-xs font-medium text-slate-500">Con ventas: {{ formatQty(filteredSummary.with_sales) }}</p>
       </article>
 
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Compras acumuladas</p>
         <p class="mt-2 text-3xl font-bold text-slate-800">{{ formatMoney(filteredSummary.purchases_total) }}</p>
-        <p class="mt-1 text-xs font-medium text-slate-500">Con compras: {{ formatNumber(filteredSummary.with_purchases) }}</p>
+        <p class="mt-1 text-xs font-medium text-slate-500">Con compras: {{ formatQty(filteredSummary.with_purchases) }}</p>
       </article>
 
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -332,15 +306,15 @@ onMounted(loadData)
           {{ formatMoney(filteredSummary.balance_total) }}
         </p>
         <p class="mt-1 text-xs font-medium text-slate-500">
-          Ganan: {{ formatNumber(filteredSummary.profitable) }} · En perdida: {{ formatNumber(filteredSummary.loss) }}
+          Ganan: {{ formatQty(filteredSummary.profitable) }} · En perdida: {{ formatQty(filteredSummary.loss) }}
         </p>
       </article>
 
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 xl:col-span-4">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ajustes de inventario en reporte</p>
         <p v-if="adjustmentsCountedAsSales" class="mt-2 text-sm font-semibold text-slate-700">
-          Productos ajustados: {{ formatNumber(adjustmentSummary.adjusted_products) }} ·
-          Cantidad ajustada: {{ formatNumber(adjustmentSummary.adjusted_qty) }} u ·
+          Productos ajustados: {{ formatQty(adjustmentSummary.adjusted_products) }} ·
+          Cantidad ajustada: {{ formatQty(adjustmentSummary.adjusted_qty) }} u ·
           Costo estimado: {{ formatMoney(adjustmentSummary.adjusted_cost) }}
         </p>
         <p v-else class="mt-2 text-sm font-semibold text-slate-500">
@@ -399,7 +373,7 @@ onMounted(loadData)
               :key="option.key"
               :value="option.key"
             >
-              {{ option.label }} ({{ formatNumber(option.count) }})
+              {{ option.label }} ({{ formatQty(option.count) }})
             </option>
           </select>
         </label>
@@ -459,11 +433,11 @@ onMounted(loadData)
         <div>
           <h3 class="text-base font-bold text-slate-800">Rentabilidad por categoria</h3>
           <p class="text-xs text-slate-500">
-            {{ formatNumber(uncategorizedCount) }} productos visibles no tienen categoria asignada.
+            {{ formatQty(uncategorizedCount) }} productos visibles no tienen categoria asignada.
           </p>
         </div>
         <p class="text-xs font-medium text-slate-500">
-          Categorias visibles: {{ formatNumber(categorySummaryRows.length) }}
+          Categorias visibles: {{ formatQty(categorySummaryRows.length) }}
         </p>
       </div>
 
@@ -489,7 +463,7 @@ onMounted(loadData)
             </tr>
             <tr v-for="category in categorySummaryRows" :key="category.category">
               <td class="px-4 py-3 font-semibold text-slate-700">{{ category.category }}</td>
-              <td class="px-4 py-3 text-right text-slate-600">{{ formatNumber(category.total_products) }}</td>
+              <td class="px-4 py-3 text-right text-slate-600">{{ formatQty(category.total_products) }}</td>
               <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(category.purchases_total) }}</td>
               <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(category.sales_total) }}</td>
               <td
@@ -501,7 +475,7 @@ onMounted(loadData)
               <td class="px-4 py-3 text-right text-slate-600">{{ formatMoney(category.inventory_value_total) }}</td>
               <td class="px-4 py-3 text-right text-slate-600">{{ formatMoney(category.capital_pending_total) }}</td>
               <td class="px-4 py-3 text-right text-xs text-slate-500">
-                {{ formatNumber(category.profitable) }} / {{ formatNumber(category.loss) }}
+                {{ formatQty(category.profitable) }} / {{ formatQty(category.loss) }}
               </td>
             </tr>
           </tbody>
@@ -554,27 +528,27 @@ onMounted(loadData)
                   Categoria: {{ item.category_name || 'Sin categoria' }}
                 </p>
                 <p class="mt-1 text-xs text-slate-400">
-                  Ult. compra: {{ item.last_purchase_at ? new Date(item.last_purchase_at).toLocaleDateString("es-PE") : "-" }}
-                  · Ult. venta: {{ item.last_sale_at ? new Date(item.last_sale_at).toLocaleDateString("es-PE") : "-" }}
+                  Ult. compra: {{ item.last_purchase_at ? formatDate(item.last_purchase_at, { fields: DATE_FIELDS.numericDate }) : "-" }}
+                  · Ult. venta: {{ item.last_sale_at ? formatDate(item.last_sale_at, { fields: DATE_FIELDS.numericDate }) : "-" }}
                 </p>
                 <p v-if="item.last_adjustment_at" class="mt-1 text-xs font-medium text-indigo-600">
-                  Ult. ajuste considerado: {{ new Date(item.last_adjustment_at).toLocaleDateString("es-PE") }}
+                  Ult. ajuste considerado: {{ formatDate(item.last_adjustment_at, { fields: DATE_FIELDS.numericDate }) }}
                 </p>
               </td>
 
               <td class="px-4 py-3 text-right align-top">
                 <p class="font-semibold text-slate-700">{{ formatMoney(item.purchase_total) }}</p>
-                <p class="text-xs text-slate-500">{{ formatNumber(item.purchase_qty) }} {{ item.unit }}</p>
+                <p class="text-xs text-slate-500">{{ formatQty(item.purchase_qty) }} {{ item.unit }}</p>
               </td>
 
               <td class="px-4 py-3 text-right align-top">
                 <p class="font-semibold text-slate-700">{{ formatMoney(item.sales_recorded_total) }}</p>
-                <p class="text-xs text-slate-500">{{ formatNumber(item.sales_recorded_qty) }} {{ item.unit }}</p>
+                <p class="text-xs text-slate-500">{{ formatQty(item.sales_recorded_qty) }} {{ item.unit }}</p>
                 <p class="text-xs text-slate-400">Solo ventas de caja</p>
               </td>
 
               <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold text-slate-700">{{ formatNumber(item.sales_from_adjustment_qty) }} {{ item.unit }}</p>
+                <p class="font-semibold text-slate-700">{{ formatQty(item.sales_from_adjustment_qty) }} {{ item.unit }}</p>
                 <p v-if="adjustmentsCountedAsSales" class="text-xs font-medium text-indigo-600">
                   Venta est.: {{ formatMoney(item.sales_from_adjustment_total) }}
                 </p>
@@ -626,7 +600,7 @@ onMounted(loadData)
               <td class="px-4 py-3 text-right align-top">
                 <p class="font-semibold text-slate-700">{{ formatMoney(item.inventory_value) }}</p>
                 <p class="text-xs text-slate-500">
-                  {{ formatNumber(item.stock_on_hand) }} {{ item.unit }} · Costo: {{ formatMoney(item.avg_cost) }}
+                  {{ formatQty(item.stock_on_hand) }} {{ item.unit }} · Costo: {{ formatMoney(item.avg_cost) }}
                 </p>
               </td>
 
@@ -642,8 +616,8 @@ onMounted(loadData)
       </div>
       <div class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
         <span>
-          {{ formatNumber(totalFiltered ? offset + 1 : 0) }}–{{ formatNumber(Math.min(offset + PAGE_SIZE, totalFiltered)) }}
-          de {{ formatNumber(totalFiltered) }} productos
+          {{ formatQty(totalFiltered ? offset + 1 : 0) }}–{{ formatQty(Math.min(offset + PAGE_SIZE, totalFiltered)) }}
+          de {{ formatQty(totalFiltered) }} productos
         </span>
         <div class="flex gap-2">
           <button class="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="loading || offset === 0" @click="goToPage(offset - PAGE_SIZE)">Anterior</button>

@@ -58,7 +58,6 @@ const normalizeSignedUnits = (value: any) => {
   return Math.trunc(num)
 }
 
-const formatDateTime = (value: string) => new Date(value).toLocaleString()
 
 const getErrorMessage = (err: any, fallback: string) =>
   err?.data?.statusMessage || err?.message || fallback
@@ -437,7 +436,7 @@ const exportSessionReport = async () => {
         costo_promedio: normalizeNumber(item.avg_cost).toFixed(4),
         motivo: item.reason || '',
         reconfirmado: item.reconfirmed ? 'si' : 'no',
-        aplicado_en: item.applied_at ? formatDateTime(item.applied_at) : ''
+        aplicado_en: item.applied_at ? formatDateTime(item.applied_at, { fields: DATE_FIELDS.numericDateTime }) : ''
       }
     })
 
@@ -545,7 +544,7 @@ onMounted(async () => {
             {{ session ? `Abierta (${session.code})` : 'Sin sesión abierta' }}
           </p>
           <p v-if="session?.opened_at" class="mt-1 text-xs text-slate-400">
-            Inicio: {{ formatDateTime(session.opened_at) }}
+            Inicio: {{ formatDateTime(session.opened_at, { fields: DATE_FIELDS.numericDateTime }) }}
           </p>
         </div>
 
@@ -574,7 +573,7 @@ onMounted(async () => {
       </div>
 
       <div v-if="closedSummary" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-600">
-        Sesión {{ closedSummary.code }} cerrada ({{ formatDateTime(closedSummary.closedAt) }}). Productos ajustados: {{ closedSummary.adjustedItems }}.
+        Sesión {{ closedSummary.code }} cerrada ({{ formatDateTime(closedSummary.closedAt, { fields: DATE_FIELDS.numericDateTime }) }}). Productos ajustados: {{ closedSummary.adjustedItems }}.
       </div>
     </section>
 

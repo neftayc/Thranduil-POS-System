@@ -17,7 +17,7 @@ const headerSubtitle = computed(() =>
 )
 
 const todayLabel = computed(() =>
-  new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: '2-digit', month: 'short' }).format(new Date()),
+  formatDate(new Date(), { fields: { weekday: 'long', day: '2-digit', month: 'short' } }),
 )
 
 const salesView = computed(() => {

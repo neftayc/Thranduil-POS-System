@@ -1956,11 +1956,8 @@ onBeforeUnmount(() => {
               >
                 <td class="px-8 py-5 text-sm font-medium text-slate-600">
                   {{
-                    new Date(sale.created_at).toLocaleDateString("es-PE", {
-                      day: "2-digit",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
+                    formatDateTime(sale.created_at, {
+                      fields: { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" },
                     })
                   }}
                 </td>
@@ -2074,7 +2071,7 @@ onBeforeUnmount(() => {
               {{ customerNameById(sale.customer_id) }}
             </p>
             <p class="mb-3 text-xs text-slate-400">
-              {{ new Date(sale.updated_at).toLocaleString("es-PE") }}
+              {{ formatDateTime(sale.updated_at, { fields: DATE_FIELDS.numericDateTime }) }}
             </p>
             <div class="grid grid-cols-2 gap-2">
               <button
@@ -2345,12 +2342,8 @@ onBeforeUnmount(() => {
               <h3 class="text-lg font-bold text-slate-800">Detalle de Venta</h3>
               <p class="flex gap-2 text-sm text-slate-400">
                 <span>{{
-                  new Date(selectedSale?.created_at).toLocaleString("es-PE", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
+                  formatDateTime(selectedSale?.created_at, {
+                    fields: { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" },
                   })
                 }}</span>
               </p>

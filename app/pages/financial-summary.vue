@@ -60,38 +60,9 @@ const summary = reactive<FinancialSummaryData>({
   net_after_profit_share: 0,
 });
 
-const numberFormatter = new Intl.NumberFormat("es-PE", {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-const percentFormatter = new Intl.NumberFormat("es-PE", {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-const formatCount = (value: number) => numberFormatter.format(Number(value || 0));
-const formatPercent = (value: number) =>
-  `${percentFormatter.format(Number(value || 0))}%`;
-
-const formatIsoDate = (value: string | null) => {
-  if (!value) return "";
-  const parts = value.split("-");
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  return value;
-};
-
-const generatedAtLabel = computed(() => {
-  if (!generatedAt.value) return "";
-
-  const date = new Date(generatedAt.value);
-  if (Number.isNaN(date.getTime())) return "";
-
-  return new Intl.DateTimeFormat("es-PE", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-});
+const generatedAtLabel = computed(() =>
+  generatedAt.value ? formatDateTime(generatedAt.value, { dateStyle: "medium" }) : "",
+);
 
 const periodRangeLabel = computed(() => {
   if (!reportPeriodStart.value) return "";
@@ -248,7 +219,7 @@ onMounted(loadSummary);
           {{ loading ? "..." : formatMoney(summary.purchases_total) }}
         </p>
         <p class="mt-1 text-xs font-medium text-slate-500">
-          Lineas registradas: {{ loading ? "..." : formatCount(summary.purchase_items_count) }}
+          Lineas registradas: {{ loading ? "..." : formatNumber(summary.purchase_items_count) }}
         </p>
       </article>
 
@@ -395,7 +366,7 @@ onMounted(loadSummary);
           <div class="rounded-2xl bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ventas registradas</p>
             <p class="mt-2 text-2xl font-bold text-slate-800">
-              {{ loading ? "..." : formatCount(summary.sale_items_count) }}
+              {{ loading ? "..." : formatNumber(summary.sale_items_count) }}
             </p>
             <p class="mt-1 text-xs font-medium text-slate-500">
               Lineas de venta dentro del periodo.
@@ -405,7 +376,7 @@ onMounted(loadSummary);
           <div class="rounded-2xl bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ajustes contados</p>
             <p class="mt-2 text-2xl font-bold text-slate-800">
-              {{ loading ? "..." : formatCount(summary.adjustment_items_count) }}
+              {{ loading ? "..." : formatNumber(summary.adjustment_items_count) }}
             </p>
             <p class="mt-1 text-xs font-medium text-slate-500">
               Solo suma cuando el periodo esta en modo recuperacion.

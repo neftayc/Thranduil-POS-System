@@ -86,36 +86,9 @@ const report = reactive<ExecutiveProfitabilityReport>({
   yearly: []
 })
 
-const countFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0
-})
+const formatCount = (value: unknown) => formatNumber(value, { maxDecimals: 0 })
 
-const percentFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2
-})
-
-const formatCount = (value: number) => countFormatter.format(Number(value || 0))
-const formatPercent = (value: number) => `${percentFormatter.format(Number(value || 0))}%`
-
-const formatIsoDate = (value: string | null) => {
-  if (!value) return ''
-  const parts = value.split('-')
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`
-  return value
-}
-
-const generatedAtLabel = computed(() => {
-  if (!generatedAt.value) return ''
-  const date = new Date(generatedAt.value)
-  if (Number.isNaN(date.getTime())) return ''
-
-  return new Intl.DateTimeFormat('es-PE', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date)
-})
+const generatedAtLabel = computed(() => (generatedAt.value ? formatDateTime(generatedAt.value, { dateStyle: 'medium' }) : ''))
 
 const periodRangeLabel = computed(() => {
   if (!reportPeriodStart.value) return ''

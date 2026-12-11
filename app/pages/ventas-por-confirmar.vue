@@ -37,7 +37,6 @@ const edits = reactive<Record<string, Edit>>({})
 let lineKey = 0
 
 const money = (value: number | null | undefined) => (value === null || value === undefined ? '—' : formatMoney(value))
-const formatDate = (iso: string) => new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })
 const hoursLeft = (iso: string) => {
   const hours = (new Date(iso).getTime() - Date.now()) / 3_600_000
   return hours < 1 ? `vence en ${Math.max(0, Math.round(hours * 60))} min` : `vence en ${Math.round(hours)} h`
@@ -210,13 +209,13 @@ onMounted(load)
         <div>
           <h3 class="text-base font-semibold text-slate-800">
             {{ c.seller_name || 'Vendedor ' + c.seller_id.slice(0, 8) }}
-            <span class="ui-meta-chip ml-2">{{ formatDate(c.saved_at) }}</span>
+            <span class="ui-meta-chip ml-2">{{ formatDateTime(c.saved_at) }}</span>
             <span v-if="c.expired" class="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Vencida</span>
             <span v-else class="ui-pill-low ml-2">{{ hoursLeft(c.expires_at) }}</span>
           </h3>
           <p class="mt-1 text-xs text-slate-500">Referencia {{ c.id }}</p>
           <p v-if="c.expired" class="mt-1 text-xs text-red-700">
-            Venció el {{ formatDate(c.expires_at) }}: ya no tiene stock reservado. Al aprobar se vuelven a revisar el stock y el precio.
+            Venció el {{ formatDateTime(c.expires_at) }}: ya no tiene stock reservado. Al aprobar se vuelven a revisar el stock y el precio.
           </p>
         </div>
       </div>

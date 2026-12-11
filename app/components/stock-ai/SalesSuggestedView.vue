@@ -96,12 +96,7 @@ const selectionByProduct = reactive<Record<string, SuggestionSelection>>({})
 const activeQuote = ref<ActiveQuote | null>(null)
 const activeQuoteItems = ref<ActiveQuoteItem[]>([])
 
-const numberFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 3
-})
-
-const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
+const formatUnits = (value: unknown) => formatNumber(value, { maxDecimals: 3 })
 const normalizeUnit = (value: unknown) =>
   String(value || '')
     .trim()
@@ -118,15 +113,7 @@ const quoteCode = (id: string) => String(id || '').slice(0, 8)
 const generatedAtLabel = computed(() => {
   const raw = report.value?.scenario?.generated_at
   if (!raw) return '-'
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return '-'
-  return new Intl.DateTimeFormat('es-PE', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).format(date)
+  return formatDateTime(raw, { fields: DATE_FIELDS.paddedDateTime })
 })
 
 const periodLabel = computed(() => {

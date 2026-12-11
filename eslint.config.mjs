@@ -48,7 +48,10 @@ export default createConfigForNuxt({
       ignores: STRICT,
       rules: {
         ...Object.fromEntries([...errorRules].map((name) => [name, 'warn'])),
-        '@typescript-eslint/no-explicit-any': 'warn'
+        '@typescript-eslint/no-explicit-any': 'warn',
+        // Nuxt auto-imports (formatMoney, useRoute, ref…) are not globals ESLint knows; vue-tsc already reports
+        // undefined names, as typescript-eslint recommends for TS code (F9-T1).
+        'no-undef': 'off'
       }
     },
     {

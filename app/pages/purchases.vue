@@ -541,12 +541,9 @@ onMounted(loadData);
             <tr v-for="row in history" :key="row.id" class="group">
               <td class="font-medium text-slate-700">
                 {{
-                  new Date(row.created_at).toLocaleDateString("es-ES", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
+                  formatDateTime(row.created_at, {
+                    locale: "es-ES",
+                    fields: { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" },
                   })
                 }}
               </td>
@@ -884,7 +881,7 @@ onMounted(loadData);
             </h3>
             <p class="text-sm text-slate-400 flex gap-2">
               <span>{{
-                new Date(selectedPurchase?.created_at).toLocaleDateString()
+                formatDate(selectedPurchase?.created_at, { fields: DATE_FIELDS.numericDate })
               }}</span>
               <span>·</span>
               <span class="text-indigo-600 font-medium">{{

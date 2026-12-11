@@ -217,31 +217,17 @@ const isHydratingCombos = ref(false)
 let comboAutosaveTimer: ReturnType<typeof setTimeout> | null = null
 const convertingKit = ref(false)
 
-const numberFormatter = new Intl.NumberFormat("es-PE", {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-})
-
 const toMoney = (value: any) => Number(Math.max(0, toNumber(value)).toFixed(2))
 const toUnits = (value: any, min = 0) => Math.max(min, Math.trunc(toNumber(value)))
 const roundMoney = (value: number) => Number(value.toFixed(2))
 
-const formatUnits = (value: number) => numberFormatter.format(toUnits(value))
+const formatUnits = (value: number) => formatNumber(toUnits(value))
 
 const getErrorMessage = (err: any, fallback: string) =>
   err?.data?.statusMessage || err?.message || fallback
 
-const formatDateTime = (value: string) => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ""
-  return new Intl.DateTimeFormat("es-PE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date)
-}
+const formatSavedAt = (value: string) =>
+  formatDateTime(value, { fields: { ...DATE_FIELDS.paddedDateTime, year: "2-digit" } })
 
 const comboSaveLabel = computed(() => {
   if (comboSaveState.value === "saving") return "Guardando cambios..."
@@ -538,7 +524,7 @@ const persistComboPlans = async () => {
     })
 
     comboSaveState.value = "saved"
-    comboLastSavedAt.value = res.updated_at ? formatDateTime(res.updated_at) : formatDateTime(new Date().toISOString())
+    comboLastSavedAt.value = formatSavedAt(res.updated_at || new Date().toISOString())
   } catch (err: any) {
     comboSaveState.value = "error"
     message.value = getErrorMessage(err, "No se pudieron guardar los combos.")
@@ -570,7 +556,7 @@ const loadSavedComboPlans = async () => {
     if (!comboPlans.value.length) comboPlans.value = buildStarterCombos()
     syncSequencesFromCombos(comboPlans.value)
 
-    comboLastSavedAt.value = res.updated_at ? formatDateTime(res.updated_at) : ""
+    comboLastSavedAt.value = res.updated_at ? formatSavedAt(res.updated_at) : ""
     comboSaveState.value = "saved"
   } catch (err: any) {
     comboSaveState.value = "error"

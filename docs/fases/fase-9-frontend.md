@@ -106,11 +106,16 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
     - **Permisos de página:** `owner.ts` y `owner-or-manager.ts` pasan a ser el middleware global `permission.global.ts`. Cada página declara `definePageMeta({ permission })`.
     - **Corrección:** compras, combos y listas escolares no tenían permiso de página. El menú mostraba «Compras» al cajero aunque sus datos exigen `purchases.register` desde la Fase 5; ahora el menú y la página piden ese permiso.
     - **Comprobado en el navegador:** dueño y cajero ven las mismas entradas que antes, en el mismo orden. Un cajero que entra a una página sin permiso vuelve al inicio. Login no muestra el marco de la aplicación.
-  - **Pendiente:**
-    - Paso 2: revalidación de la sesión.
-    - Paso 4: adoptar `format.ts` en 12 archivos.
-    - Paso 5: tema con Nuxt UI.
-    - El test con dos negocios.
+    - **Paso 2:** `session.revalidate()` vuelve a pedir `/api/auth/me`. Lo hace cuando la pestaña vuelve al frente y cuando otra pestaña inicia sesión, cambia de negocio o cierra sesión (`BroadcastChannel`).
+      - Si cambia el usuario o el negocio, la aplicación se recarga y descarta pantallas y respuestas tardías.
+      - Con 401 vuelve al login; con 503 conserva el contexto.
+      - Hay un test unitario. En el navegador, con el usuario de dos negocios, la primera pestaña pasó sola al negocio elegido en la segunda.
+    - **Paso 4:** los 17 archivos con formato propio usan `format.ts`, que suma la opción `fields`, `DATE_FIELDS`, `formatPercent` y `formatIsoDate`. Se compararon 13 pantallas antes y después y el texto es el mismo.
+      - **Diferencia:** la hora de inventario ya no sigue el idioma del navegador y usa siempre es-PE.
+      - **Sin cambiar:** los `toFixed` que muestran cantidades o porcentajes. Pasan a `format.ts` cuando se divida cada página, porque agregarían separador de miles.
+    - **Paso 5:** se queda `useTheme`. La aplicación tiene temas propios (por ejemplo `oceanic`), y el modo de color de Nuxt UI solo ofrece claro y oscuro.
+    - **ESLint:** `no-undef` se apaga en TS y Vue del código heredado, porque las autoimportaciones de Nuxt no son globales que ESLint conozca y vue-tsc ya detecta nombres sin definir. Los avisos bajan de 748 a 598.
+  - **Para F9-T2:** el borrador del carrito por usuario, negocio y ubicación, con su test.
 
 #### F9-T2 — `pages/sales.vue` (2655 líneas) · después de la Fase 6
 - **Hoy:** `SalesTab` reúne POS, historial, cobro y reportes. Caracterizar atajos (`handlePosHotkeys`), búsqueda (`handleSearchKeydown`), comprobante e impresión antes de extraerlos.

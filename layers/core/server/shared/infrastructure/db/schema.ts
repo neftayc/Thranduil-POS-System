@@ -1629,7 +1629,7 @@ export const memberships = pgTable("memberships", {
 			foreignColumns: [authUsers.id],
 			name: "memberships_user_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("memberships_read", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((user_id = current_app_user()) OR ((tenant_id = current_tenant()) AND has_tenant_role('{owner}'::text[])))` }),
+	pgPolicy("memberships_read", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((user_id = current_app_user()) OR ((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND has_tenant_role('{owner}'::text[])))` }),
 ]);
 
 export const membershipPermissions = pgTable("membership_permissions", {
@@ -1643,7 +1643,7 @@ export const membershipPermissions = pgTable("membership_permissions", {
 			foreignColumns: [memberships.tenantId, memberships.userId],
 			name: "membership_permissions_tenant_id_user_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("membership_permissions_read", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND ((user_id = current_app_user()) OR has_tenant_role('{owner}'::text[])))` }),
+	pgPolicy("membership_permissions_read", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ((user_id = current_app_user()) OR has_tenant_role('{owner}'::text[])))` }),
 ]);
 
 export const tenantModules = pgTable("tenant_modules", {
@@ -1658,7 +1658,7 @@ export const tenantModules = pgTable("tenant_modules", {
 			foreignColumns: [tenants.id],
 			name: "tenant_modules_tenant_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("tenant_modules_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())` }),
+	pgPolicy("tenant_modules_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))` }),
 ]);
 
 export const locations = pgTable("locations", {
@@ -1676,7 +1676,7 @@ export const locations = pgTable("locations", {
 			foreignColumns: [tenants.id],
 			name: "locations_tenant_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("locations_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())` }),
+	pgPolicy("locations_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))` }),
 ]);
 
 export const sessionTenants = pgTable("session_tenants", {
@@ -1853,7 +1853,7 @@ export const tenantSettings = pgTable("tenant_settings", {
 			foreignColumns: [tenants.id],
 			name: "tenant_settings_tenant_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("tenant_settings_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())` }),
+	pgPolicy("tenant_settings_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))` }),
 ]);
 
 export const stockReconciliationLog = pgTable("stock_reconciliation_log", {
@@ -1879,7 +1879,7 @@ export const stockReconciliationLog = pgTable("stock_reconciliation_log", {
 			foreignColumns: [tenants.id],
 			name: "stock_reconciliation_log_tenant_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))`, withCheck: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))`  }),
 	check("stock_reconciliation_log_action_check", sql`action = ANY (ARRAY['movement'::text, 'layer_in'::text, 'layer_out'::text, 'negative_balance'::text, 'missing_balance'::text, 'product_stock_diff'::text])`),
 ]);
 

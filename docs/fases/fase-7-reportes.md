@@ -245,6 +245,18 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **Archivos:** función SQL; `queries/productProfitability.ts`; ruta y `pages/product-profitability.vue` (paginación en la tabla).
 - **Permiso:** `reports.costs`.
 - **Terminado cuando:** test de exactitud en verde con 5.000 productos y p95 < 1 s por página.
+- **Implementado (2026-12-11):**
+  - **SQL.** `report_product_profitability(...)` (migración `20261211131421`) mantiene el contrato de cada fila: compras, ventas netas (regla de T0), capital pendiente y estado.
+    - Filtra (búsqueda sin tildes, estado, activo, movimiento, categoría), ordena y pagina de 100 en 100.
+    - Los totales, las opciones de categoría y el resumen por categoría cubren todos los productos filtrados, no solo la página.
+  - **Ruta y página.** `layers/core/server/api/reports/product-profitability.get.ts` (`reports.costs`). La página deja de filtrar en el navegador: recarga al cambiar un filtro y muestra «Anterior / Siguiente». Se borraron la ruta vieja y `getProductProfitability`.
+  - **Peso.** La lista completa pesaba 3,9 MB; una página pesa 98 KB.
+  - **Hallazgo: RLS por fila.**
+    - **Problema.** Con el rol de la app, la política `tenant_guard` llamaba a `current_tenant()` y `can_access_tenant()` en cada fila. Con RLS activo, los reportes de T4 a T7 tardaban de 9 a 41 s, contra menos de 1 s sin RLS.
+    - **Arreglo.** La migración `20261211132935_rls_initplan` envuelve esas llamadas en `(select …)` en todas las políticas, como recomienda Supabase. La regla de acceso no cambia.
+    - **Resultado.** Los cuatro reportes tardan 0,2 a 0,5 s con el rol de la app. Los 17 tests de aislamiento pasan.
+    - **Para tablas nuevas.** Deben escribir su política en esa forma.
+  - **Medición HTTP, «Perf Uno»:** 0,2 a 0,4 s por página; antes, 8,6 s con error.
 
 #### F7-T8 — R4 Reporte ejecutivo
 - **Objetivo:** pasar los totales y series del reporte que usa la papelería a SQL con paridad en fechas, cantidades, costos y márgenes.

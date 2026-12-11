@@ -2,3 +2,4 @@
 export * from './queries/dashboard'
 export * from './queries/salesSummary'
 export * from './queries/financialSummary'
+export * from './queries/productProfitability'

@@ -110,6 +110,5 @@ export type ProductProfitabilityResult = {
 }
 
 export type ReportsRepository = {
-  getProductProfitability(query?: ProductProfitabilityQuery): Promise<ProductProfitabilityResult>
   getExecutiveProfitability(query?: ProductProfitabilityQuery): Promise<ExecutiveProfitabilityResult>
 }

@@ -29,3 +29,15 @@ export const periodRangeSchema = z.object({ period: z.string().trim().optional()
     return { code, ...LEGACY_PERIODS[code] }
   })
 export type PeriodRange = z.output<typeof periodRangeSchema>
+
+/** R3 (F7-T7): filters, sort and page of the product profitability table, on top of the period. */
+export const productProfitabilitySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['ganancia', 'capital_recuperado', 'perdida', 'sin_movimiento']).optional(),
+  active: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  movement: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  category: z.string().trim().max(200).optional(),
+  sort: z.enum(['balance-desc', 'balance-asc', 'pending-desc', 'sales-desc', 'purchases-desc', 'recovery-desc']).default('pending-desc'),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+  offset: z.coerce.number().int().min(0).default(0)
+}).and(periodRangeSchema)

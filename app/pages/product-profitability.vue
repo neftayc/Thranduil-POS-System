@@ -38,22 +38,6 @@ type ProductProfitabilityItem = {
   last_adjustment_at: string | null
 }
 
-type ProductProfitabilitySummary = {
-  total_products: number
-  with_sales: number
-  with_purchases: number
-  profitable: number
-  breakeven: number
-  loss: number
-  no_movement: number
-  purchases_total: number
-  sales_recorded_total: number
-  sales_from_adjustment_total: number
-  sales_total: number
-  balance_total: number
-  inventory_value_total: number
-}
-
 type CategoryProfitabilitySummary = {
   category: string
   total_products: number
@@ -111,13 +95,6 @@ const percentFormatter = new Intl.NumberFormat('es-PE', {
 const formatNumber = (value: number) => numberFormatter.format(Number(value || 0))
 const formatPercent = (value: number) => `${percentFormatter.format(Number(value || 0))}%`
 
-const normalizeText = (value: any) =>
-  String(value || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-
 const formatIsoDate = (value: string | null) => {
   if (!value) return ''
   const parts = value.split('-')
@@ -167,175 +144,29 @@ const statusClass = (status: ProductProfitabilityStatus) => {
   return 'bg-slate-100 text-slate-600 border-slate-200'
 }
 
-const UNCATEGORIZED_LABEL = 'Sin categoria'
+// F7-T7: the server filters, sorts and paginates; totals and categories cover every filtered product.
+const PAGE_SIZE = 100
+const offset = ref(0)
+const summary = ref<Record<string, number>>({})
+const categories = ref<{ label: string; count: number }[]>([])
+const categorySummary = ref<CategoryProfitabilitySummary[]>([])
+const num = (row: Record<string, any>) =>
+  Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'string' && k !== 'category' ? Number(v) : v]))
 
-const categoryKey = (value: string) =>
-  normalizeText(value)
-    .replace(/\s+/g, ' ')
-    .trim()
-
-const categoryLabel = (item: ProductProfitabilityItem) => {
-  const explicitCategory = String(item.category_name || '').trim()
-  if (explicitCategory) return explicitCategory
-  return UNCATEGORIZED_LABEL
-}
-
-const categoryFilterOptions = computed(() => {
-  const buckets = new Map<string, { key: string; label: string; count: number }>()
-  for (const item of rows.value) {
-    const label = categoryLabel(item)
-    const key = categoryKey(label)
-    const current = buckets.get(key) || { key, label, count: 0 }
-    current.count += 1
-    buckets.set(key, current)
-  }
-
-  return Array.from(buckets.values()).sort((a, b) => a.label.localeCompare(b.label, 'es'))
-})
-
-const filteredRows = computed(() => {
-  const term = normalizeText(search.value)
-  const output = rows.value.filter((item) => {
-    if (activeFilter.value === 'active' && !item.active) return false
-    if (activeFilter.value === 'inactive' && item.active) return false
-
-    const hasMovement = item.purchase_total > 0 || item.sales_total > 0
-    if (movementFilter.value === 'with-movement' && !hasMovement) return false
-    if (movementFilter.value === 'without-movement' && hasMovement) return false
-
-    if (statusFilter.value !== 'all' && item.status !== statusFilter.value) return false
-    if (categoryFilter.value !== 'all' && categoryFilter.value !== categoryKey(categoryLabel(item))) return false
-    if (!term) return true
-
-    const haystack = [item.name, item.sku, item.brand, item.unit, item.category_name, categoryLabel(item)]
-      .map((part) => normalizeText(part))
-      .join(' ')
-
-    return haystack.includes(term)
-  })
-
-  output.sort((a, b) => {
-    if (sortBy.value === 'balance-desc') return b.balance - a.balance
-    if (sortBy.value === 'balance-asc') return a.balance - b.balance
-    if (sortBy.value === 'sales-desc') return b.sales_total - a.sales_total
-    if (sortBy.value === 'purchases-desc') return b.purchase_total - a.purchase_total
-    if (sortBy.value === 'recovery-desc') return b.capital_recovered_pct - a.capital_recovered_pct
-    return b.capital_pending - a.capital_pending
-  })
-
-  return output
-})
-
-const categorySummaryRows = computed(() => {
-  const buckets = new Map<string, CategoryProfitabilitySummary>()
-
-  for (const item of filteredRows.value) {
-    const category = categoryLabel(item)
-    const key = categoryKey(category)
-    const current = buckets.get(key) || {
-      category,
-      total_products: 0,
-      purchases_total: 0,
-      sales_total: 0,
-      balance_total: 0,
-      inventory_value_total: 0,
-      capital_pending_total: 0,
-      profitable: 0,
-      breakeven: 0,
-      loss: 0,
-      no_movement: 0
-    }
-
-    current.total_products += 1
-    current.purchases_total += Number(item.purchase_total || 0)
-    current.sales_total += Number(item.sales_total || 0)
-    current.balance_total += Number(item.balance || 0)
-    current.inventory_value_total += Number(item.inventory_value || 0)
-    current.capital_pending_total += Number(item.capital_pending || 0)
-
-    if (item.status === 'ganancia') current.profitable += 1
-    else if (item.status === 'capital_recuperado') current.breakeven += 1
-    else if (item.status === 'perdida') current.loss += 1
-    else current.no_movement += 1
-
-    buckets.set(key, current)
-  }
-
-  return Array.from(buckets.values())
-    .map((row) => ({
-      ...row,
-      purchases_total: Number(row.purchases_total.toFixed(2)),
-      sales_total: Number(row.sales_total.toFixed(2)),
-      balance_total: Number(row.balance_total.toFixed(2)),
-      inventory_value_total: Number(row.inventory_value_total.toFixed(2)),
-      capital_pending_total: Number(row.capital_pending_total.toFixed(2))
-    }))
-    .sort((a, b) => {
-      if (b.balance_total !== a.balance_total) return b.balance_total - a.balance_total
-      if (b.sales_total !== a.sales_total) return b.sales_total - a.sales_total
-      return a.category.localeCompare(b.category, 'es')
-    })
-})
-
-const uncategorizedCount = computed(() => {
-  return filteredRows.value.filter((item) => !String(item.category_name || '').trim()).length
-})
-
-const filteredSummary = computed(() => {
-  return filteredRows.value.reduce(
-    (acc, item) => {
-      acc.total_products += 1
-      if (item.purchase_total > 0) acc.with_purchases += 1
-      if (item.sales_total > 0) acc.with_sales += 1
-      if (item.status === 'ganancia') acc.profitable += 1
-      else if (item.status === 'capital_recuperado') acc.breakeven += 1
-      else if (item.status === 'perdida') acc.loss += 1
-      else acc.no_movement += 1
-
-      acc.purchases_total += item.purchase_total
-      acc.sales_recorded_total += item.sales_recorded_total
-      acc.sales_from_adjustment_total += item.sales_from_adjustment_total
-      acc.sales_total += item.sales_total
-      acc.balance_total += item.balance
-      acc.inventory_value_total += item.inventory_value
-      return acc
-    },
-    {
-      total_products: 0,
-      with_sales: 0,
-      with_purchases: 0,
-      profitable: 0,
-      breakeven: 0,
-      loss: 0,
-      no_movement: 0,
-      purchases_total: 0,
-      sales_recorded_total: 0,
-      sales_from_adjustment_total: 0,
-      sales_total: 0,
-      balance_total: 0,
-      inventory_value_total: 0
-    }
-  )
-})
-
-const adjustmentSummary = computed(() => {
-  return filteredRows.value.reduce(
-    (acc, item) => {
-      const qty = Number(item.sales_from_adjustment_qty || 0)
-      if (qty > 0) {
-        acc.adjusted_products += 1
-      }
-      acc.adjusted_qty += qty
-      acc.adjusted_cost += qty * Number(item.avg_cost || 0)
-      return acc
-    },
-    {
-      adjusted_products: 0,
-      adjusted_qty: 0,
-      adjusted_cost: 0
-    }
-  )
-})
+const categoryFilterOptions = computed(() => categories.value.map((c) => ({ key: c.label, ...c })))
+const filteredRows = computed(() => rows.value)
+const categorySummaryRows = computed(() => categorySummary.value)
+const uncategorizedCount = computed(() => summary.value.uncategorized || 0)
+const SUMMARY_KEYS = ['total_products', 'with_sales', 'with_purchases', 'profitable', 'breakeven', 'loss', 'no_movement',
+  'purchases_total', 'sales_recorded_total', 'sales_from_adjustment_total', 'sales_total', 'balance_total', 'inventory_value_total'] as const
+const filteredSummary = computed(() =>
+  Object.fromEntries(SUMMARY_KEYS.map((k) => [k, summary.value[k] || 0])) as Record<(typeof SUMMARY_KEYS)[number], number>)
+const adjustmentSummary = computed(() => ({
+  adjusted_products: summary.value.adjusted_products || 0,
+  adjusted_qty: summary.value.adjusted_qty || 0,
+  adjusted_cost: summary.value.adjusted_cost || 0
+}))
+const totalFiltered = computed(() => summary.value.total_products || 0)
 
 const resetFilters = () => {
   search.value = ''
@@ -357,13 +188,22 @@ const loadData = async () => {
       period_start: string
       period_end: string | null
       adjustments_counted_as_sales: boolean
-      summary: ProductProfitabilitySummary
+      summary: Record<string, string | number>
       items: ProductProfitabilityItem[]
+      categories: { label: string; count: number }[]
+      category_summary: Record<string, any>[]
     }>('/api/reports/product-profitability', {
-      query:
-        selectedPeriod.value === 'auto'
-          ? undefined
-          : { period: selectedPeriod.value }
+      query: {
+        period: selectedPeriod.value === 'auto' ? undefined : selectedPeriod.value,
+        search: search.value.trim() || undefined,
+        status: statusFilter.value === 'all' ? undefined : statusFilter.value,
+        active: activeFilter.value === 'all' ? undefined : String(activeFilter.value === 'active'),
+        movement: movementFilter.value === 'all' ? undefined : String(movementFilter.value === 'with-movement'),
+        category: categoryFilter.value === 'all' ? undefined : categoryFilter.value,
+        sort: sortBy.value,
+        limit: PAGE_SIZE,
+        offset: offset.value
+      }
     })
 
     generatedAt.value = data.generated_at || null
@@ -371,13 +211,27 @@ const loadData = async () => {
     reportPeriodStart.value = data.period_start || null
     reportPeriodEnd.value = data.period_end || null
     adjustmentsCountedAsSales.value = data.adjustments_counted_as_sales === true
-    rows.value = data.items || []
+    rows.value = (data.items || []).map((item) => num(item) as ProductProfitabilityItem)
+    summary.value = num(data.summary) as Record<string, number>
+    categories.value = data.categories || []
+    categorySummary.value = (data.category_summary || []).map((row) => num(row) as CategoryProfitabilitySummary)
   } catch (err: any) {
     message.value = err?.data?.statusMessage || err?.message || 'No se pudo cargar el reporte.'
   } finally {
     loading.value = false
   }
 }
+
+const goToPage = (next: number) => {
+  offset.value = Math.max(0, next)
+  void loadData()
+}
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch([statusFilter, activeFilter, movementFilter, categoryFilter, sortBy], () => goToPage(0))
+watch(search, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => goToPage(0), 300)
+})
 
 onMounted(loadData)
 </script>
@@ -411,7 +265,7 @@ onMounted(loadData)
               v-model="selectedPeriod"
               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
               :disabled="loading"
-              @change="loadData"
+              @change="goToPage(0)"
             >
               <option value="auto">Periodo actual (automatico)</option>
               <option value="recovery_2025_to_2026_03_08">Recuperacion: 01/01/2025 - 08/03/2026</option>
@@ -697,7 +551,7 @@ onMounted(loadData)
                   SKU: {{ item.sku || "Sin SKU" }} · {{ item.brand || "Sin marca" }}
                 </p>
                 <p class="mt-1 text-xs font-medium text-slate-500">
-                  Categoria: {{ categoryLabel(item) }}
+                  Categoria: {{ item.category_name || 'Sin categoria' }}
                 </p>
                 <p class="mt-1 text-xs text-slate-400">
                   Ult. compra: {{ item.last_purchase_at ? new Date(item.last_purchase_at).toLocaleDateString("es-PE") : "-" }}
@@ -785,6 +639,16 @@ onMounted(loadData)
             </tr>
           </tbody>
         </table>
+      </div>
+      <div class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+        <span>
+          {{ formatNumber(totalFiltered ? offset + 1 : 0) }}–{{ formatNumber(Math.min(offset + PAGE_SIZE, totalFiltered)) }}
+          de {{ formatNumber(totalFiltered) }} productos
+        </span>
+        <div class="flex gap-2">
+          <button class="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="loading || offset === 0" @click="goToPage(offset - PAGE_SIZE)">Anterior</button>
+          <button class="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="loading || offset + PAGE_SIZE >= totalFiltered" @click="goToPage(offset + PAGE_SIZE)">Siguiente</button>
+        </div>
       </div>
     </section>
   </div>

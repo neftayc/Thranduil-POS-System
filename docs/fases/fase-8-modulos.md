@@ -218,6 +218,7 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | Heredado del cierre de F7: (1) el catálogo del agente (`supabaseAgentCatalog.ts`) lee productos, clientes y métodos de pago de todos los negocios con el cliente admin y debe pasar a uno por negocio; (2) las rutas con cliente de usuario (productos, clientes, proveedores, cotizaciones, combos, útiles) deben pasar a Drizzle para poder retirar los privilegios de `authenticated`. Detalle en el [anexo de F7](anexos/fase-7-acceso-directo.md). |
 | 2026-11-18 | Se alinearon la composición de módulos, las dependencias de búsqueda e IA y el alcance de kits y cotizaciones con D50, D54, D63 y D67. |
 | 2026-11-18 | Consolidación: **F8-T8 (módulo `quotes`) sale de esta fase** por D63; la papelería no depende de `quotes` y conserva su impresión de cotización actual. Kits según D50. Agente: `agent_credentials` y moneda desde `tenant_settings` (D54). La lectura de listas por foto se reimplementa aquí (D49). |
 | 2026-11-18 | Documento inicial (antes de implementar). |

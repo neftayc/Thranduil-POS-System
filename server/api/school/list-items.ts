@@ -1,12 +1,14 @@
 import { defineEventHandler, getQuery, readBody, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
-import { requireSessionOrRoleForWrite } from '../../utils/auth'
+import { requireSessionOrRoleForWrite, requireTenantId } from '../../utils/auth'
 
 const SCHOOL_EDIT_ROLES = ['owner', 'manager'] as const
 
 export default defineEventHandler(async (event) => {
   // S1: session for reads; owner or manager for writes (products.edit, §10.1). Checked before the admin client.
   await requireSessionOrRoleForWrite(event, SCHOOL_EDIT_ROLES)
+  // F7-T12: the admin client sees every business, so each query names the session's business.
+  const tenantId = await requireTenantId(event)
   const supabase = getSupabaseAdminClient()
   const method = event.method
 
@@ -24,11 +26,11 @@ export default defineEventHandler(async (event) => {
       sort_order: Number(body.sort_order) || 0
     }
     if (body.id) {
-      const { data, error } = await supabase.from('school_list_items').update(payload).eq('id', body.id).select().single()
+      const { data, error } = await supabase.from('school_list_items').update(payload).eq('tenant_id', tenantId).eq('id', body.id).select().single()
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })
       return data
     } else {
-      const { data, error } = await supabase.from('school_list_items').insert(payload).select().single()
+      const { data, error } = await supabase.from('school_list_items').insert({ ...payload, tenant_id: tenantId }).select().single()
       if (error) throw createError({ statusCode: 500, statusMessage: error.message })
       return data
     }
@@ -38,7 +40,7 @@ export default defineEventHandler(async (event) => {
   if (method === 'DELETE') {
     const query = getQuery(event)
     if (!query.id) throw createError({ statusCode: 400, statusMessage: 'id requerido' })
-    const { error } = await supabase.from('school_list_items').delete().eq('id', query.id)
+    const { error } = await supabase.from('school_list_items').delete().eq('tenant_id', tenantId).eq('id', query.id)
     if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     return { success: true }
   }

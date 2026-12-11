@@ -1,7 +1,7 @@
 import { getQuery, createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
 import { defineApiHandler } from '../../../layers/core/server/shared/http/defineApiHandler'
-import { priceSchoolItems } from '../../utils/schoolPricing'
+import { pickDefaultBrand, priceSchoolItems } from '../../utils/schoolPricing'
 
 type VariantType = 'default' | 'economic' | 'premium'
 const MISSING_ITEMS_TOLERANCE_PCT = 0.2
@@ -59,7 +59,7 @@ export default defineApiHandler({ permission: 'products.view' }, async (ctx) => 
     const qty_needed = item.qty || 1
 
     // Determine the products for each variant
-    const defaultBrand = item.brands?.find((b: any) => b.is_default) || item.brands?.[0]
+    const defaultBrand = pickDefaultBrand<any>(item.brands)
     
     // Find min and max priced brands
     let minPriceBrand = defaultBrand

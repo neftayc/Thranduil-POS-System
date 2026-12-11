@@ -6,18 +6,20 @@ const stats = reactive({
   activeProducts: 0,
   lowStock: 0,
   stockUnits: 0,
-  stockValue: 0,
+  stockValue: 0 as number | null,
   potentialRevenue: 0,
-  purchasesTotal: 0,
+  purchasesTotal: 0 as number | null,
   purchasesCount: 0,
   salesTotal: 0,
   salesCount: 0,
-  cogsTotal: 0,
-  grossProfit: 0,
-  netBalance: 0,
+  cogsTotal: 0 as number | null,
+  grossProfit: 0 as number | null,
+  netBalance: 0 as number | null,
   marginPct: 0,
   avgTicket: 0
 })
+/** Money, or a dash when the role cannot see costs. */
+const money = (value: number | null) => (value === null ? '—' : formatMoney(value))
 
 const lowStockItems = ref<any[]>([])
 
@@ -31,13 +33,13 @@ const formatUnits = (value: number) => numberFormatter.format(Number(value || 0)
 const criticalStockItems = computed(() => lowStockItems.value.slice(0, 6))
 
 const coverageRatio = computed(() => {
-  if (stats.stockValue <= 0) return 0
+  if (!stats.stockValue || stats.stockValue <= 0) return 0
   return stats.potentialRevenue / stats.stockValue
 })
 
 const balanceStatus = computed(() => {
-  if (stats.netBalance > 0) return { label: 'Flujo positivo', tone: 'text-emerald-500' }
-  if (stats.netBalance < 0) return { label: 'Flujo en ajuste', tone: 'text-rose-500' }
+  if ((stats.netBalance ?? 0) > 0) return { label: 'Flujo positivo', tone: 'text-emerald-500' }
+  if ((stats.netBalance ?? 0) < 0) return { label: 'Flujo en ajuste', tone: 'text-rose-500' }
   return { label: 'Flujo estable', tone: 'text-slate-500' }
 })
 
@@ -52,65 +54,23 @@ const loadStats = async () => {
   errorMessage.value = ''
 
   try {
-    const data = await $fetch<{
-      products: any[]
-      purchases: any[]
-      sales: any[]
-      saleMovements: any[]
-    }>('/api/dashboard/stats')
-
-    const products = data.products || []
-    const activeProducts = products.filter((item: any) => item.active !== false)
-
-    const lowStock = activeProducts
-      .filter((item: any) => Number(item.stock_on_hand || 0) <= Number(item.min_stock || 0))
-      .sort((a: any, b: any) => Number(a.stock_on_hand || 0) - Number(b.stock_on_hand || 0))
-
-    stats.activeProducts = activeProducts.length
-    stats.lowStock = lowStock.length
-    lowStockItems.value = lowStock
-
-    stats.stockUnits = activeProducts.reduce(
-      (sum: number, item: any) => sum + Number(item.stock_on_hand || 0),
-      0
-    )
-
-    stats.stockValue = activeProducts.reduce(
-      (sum: number, item: any) =>
-        sum + Number(item.stock_on_hand || 0) * Number(item.avg_cost || 0),
-      0
-    )
-
-    stats.potentialRevenue = activeProducts.reduce(
-      (sum: number, item: any) =>
-        sum + Number(item.stock_on_hand || 0) * Number(item.sale_price || 0),
-      0
-    )
-
-    const purchases = data.purchases || []
-    stats.purchasesCount = purchases.length
-    stats.purchasesTotal = purchases.reduce(
-      (sum: number, row: any) => sum + Number(row.total_cost || 0),
-      0
-    )
-
-    const sales = data.sales || []
-    stats.salesCount = sales.length
-    stats.salesTotal = sales.reduce(
-      (sum: number, row: any) => sum + Number(row.total || 0),
-      0
-    )
-
-    const movements = data.saleMovements || []
-    stats.cogsTotal = movements.reduce(
-      (sum: number, row: any) =>
-        sum + Math.abs(Number(row.qty || 0)) * Number(row.cost_unit || 0),
-      0
-    )
-
-    stats.grossProfit = stats.salesTotal - stats.cogsTotal
-    stats.netBalance = stats.salesTotal - stats.purchasesTotal
-    stats.marginPct = stats.salesTotal > 0 ? (stats.grossProfit / stats.salesTotal) * 100 : 0
+    // F7-T4: the server computes every total in SQL; cost fields come as null without reports.costs.
+    const data = await $fetch<Record<string, any>>('/api/dashboard/stats')
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+    lowStockItems.value = data.lowStockItems || []
+    stats.activeProducts = data.activeProducts
+    stats.lowStock = data.lowStock
+    stats.stockUnits = Number(data.stockUnits)
+    stats.stockValue = num(data.stockValue)
+    stats.potentialRevenue = Number(data.potentialRevenue)
+    stats.purchasesCount = data.purchasesCount
+    stats.purchasesTotal = num(data.purchasesTotal)
+    stats.salesCount = data.salesCount
+    stats.salesTotal = Number(data.salesNet)
+    stats.cogsTotal = num(data.costOfSales)
+    stats.grossProfit = stats.cogsTotal === null ? null : stats.salesTotal - stats.cogsTotal
+    stats.netBalance = stats.purchasesTotal === null ? null : stats.salesTotal - stats.purchasesTotal
+    stats.marginPct = stats.grossProfit !== null && stats.salesTotal > 0 ? (stats.grossProfit / stats.salesTotal) * 100 : 0
     stats.avgTicket = stats.salesCount > 0 ? stats.salesTotal / stats.salesCount : 0
   } catch (err: any) {
     errorMessage.value = err?.message || 'No se pudo cargar el dashboard.'
@@ -137,7 +97,7 @@ onMounted(loadStats)
           </span>
         </div>
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Ingresos totales</p>
-        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatMoney(stats.salesTotal) }}</h3>
+        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : money(stats.salesTotal) }}</h3>
       </article>
 
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
@@ -199,13 +159,13 @@ onMounted(loadStats)
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <div class="rounded-xl border border-gray-100 bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Utilidad bruta</p>
-            <p class="mt-2 text-2xl font-bold" :class="stats.grossProfit < 0 ? 'text-rose-500' : 'text-slate-800'">
-              {{ loading ? '...' : formatMoney(stats.grossProfit) }}
+            <p class="mt-2 text-2xl font-bold" :class="(stats.grossProfit ?? 0) < 0 ? 'text-rose-500' : 'text-slate-800'">
+              {{ loading ? '...' : money(stats.grossProfit) }}
             </p>
           </div>
           <div class="rounded-xl border border-gray-100 bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Ticket promedio</p>
-            <p class="mt-2 text-2xl font-bold text-slate-800">{{ loading ? '...' : formatMoney(stats.avgTicket) }}</p>
+            <p class="mt-2 text-2xl font-bold text-slate-800">{{ loading ? '...' : money(stats.avgTicket) }}</p>
           </div>
           <div class="rounded-xl border border-gray-100 bg-slate-50 p-4 sm:col-span-2 xl:col-span-1">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Cobertura de stock</p>
@@ -213,16 +173,16 @@ onMounted(loadStats)
           </div>
           <div class="rounded-xl border border-gray-100 bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Inventario a costo</p>
-            <p class="mt-2 text-xl font-bold text-slate-800">{{ loading ? '...' : formatMoney(stats.stockValue) }}</p>
+            <p class="mt-2 text-xl font-bold text-slate-800">{{ loading ? '...' : money(stats.stockValue) }}</p>
           </div>
           <div class="rounded-xl border border-gray-100 bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Potencial de venta</p>
-            <p class="mt-2 text-xl font-bold text-indigo-600">{{ loading ? '...' : formatMoney(stats.potentialRevenue) }}</p>
+            <p class="mt-2 text-xl font-bold text-indigo-600">{{ loading ? '...' : money(stats.potentialRevenue) }}</p>
           </div>
           <div class="rounded-xl border border-gray-100 bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Balance neto</p>
-            <p class="mt-2 text-xl font-bold" :class="stats.netBalance < 0 ? 'text-rose-500' : 'text-emerald-600'">
-              {{ loading ? '...' : formatMoney(stats.netBalance) }}
+            <p class="mt-2 text-xl font-bold" :class="(stats.netBalance ?? 0) < 0 ? 'text-rose-500' : 'text-emerald-600'">
+              {{ loading ? '...' : money(stats.netBalance) }}
             </p>
           </div>
         </div>
@@ -289,7 +249,7 @@ onMounted(loadStats)
           </tr>
           <tr>
             <td class="font-bold text-slate-700">Compras acumuladas</td>
-            <td class="font-bold text-slate-800">{{ loading ? '...' : formatMoney(stats.purchasesTotal) }}</td>
+            <td class="font-bold text-slate-800">{{ loading ? '...' : money(stats.purchasesTotal) }}</td>
             <td>{{ loading ? '...' : `${stats.purchasesCount} registros` }}</td>
             <td><span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-600">Monitoreo</span></td>
           </tr>

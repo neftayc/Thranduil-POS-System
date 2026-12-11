@@ -1,4 +1,4 @@
-// F0-T6 (S4): owner-only reports and the restock reports are authorized on the server.
+// F0-T6 (S4): owner-only reports and the restock reports are authorized on the server (routes moved to layers/ in F7).
 // SUPABASE_URL is unset, so a request that passes authorization fails later (500 «Falta SUPABASE_URL» or a 400
 // from query validation); what matters is that 401/403 only happen where they should.
 import { test } from 'vitest'
@@ -48,7 +48,7 @@ const CASES = {
 
 for (const [file, roles] of Object.entries(CASES)) {
   test(`${file}: solo ${roles.join(' y ')}`, async () => {
-    const handler = (await import(`../server/api/reports/${file}`)).default
+    const handler = (await import(`../layers/core/server/api/reports/${file}`)).default
     assert.equal(await status(handler, null), 401, 'sin sesión')
     for (const [token, role] of Object.entries(ROLES)) {
       const s = await status(handler, token)

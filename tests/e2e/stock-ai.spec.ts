@@ -1,7 +1,7 @@
 // F9-T9: characterization of the supplier quotes (money) before splitting pages/stock-ai.vue and components/stock-ai.
 // Runs on the E2E baseline (`pnpm e2e`) or on an already seeded local database:
 //   E2E_SKIP_SEED=1 E2E_PORT=3000 E2E_EMAIL_DOMAIN=seed.test E2E_LOGIN_PASSWORD=... pnpm exec playwright test stock-ai
-// The quote it creates and the presentation it adds are removed at the end.
+// The quote it creates, the presentation it adds and the products it may seed are removed at the end.
 import { expect, test, type Page } from '@playwright/test'
 
 import { db, signIn } from './helpers'
@@ -11,13 +11,36 @@ test.describe.configure({ mode: 'serial' })
 const note = `E2E-Q-${Date.now().toString(36).toUpperCase()}`
 let quoteId: string | null = null
 let addedConversion: string | null = null
+const seededProducts: string[] = []
+const tenant_id = '00000000-0000-0000-0000-000000000001'
 
 type Recommendation = { product_id: string; name: string; category: string; unit: string }
 
 test.afterAll(async () => {
   if (quoteId) await db.from('supplier_quotes').delete().eq('id', quoteId)
   if (addedConversion) await db.from('product_unit_conversions').delete().eq('id', addedConversion)
+  if (seededProducts.length) await db.from('products').delete().in('id', seededProducts)
 })
+
+// The fresh E2E baseline has no category with two products below the minimum: seed two out-of-stock ones
+// (no purchases, so their cost is the balance average cost), as the baseline does with its own products.
+const seedRestockCategory = async () => {
+  const tag = Date.now().toString(36).toUpperCase()
+  const category = `Reposicion E2E ${tag}`
+  for (const [suffix, price, cost] of [['A', 4, 2.5], ['B', 2, 1.2]] as const) {
+    const { data, error } = await db.from('products').insert({
+      tenant_id, sku: `E2E-R${suffix}-${tag}`, name: `Reposicion E2E ${suffix} ${tag}`, unit: 'unidad',
+      product_type: category, brand: 'E2E', sale_price: price, min_stock: 5
+    }).select('id').single()
+    if (error) throw error
+    seededProducts.push(data.id)
+    const balance = await db.from('inventory_balances').insert({ tenant_id, product_id: data.id, min_stock: 5, avg_cost: cost })
+    if (balance.error) throw balance.error
+    const prices = await db.from('product_prices').insert({ tenant_id, product_id: data.id, regular_price: price, sale_price: price })
+    if (prices.error) throw prices.error
+  }
+  return category
+}
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 
@@ -46,13 +69,21 @@ const expectConsistentTotals = (quote: Awaited<ReturnType<typeof quoteRows>>[num
   expect(Number(quote.total_cost)).toBe(round2(items.reduce((sum, item) => sum + Number(item.line_total), 0)))
 }
 
-const pickCategory = async (page: Page) => {
+const restockByCategory = async (page: Page) => {
   const response = await page.request.get('/api/reports/school-restock', { params: { min_required_units: 12, limit: 5000 } })
   expect(response.ok()).toBe(true)
   const { recommendations } = (await response.json()) as { recommendations: Recommendation[] }
   const byCategory = new Map<string, Recommendation[]>()
   for (const item of recommendations) byCategory.set(item.category, [...(byCategory.get(item.category) || []), item])
-  const [category, items] = [...byCategory.entries()].sort((a, b) => b[1].length - a[1].length)[0]!
+  return byCategory
+}
+
+const pickCategory = async (page: Page) => {
+  let [category, items] = [...(await restockByCategory(page)).entries()].sort((a, b) => b[1].length - a[1].length)[0] ?? ['', []]
+  if (items.length < 2) {
+    category = await seedRestockCategory()
+    items = (await restockByCategory(page)).get(category) ?? []
+  }
   expect(items.length).toBeGreaterThanOrEqual(2)
   return { category, first: items[0]!, second: items[1]! }
 }
@@ -63,7 +94,7 @@ test('cotización: guardar desde la alerta, cambiar unidad y cantidad, y reempla
 
   // A 12-unit box for the first product, to cover the presentation rounding.
   const { data: added, error: addError } = await db.from('product_unit_conversions')
-    .insert({ tenant_id: '00000000-0000-0000-0000-000000000001', product_id: first.product_id, unit_name: 'caja', factor_to_base: 12 })
+    .insert({ tenant_id, product_id: first.product_id, unit_name: 'caja', factor_to_base: 12 })
     .select('id').single()
   if (addError) throw addError
   addedConversion = added.id

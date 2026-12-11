@@ -1,7 +1,7 @@
 import { createError } from 'h3'
 import { getSupabaseAdminClient } from '../../utils/supabase'
 import { defineApiHandler } from '../../../layers/core/server/shared/http/defineApiHandler'
-import { priceSchoolItems } from '../../utils/schoolPricing'
+import { pickDefaultBrand, priceSchoolItems } from '../../utils/schoolPricing'
 
 const MISSING_ITEMS_TOLERANCE_PCT = 0.2
 
@@ -33,7 +33,7 @@ export default defineApiHandler({ permission: 'products.view' }, async (ctx) => 
       items:school_list_items(
         id, item_description, qty,
         brands:school_list_item_brands(
-          is_default,
+          id, is_default,
           product:products(id, name, sale_price)
         )
       )
@@ -55,7 +55,7 @@ export default defineApiHandler({ permission: 'products.view' }, async (ctx) => 
 
     list.items?.forEach((item: any) => {
       // Find default brand or first available
-      const defaultBrand = item.brands?.find((b: any) => b.is_default) || item.brands?.[0]
+      const defaultBrand = pickDefaultBrand<any>(item.brands)
       const product = defaultBrand?.product
 
       // Price ranges calculation using all available brands for the item

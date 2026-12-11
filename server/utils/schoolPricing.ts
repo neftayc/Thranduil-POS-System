@@ -24,3 +24,10 @@ export const priceSchoolItems = async ({ uow, tenantId }: Pick<ApiHandlerContext
   const prices = await price(targets).catch(() => Promise.all(targets.map((t) => price([t]).then(([r]) => r, () => null))))
   targets.forEach((t, i) => { const r = prices[i]; if (r) t.product.sale_price = Number(r.priceUom) })
 }
+
+/**
+ * F7-T10: the one brand rule of the school reports: the brand marked as default or, without one, the lowest id
+ * (the database returns the brands in no guaranteed order).
+ */
+export const pickDefaultBrand = <T extends { id?: string; is_default?: boolean | null }>(brands?: T[] | null): T | undefined =>
+  brands?.find((b) => b.is_default) ?? [...(brands ?? [])].sort((a, b) => String(a.id).localeCompare(String(b.id)))[0]

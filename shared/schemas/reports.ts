@@ -48,3 +48,9 @@ export const salesRestockSchema = z.object({
   include_adjust_out_as_sales: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
   limit: z.coerce.number().int().min(10).max(20000).default(5000)
 })
+
+/** R6 (F7-T10): school restock against a global minimum of units per product. */
+export const schoolRestockSchema = z.object({
+  min_required_units: z.coerce.number().int().min(1).max(5000).default(12),
+  limit: z.coerce.number().int().min(10).max(20000).default(5000)
+})

@@ -299,6 +299,16 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **Archivos:** funciones SQL; handlers de `api/reports/school-restock`, `api/school/stock-analysis`, `api/school/all-lists-stock`; páginas `stock-ai.vue` y `utiles.vue` (solo la fuente).
 - **Permiso:** mantener la restricción de reposición escolar de F0 (`purchases.register`) y el acceso de lectura de listas según su contrato. F8 registra los permisos del módulo.
 - **Terminado cuando:** con 5.000 productos los resultados no se truncan y p95 < 1 s.
+- **Implementado (2026-12-11):**
+  - **R6.** `report_school_restock(p_min_units, p_limit)` (migración `20261211135457`) mantiene la regla actual: productos activos con stock disponible (saldo − reservas) bajo un mínimo global, la cantidad para llegar a él y el costo de la última compra.
+    - La ruta vieja usaba el cliente admin sin filtrar por negocio y se cortaba en las primeras 1.000 filas; la nueva corre con RLS (`purchases.register`) sobre todos los productos.
+    - La función devuelve solo los campos que usa `stock-ai.vue`.
+    - La ruta pasó de 238 líneas a 8.
+  - **R7.** `all-lists-stock` y `stock-analysis` ya filtraban por negocio y dependen de la resolución de precios en TypeScript (`priceSchoolItems`), así que no pasan a SQL.
+    - Las dos copias de la regla de marca pasan a una sola, `pickDefaultBrand` en `server/utils/schoolPricing.ts`: la marca por defecto o, si no hay, la de menor id. Antes era «la primera», en un orden que la base no garantiza.
+    - `schoolList.ts`, la tercera copia del plan, ya no existe.
+  - **Sin test nuevo.** Ni R6 ni R7 mueven dinero ni stock.
+  - **Medición HTTP, «Perf Uno»:** R6 con mínimo 200 (5.000 productos) tarda 0,5 s; con mínimo 12, 0,14 s. Antes: 4,7 s y truncado.
 
 #### F7-T11 — R10 Cierre de caja (si falta)
 - **SQL:** `report_cash_session(p_session_id uuid)` → apertura, ventas por método de pago, devoluciones, retiros e ingresos de efectivo, esperado contra contado, diferencia.

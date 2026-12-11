@@ -515,7 +515,7 @@ La Fase 9 puede avanzar en paralelo desde la Fase 1, pantalla por pantalla, conf
 | 3 | Registrar y comprobar `pnpm db:backup` antes de aplicar migraciones a la base real. | Publicación de migraciones |
 | 4 | ~~Validar la matriz de permisos~~ — validada el 2026-11-18 | — |
 | 5 | Desactivar el webhook de WhatsApp en Meta (D17). | Publicación de F0-T2 |
-| 6 | Definir quién da la validación final del benchmark del selector `llm` (D19) | Fase 8 |
+| 6 | ~~Definir quién da la validación final del benchmark del selector `llm` (D19)~~ — resuelto el 2026-12-11: basta con que el benchmark pase con el mismo resultado que antes de borrar `legacy`; no requiere aprobación manual del dueño | — |
 | 7 | Crear el proyecto Supabase de staging y su entorno en Vercel (D43) | Fase 2 |
 | 8 | Verificar el plan comercial de Vercel para la primera tienda y la restauración con PITR para el segundo negocio (D44). | Operación comercial / alta del segundo negocio |
 

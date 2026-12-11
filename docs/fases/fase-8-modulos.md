@@ -58,7 +58,7 @@
   - **Dependencia del núcleo hacia `server/`:** solo `layers/core/server/middleware/guard.ts` importa `server/utils/auth.ts`, la autenticación que F8-T3 consolida. El núcleo no importa ningún módulo de esta fase.
   - **Heredado de F7:** el catálogo del agente lee todos los negocios. Las rutas con cliente de usuario deben pasar a Drizzle antes de retirar los privilegios de `authenticated` ([anexo](anexos/fase-7-acceso-directo.md)).
   - **Benchmark del selector:** existe `scripts/selector-benchmark.mjs`.
-  - **Pendiente del dueño:** decidir quién da la validación final del benchmark (pendiente #6 de la arquitectura). Sin ella no se puede borrar el modo `legacy` (F8-T6).
+  - **Decisión del dueño (2026-12-11), pendiente #6:** basta con que el benchmark del selector `llm` pase con el mismo resultado; F8-T6 puede borrar `legacy` sin aprobación manual.
   - **Falta:** los pasos 2 y 3, es decir, el contrato del planificador de kits (D50) y las credenciales por negocio (D54).
 
 ### F8-T1 — Infraestructura de módulos

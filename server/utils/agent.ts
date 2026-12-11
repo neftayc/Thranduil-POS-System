@@ -4,7 +4,7 @@ import { createError, getHeader, getRequestURL, setHeader, type H3Event } from '
 import { makeSalesAgent } from '../modules/agent/app/salesAgent'
 import { makeDraftValidator } from '../modules/agent/app/validateDraft'
 import { makeHybridDraftBuilder } from '../modules/agent/app/draftBuilder'
-import { makeAgentQuote } from '../modules/agent/infra/agentQuote'
+import { makeAgentQuote, makeFallbackTenant } from '../modules/agent/infra/agentQuote'
 import { makeSealer, makeSellerSessions, SellerRejectedError, type ActiveSeller, type SellerSessions } from '../modules/agent/app/sellerSessions'
 import { makeFileAgentStore } from '../modules/agent/infra/fileAgentStore'
 import { makeFileSellerSessionStore } from '../modules/agent/infra/fileSellerSessionStore'
@@ -13,9 +13,8 @@ import { makeOpenAIProductSelector } from '../modules/agent/infra/openaiProductS
 import { reservedFromOperations } from '../modules/agent/app/reservations'
 import { embeddingModelName, makeOpenAIEmbedder } from '../modules/agent/infra/openaiEmbeddings'
 import { makeSupabaseAgentCatalog, searchAutoindexIntervalMs } from '../modules/agent/infra/supabaseAgentCatalog'
-import { makeSupabaseSaleExecutor } from '../modules/agent/infra/supabaseSaleExecutor'
+import { makeDomainSaleExecutor } from '../modules/agent/infra/domainSaleExecutor'
 import { makeSupabaseSellerAuth } from '../modules/agent/infra/supabaseSellerAuth'
-import { getSupabaseUserClient } from './supabase'
 import { SaleNotCommittedError } from '../modules/agent/contracts'
 import { memoizeByKey, resolveAgentModes, resolveSelectorMode } from '../modules/agent/app/runtimeModes'
 import { makeConsolidatedRegistrar } from '../modules/agent/app/registrar'
@@ -118,7 +117,7 @@ export const getAgentHandler = (event: H3Event, seller: ActiveSeller) => {
     // Second barrier: in dry-run the executor cannot reach create_sale even if called.
     execute: dryRun
       ? async () => { throw new SaleNotCommittedError('Modo de solo validación (POS_AGENT_DRY_RUN): no se registran ventas.') }
-      : makeSupabaseSaleExecutor(seller.authorize, (token, args) => getSupabaseUserClient(token).rpc('create_sale', args) as any),
+      : makeDomainSaleExecutor({ user: { id: seller.user_id, role: seller.role }, authorize: seller.authorize, tenantId: makeFallbackTenant() }),
     dryRun,
     stockLevels: ids => catalog.stockLevels(ids),
     reviewTtlMs: Number(config.posAgentReviewTtlHours || 48) * 60 * 60 * 1000

@@ -1,4 +1,4 @@
-// F0-T9 (S12): restricted write routes require owner or manager (§10.1); sales/hold stays open to any seller.
+// F0-T9 (S12): restricted write routes require owner or manager (§10.1).
 // SUPABASE_URL is unset: a request that passes authorization fails later (500/400), never with 401/403.
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -62,10 +62,3 @@ for (const [file, method] of Object.entries(RESTRICTED)) {
     }
   })
 }
-
-test('sales/hold: cualquier vendedor pasa la ruta (la RPC autoriza el precio manual)', async () => {
-  const handler = (await import('../server/api/sales/hold.post.ts')).default
-  assert.equal(await status(handler, 'POST', null), 401)
-  const s = await status(handler, 'POST', 'tok-cashier')
-  assert.ok(s !== 401 && s !== 403, `cajero debe pasar la ruta (status ${s})`)
-})

@@ -22,7 +22,6 @@ type HeldSale = {
   id: string;
   name: string;
   order_code: string | null;
-  source: "db" | "local";
   created_at: string;
   updated_at: string;
   customer_id: string | null;
@@ -70,8 +69,6 @@ const selectedHeldSaleId = ref<string | null>(null);
 const checkoutPaymentMethod = ref("efectivo");
 const checkoutMessage = ref("");
 const checkoutLoading = ref(false);
-const ordersStorageMode = ref<"db" | "local">("db");
-const ordersFallbackWarned = ref(false);
 const editingPriceIndex = ref<number | null>(null);
 const latestReceipt = ref<{
   saleId: string | null;
@@ -187,7 +184,6 @@ const selectedCustomer = computed(() =>
   customers.value.find((customer) => customer.id === customerId.value),
 );
 const heldSalesCount = computed(() => heldSales.value.length);
-const ordersInDbMode = computed(() => ordersStorageMode.value === "db");
 const cartItemsCount = computed(() =>
   cart.value.reduce(
     (sum, item) => sum + Math.max(1, Math.trunc(toNumber(item.qty, 1))),
@@ -242,21 +238,58 @@ const defaultCustomerGroups = () => [
 ];
 
 const HOLD_STORAGE_KEY = "papeleria_pos_hold_sales_v1";
-const DRAFT_STORAGE_KEY = "papeleria_pos_draft_v1";
+const saleRequestId = ref(crypto.randomUUID());
 
-const isOrdersBackendMissing = (error: any) => {
-  const text = String(
-    error?.data?.statusMessage || error?.message || "",
-  ).toLowerCase();
-  return (
-    text.includes("sales_orders") ||
-    text.includes("sales_order_items") ||
-    text.includes("create_sales_order") ||
-    text.includes("pay_sales_order") ||
-    (text.includes("relation") && text.includes("does not exist")) ||
-    (text.includes("function") && text.includes("does not exist"))
-  );
+// Minimal void and full return from the history (F6-T9); partial returns go through the API until Phase 9.
+type HistorySale = { id: string; payment_method?: string | null; sale_items?: { id: string; qty_uom?: number | null; qty?: number }[] };
+const reverseSale = async (sale: HistorySale, kind: "void" | "return") => {
+  const reason = window.prompt(kind === "void" ? "Motivo de la anulación" : "Motivo de la devolución");
+  if (!reason?.trim()) return;
+  try {
+    await $fetch(`/api/sales/${sale.id}/${kind}`, {
+      method: "POST",
+      body:
+        kind === "void"
+          ? { reason }
+          : {
+              reason,
+              refund_method: sale.payment_method || "efectivo",
+              client_request_id: crypto.randomUUID(),
+              items: (sale.sale_items || []).map((item) => ({ sale_item_id: item.id, qty: item.qty_uom ?? item.qty })),
+            },
+    });
+    message.value = kind === "void" ? "Venta anulada." : "Devolución registrada.";
+    await Promise.all([loadData(), loadCash()]);
+  } catch (err) {
+    message.value = (err as { data?: { statusMessage?: string } })?.data?.statusMessage || "No se pudo completar la operación.";
+  }
 };
+
+// Minimal cash session control (F6-T6): open with an amount, close with the counted cash and show the difference.
+const cashSession = ref<{ expected: string } | null>(null);
+const loadCash = async () => {
+  try {
+    cashSession.value = (await $fetch<{ session: { expected: string } | null }>("/api/cash/current")).session;
+  } catch {
+    cashSession.value = null;
+  }
+};
+const toggleCash = async () => {
+  const opening = !cashSession.value;
+  const amount = window.prompt(opening ? "Monto inicial de la caja (S/)" : "Efectivo contado al cerrar (S/)");
+  if (amount === null) return;
+  try {
+    const res = await $fetch<{ difference?: string }>(opening ? "/api/cash/open" : "/api/cash/close", {
+      method: "POST",
+      body: opening ? { opening_amount: amount } : { counted_amount: amount },
+    });
+    message.value = opening ? "Caja abierta." : `Caja cerrada. Diferencia: S/ ${res.difference}`;
+  } catch (err) {
+    message.value = (err as { data?: { statusMessage?: string } })?.data?.statusMessage || "No se pudo actualizar la caja.";
+  }
+  await loadCash();
+};
+const DRAFT_STORAGE_KEY = "papeleria_pos_draft_v1";
 
 const round4 = (value: any) => Number(toNumber(value, 0).toFixed(4));
 const round2 = (value: any) => Number(toNumber(value, 0).toFixed(2));
@@ -582,11 +615,6 @@ const syncHeldSaleSelection = () => {
   }
 };
 
-const saveHeldSalesToStorage = () => {
-  if (!process.client) return;
-  localStorage.setItem(HOLD_STORAGE_KEY, JSON.stringify(heldSales.value));
-};
-
 const mapDbOrderItem = (item: any): CartItem => ({
   product_id: String(item?.product_id || ""),
   name: String(item?.products?.name || "Producto"),
@@ -614,7 +642,6 @@ const mapDbOrder = (row: any): HeldSale => {
     id: String(row?.id || newLocalId()),
     name: notes || orderCode || "Pedido",
     order_code: orderCode,
-    source: "db",
     created_at: String(row?.created_at || nowIso()),
     updated_at: String(row?.updated_at || nowIso()),
     customer_id: row?.customer_id ? String(row.customer_id) : null,
@@ -631,70 +658,43 @@ const loadHeldSalesFromDb = async () => {
   heldSales.value = (res.orders || [])
     .map((row: any) => mapDbOrder(row))
     .filter((sale: HeldSale) => sale.items.length > 0);
-  ordersStorageMode.value = "db";
   syncHeldSaleSelection();
 };
 
-const loadHeldSalesFromStorage = () => {
-  if (!process.client) return;
-  try {
-    const raw = localStorage.getItem(HOLD_STORAGE_KEY);
-    if (!raw) {
-      heldSales.value = [];
-      ordersStorageMode.value = "local";
-      syncHeldSaleSelection();
-      return;
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      heldSales.value = [];
-      ordersStorageMode.value = "local";
-      syncHeldSaleSelection();
-      return;
-    }
-    heldSales.value = parsed
-      .map((sale: any) => ({
-        id: String(sale?.id || newLocalId()),
-        name: String(sale?.name || "En espera"),
-        order_code: sale?.order_code ? String(sale.order_code) : null,
-        source: "local",
-        created_at: String(sale?.created_at || nowIso()),
-        updated_at: String(sale?.updated_at || nowIso()),
-        customer_id: sale?.customer_id ? String(sale.customer_id) : null,
-        payment_method: normalizePaymentCode(
-          sale?.payment_method || "efectivo",
-        ),
-        items: Array.isArray(sale?.items)
-          ? sale.items.map((item: any) => normalizeCartItem(item))
-          : [],
-      }))
-      .filter((sale: HeldSale) => sale.items.length > 0)
-      .sort((a: HeldSale, b: HeldSale) =>
-        b.updated_at.localeCompare(a.updated_at),
-      );
-    ordersStorageMode.value = "local";
-    syncHeldSaleSelection();
-  } catch {
-    heldSales.value = [];
-    ordersStorageMode.value = "local";
-    syncHeldSaleSelection();
-  }
-};
+const loadHeldSales = () => loadHeldSalesFromDb();
 
-const loadHeldSales = async () => {
+// F6-T8 (transition): held sales that an old version kept only in this browser are offered as orders once, then
+// removed from it. Drop this and HOLD_STORAGE_KEY once every POS has opened this version.
+const uploadLocalHeldSales = async () => {
+  if (!process.client) return;
+  let local: any[] = [];
   try {
-    await loadHeldSalesFromDb();
-  } catch (error: any) {
-    if (!isOrdersBackendMissing(error)) {
-      throw error;
-    }
-    loadHeldSalesFromStorage();
-    if (!ordersFallbackWarned.value) {
-      ordersFallbackWarned.value = true;
-      message.value =
-        "Pedidos en modo local (este equipo). Para compartir pedidos entre empleados, aplica supabase/sales_orders_patch.sql.";
-    }
+    const parsed = JSON.parse(localStorage.getItem(HOLD_STORAGE_KEY) || "[]");
+    local = Array.isArray(parsed) ? parsed.filter((sale) => Array.isArray(sale?.items) && sale.items.length) : [];
+  } catch {
+    local = [];
   }
+  if (!local.length) return localStorage.removeItem(HOLD_STORAGE_KEY);
+  if (!window.confirm(`Hay ${local.length} venta(s) en espera guardadas solo en este equipo. ¿Subirlas como pedidos?`)) return;
+  for (const sale of local) {
+    await $fetch("/api/sales/hold", {
+      method: "POST",
+      body: {
+        customer_id: sale.customer_id || null,
+        payment_method: sale.payment_method || null,
+        notes: String(sale.name || "En espera"),
+        // At the current price: a browser-only hold never had a price agreed on the server.
+        items: sale.items.map((item: any) => ({
+          product_id: item.product_id,
+          unit_name: normalizeUnitName(item.unit_name),
+          qty: Math.max(1, Math.trunc(toNumber(item.qty, 1))),
+        })),
+      },
+    });
+  }
+  localStorage.removeItem(HOLD_STORAGE_KEY);
+  await loadHeldSales();
+  message.value = `Se subieron ${local.length} venta(s) en espera como pedidos.`;
 };
 
 const saveDraftToStorage = () => {
@@ -766,28 +766,6 @@ const buildOrderPayloadItems = (items: CartItem[]) =>
           : null,
     }));
 
-const saveCurrentSaleAsHoldLocal = (name: string) => {
-  const stamp = nowIso();
-  heldSales.value = [
-    {
-      id: newLocalId(),
-      name,
-      order_code: null,
-      source: "local",
-      created_at: stamp,
-      updated_at: stamp,
-      customer_id: customerId.value,
-      payment_method: paymentMethod.value,
-      items: cloneCart(cart.value),
-    },
-    ...heldSales.value,
-  ];
-  saveHeldSalesToStorage();
-  syncHeldSaleSelection();
-  holdName.value = "";
-  resetCurrentSale(false);
-};
-
 const saveCurrentSaleAsHold = async () => {
   if (!cart.value.length) {
     message.value = "No hay productos para guardar en espera.";
@@ -804,37 +782,23 @@ const saveCurrentSaleAsHold = async () => {
     return;
   }
 
-  if (ordersInDbMode.value) {
-    try {
-      await $fetch("/api/sales/hold", {
-        method: "POST",
-        body: {
-          customer_id: customerId.value,
-          payment_method: paymentMethod.value,
-          items: payloadItems,
-          notes: name,
-        },
-      });
-      holdName.value = "";
-      resetCurrentSale(false);
-      await loadHeldSalesFromDb();
-      message.value = `Pedido guardado: ${name}.`;
-      return;
-    } catch (error: any) {
-      if (!isOrdersBackendMissing(error)) {
-        message.value =
-          error?.data?.statusMessage ||
-          error?.message ||
-          "No se pudo guardar el pedido.";
-        return;
-      }
-      ordersStorageMode.value = "local";
-      ordersFallbackWarned.value = true;
-    }
+  try {
+    await $fetch("/api/sales/hold", {
+      method: "POST",
+      body: {
+        customer_id: customerId.value,
+        payment_method: paymentMethod.value,
+        items: payloadItems,
+        notes: name,
+      },
+    });
+    holdName.value = "";
+    resetCurrentSale(false);
+    await loadHeldSalesFromDb();
+    message.value = `Pedido guardado: ${name}.`;
+  } catch (error: any) {
+    message.value = error?.data?.statusMessage || error?.message || "No se pudo guardar el pedido.";
   }
-
-  saveCurrentSaleAsHoldLocal(name);
-  message.value = `Pedido guardado en este equipo: ${name}.`;
 };
 
 const loadHeldSale = async (holdId: string) => {
@@ -856,22 +820,14 @@ const loadHeldSale = async (holdId: string) => {
     ? selected.payment_method
     : paymentMethods.value[0]?.code || "efectivo";
 
-  if (selected.source === "db") {
-    try {
-      await $fetch(`/api/sales/held/${holdId}/delete`, { method: "POST" });
-    } catch (err: any) {
-      message.value =
-        err?.data?.statusMessage ||
-        err?.message ||
-        "No se pudo abrir el pedido para edición.";
-      return;
-    }
-    await loadHeldSales();
-  } else {
-    heldSales.value = heldSales.value.filter((sale) => sale.id !== holdId);
-    saveHeldSalesToStorage();
-    syncHeldSaleSelection();
+  try {
+    // Editing cancels the saved order (its stock is released) and loads it into the cart.
+    await $fetch(`/api/sales/held/${holdId}/cancel`, { method: "POST", body: { reason: "Editado en el POS" } });
+  } catch (err: any) {
+    message.value = err?.data?.statusMessage || err?.message || "No se pudo abrir el pedido para edición.";
+    return;
   }
+  await loadHeldSales();
 
   await refreshCartPricing(true);
   message.value = `Pedido cargado: ${selected.name}.`;
@@ -881,25 +837,14 @@ const removeHeldSale = async (holdId: string) => {
   const selected = heldSales.value.find((sale) => sale.id === holdId);
   if (!selected) return;
 
-  if (selected.source === "db") {
-    try {
-      await $fetch(`/api/sales/held/${holdId}/delete`, { method: "POST" });
-    } catch (err: any) {
-      checkoutMessage.value =
-        err?.data?.statusMessage ||
-        err?.message ||
-        "No se pudo eliminar el pedido.";
-      return;
-    }
-    await loadHeldSales();
-    checkoutMessage.value = "Pedido eliminado.";
+  try {
+    await $fetch(`/api/sales/held/${holdId}/cancel`, { method: "POST", body: { reason: "Cancelado desde el POS" } });
+  } catch (err: any) {
+    checkoutMessage.value = err?.data?.statusMessage || err?.message || "No se pudo cancelar el pedido.";
     return;
   }
-
-  heldSales.value = heldSales.value.filter((sale) => sale.id !== holdId);
-  saveHeldSalesToStorage();
-  syncHeldSaleSelection();
-  checkoutMessage.value = "Pedido eliminado.";
+  await loadHeldSales();
+  checkoutMessage.value = "Pedido cancelado.";
 };
 
 const selectHeldSale = (holdId: string) => {
@@ -1489,6 +1434,7 @@ const submitSale = async (): Promise<SaleSubmitResult> => {
       {
         method: "POST",
         body: {
+          client_request_id: saleRequestId.value,
           customer_id: customerId.value,
           payment_method: paymentMethod.value,
           items: cleaned,
@@ -1497,6 +1443,8 @@ const submitSale = async (): Promise<SaleSubmitResult> => {
     );
 
     const saleId = res?.saleId ? String(res.saleId) : null;
+    // A lost response is retried with the same id and returns the same sale; a new sale gets a new one (SV14).
+    saleRequestId.value = crypto.randomUUID();
     latestReceipt.value = {
       saleId,
       holdName: "Venta inmediata",
@@ -1514,7 +1462,7 @@ const submitSale = async (): Promise<SaleSubmitResult> => {
     if (process.client) {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
     }
-    await loadData();
+    await Promise.all([loadData(), loadCash()]);
     focusProductSearch();
     return { ok: true, saleId, error: null };
   } catch (err: any) {
@@ -1545,61 +1493,18 @@ const chargeSelectedHeldSale = async () => {
       ? checkoutPaymentMethod.value
       : selected.payment_method;
 
-    if (selected.source === "db") {
-      const res = await $fetch<{ saleId: string | null }>(
-        `/api/sales/held/${selected.id}/pay`,
-        {
-          method: "POST",
-          body: {
-            payment_method: paymentCode,
-          },
+    const res = await $fetch<{ saleId: string | null }>(
+      `/api/sales/held/${selected.id}/pay`,
+      {
+        method: "POST",
+        body: {
+          payment_method: paymentCode,
         },
-      );
-
-      latestReceipt.value = {
-        saleId: res?.saleId ? String(res.saleId) : null,
-        holdName: selected.name,
-        paidAt: nowIso(),
-        paymentMethod: paymentCode,
-        customerName: customerNameById(selected.customer_id),
-        total: round2(heldSaleTotal(selected)),
-        items: cloneCart(selected.items),
-      };
-
-      await loadData();
-      checkoutMessage.value = "Cobro registrado y recibo generado.";
-      return;
-    }
-
-    const backupCart = cloneCart(cart.value);
-    const backupCustomerId = customerId.value;
-    const backupPaymentMethod = paymentMethod.value;
-    const backupMessage = message.value;
-
-    cart.value = cloneCart(selected.items);
-    customerId.value =
-      selected.customer_id &&
-      customers.value.some((customer) => customer.id === selected.customer_id)
-        ? selected.customer_id
-        : null;
-    paymentMethod.value = paymentCode;
-
-    const result = await submitSale();
-    const saleError = result.error || message.value;
-
-    cart.value = backupCart;
-    customerId.value = backupCustomerId;
-    paymentMethod.value = backupPaymentMethod;
-    message.value = backupMessage;
-    saveDraftToStorage();
-
-    if (!result.ok) {
-      checkoutMessage.value = saleError || "No se pudo cobrar el pedido.";
-      return;
-    }
+      },
+    );
 
     latestReceipt.value = {
-      saleId: result.saleId,
+      saleId: res?.saleId ? String(res.saleId) : null,
       holdName: selected.name,
       paidAt: nowIso(),
       paymentMethod: paymentCode,
@@ -1608,18 +1513,9 @@ const chargeSelectedHeldSale = async () => {
       items: cloneCart(selected.items),
     };
 
-    heldSales.value = heldSales.value.filter((sale) => sale.id !== selected.id);
-    saveHeldSalesToStorage();
-    syncHeldSaleSelection();
+    await loadData();
     checkoutMessage.value = "Cobro registrado y recibo generado.";
   } catch (error: any) {
-    if (selected.source === "db" && isOrdersBackendMissing(error)) {
-      ordersStorageMode.value = "local";
-      loadHeldSalesFromStorage();
-      checkoutMessage.value =
-        "No se encontró el módulo de pedidos en la base de datos. Se activó modo local en este equipo.";
-      return;
-    }
     checkoutMessage.value =
       error?.data?.statusMessage ||
       error?.message ||
@@ -1708,7 +1604,10 @@ watch(activeTab, (tab) => {
 });
 
 onMounted(async () => {
-  await loadData();
+  await Promise.all([loadData(), loadCash()]);
+  await uploadLocalHeldSales().catch((err) => {
+    message.value = err?.data?.statusMessage || "No se pudieron subir las ventas en espera de este equipo.";
+  });
   activeTab.value = parseRouteTab(route.query.view);
   if (activeTab.value === "pos") {
     focusProductSearch();
@@ -1861,6 +1760,19 @@ onBeforeUnmount(() => {
           >
             #ORD-{{ String(Date.now()).slice(-4) }}
           </p>
+          <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+            <span v-if="cashSession" class="font-semibold text-emerald-700">
+              Caja abierta · esperado S/ {{ cashSession.expected }}
+            </span>
+            <span v-else class="font-semibold text-slate-500">Caja cerrada</span>
+            <button
+              type="button"
+              class="rounded-lg border border-gray-200 px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50"
+              @click="toggleCash"
+            >
+              {{ cashSession ? "Cerrar caja" : "Abrir caja" }}
+            </button>
+          </div>
         </div>
 
         <div class="flex-1 space-y-3 overflow-y-auto p-4">
@@ -2116,6 +2028,15 @@ onBeforeUnmount(() => {
                       <path d="m21 21-4.3-4.3" />
                     </svg>
                   </button>
+                  <span v-if="sale.status === 'voided'" class="ml-2 text-xs font-bold text-rose-600">Anulada</span>
+                  <template v-else>
+                    <button class="ml-2 text-xs font-semibold text-slate-600 hover:text-rose-600" @click="reverseSale(sale, 'void')">
+                      Anular
+                    </button>
+                    <button class="ml-2 text-xs font-semibold text-slate-600 hover:text-indigo-600" @click="reverseSale(sale, 'return')">
+                      Devolver todo
+                    </button>
+                  </template>
                 </td>
               </tr>
             </tbody>
@@ -2138,16 +2059,6 @@ onBeforeUnmount(() => {
               {{ heldSalesCount }} pedidos por cobrar
             </p>
           </div>
-          <span
-            class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold"
-            :class="
-              ordersInDbMode
-                ? 'bg-emerald-50 text-emerald-600'
-                : 'bg-amber-50 text-amber-600'
-            "
-          >
-            {{ ordersInDbMode ? "Modo compartido" : "Modo local" }}
-          </span>
         </div>
 
         <div

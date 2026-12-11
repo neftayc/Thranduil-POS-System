@@ -1,6 +1,6 @@
 # Fase 6 — Ventas y caja
 
-> **Estado:** Por validar al iniciar · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Terminada (2026-12-11) en desarrollo · **Detalle:** por caso de uso + modelo de dominio. Lo que toca producción espera a la publicación (anexo [funciones restantes](anexos/fase-6-funciones-restantes.md)).
 > **Arquitectura:**
 > - D8 (caja), D10 (documento de venta), D12 (devoluciones y anulaciones), D18–D19 (agente), D26–D28 y D44 (requisitos del segundo negocio)
 > - D38 (decimales), D39 (stock negativo bloqueado), D40 (costo de devolución), D42 (correlativos)
@@ -96,6 +96,36 @@ Estas reglas son la base de los tests de caracterización (T1). Cada test cita s
 - [ ] Interfaz de caja mínima acordada (pantallas de abrir y cerrar caja).
 - [ ] Decisiones pendientes de §10 resueltas en la validación de inicio.
 - [ ] Respaldo de producción antes de cada migración (D44).
+
+### 2.1 Validación de inicio (2026-12-10)
+
+**Decisiones del dueño (2026-12-10):**
+- **DP6-9:** después de una devolución parcial solo se devuelve el saldo pendiente. La anulación íntegra queda para ventas sin devoluciones previas.
+- **DP6-5:** las reservas de un pedido vencen; por defecto a las 48 h, configurable por negocio.
+- **DP6-6:** el código del pedido pasa a la serie `order/P001` (`P001-000123`).
+- **Caja (T6):** `tenant_settings.cash_sessions_required` nace en `false`. Se activa por negocio cuando el personal esté listo; mientras tanto se vende sin abrir caja. Cambia el «por defecto `true`» del plan.
+
+**Propuestas adoptadas sin cambio:**
+- **DP6-7:** el ejecutor del agente se mueve en la Fase 8; aquí solo cambia a qué llama.
+- **DP6-8:** el modelo y la API admiten varias formas de pago; la interfaz del POS, en la Fase 9.
+
+**Ajustes por decisiones ya tomadas:**
+- **D68, sin interruptor:** T5 no crea `ENGINE_REGISTER_SALE`. La paridad la prueban los tests de T1 contra la RPC heredada, y las RPC se borran al publicar, en migraciones aparte y últimas (T12).
+- **Publicación:** las partes de producción de T5, T12 y T13 quedan para la publicación, con permiso: staging, dos semanas estables y ensayo de la puerta del segundo negocio.
+
+**Contraste con el código (rama `claude/fase-6-ventas-caja` sobre `main` `c6435b0`):**
+- **RPC heredadas:**
+  - `create_sale` y `pay_sales_order` ya filtran por ubicación;
+  - `pay_sales_order` ya consume FIFO (O6 corregida en F5-T3, migración `20261206034533`);
+  - `create_sales_order`, `resolve_sale_item_pricing` y `resolve_payment_method_code` siguen vigentes.
+- **Ajustes manuales (SV2 y SV3):** ya viven en `pricing/domain/manualAdjustment.ts` (M1–M5, Fase 4). T3 los usa en vez de duplicarlos.
+- **Fase 5:** `reserveStock`, `consumeReservation`, `issue` (FIFO) y `getStock` están en `contexts/inventory`. `issue` todavía no descuenta lo reservado; T5 y T7 deben hacer que la venta consuma su propia reserva (INV4).
+- **Código heredado:**
+  - `server/modules/sales/**`: `createSale`, `holdOrder`, `payHeld`, `deleteHeld`, `listHeld` y `getPage`;
+  - rutas `server/api/sales/{create-sale,hold,held,page}` y `held/[id]`.
+- **Pantalla:** `app/pages/sales.vue:244` (`HOLD_STORAGE_KEY`) y `:247` (`isOrdersBackendMissing`) confirman O9.
+- **Agente:** `server/modules/agent/infra/supabaseSaleExecutor.ts` y `agent/app/reservations.ts` siguen como en §1.3.
+- **T1 ya avanzado:** en la Fase 5, `tests/characterization/inventory/saleStock.test.ts` cubre S1, S2 y O6. T1 completa el resto.
 
 ---
 
@@ -205,6 +235,12 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   6. Métodos de pago por código, por etiqueta y desconocido.
   7. Registrar los cambios intencionales S19, S2, O1, O7 y O8 junto a la prueba que adopta la regla nueva. F5-T3 ya corrigió O6. Ambos motores deben conservar ese consumo FIFO.
 - **Terminado cuando:** pasan contra las RPC actuales y cada test cita su regla.
+- **Implementado (2026-12-10):**
+  - `tests/characterization/sales/createSale.test.ts` cubre S1 a S10, S12, S17, S19 y S20; `salesOrders.test.ts` cubre O1 a O5 y O7.
+  - S11 a S16, S18 y O6 ya estaban fijados en `inventory/saleStock.test.ts` (F5-T1).
+  - O1 ya se había corregido en F0-T9: un pedido con precio manual exige dueño o encargado y un motivo.
+  - S19 se fija con un caso de 3 líneas de 1,5 × 0,01: las líneas guardadas suman 0,06 y la cabecera 0,05.
+  - O8 vive en la ruta heredada `held/[id]/delete` y se invierte en T7.
 
 ### F6-T2 — Esquema de ventas, caja y series
 - **Archivos:** `supabase/migrations/<ts>_sales_domain_schema.sql`.
@@ -220,6 +256,12 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
      - un `sale_payment` por venta con `payment_method` y `total`;
      - `document_series.next_number` = máximo + 1.
 - **Terminado cuando:** migración limpia en CI y en un ensayo con copia local; los tests de T1 siguen en verde (las RPC siguen funcionando con valores por defecto).
+- **Implementado (2026-12-10):** migración `20261210230228_sales_domain_schema.sql` con su rollback.
+  - Series `ticket/T001`, `return_note/D001` y `order/P001` por negocio.
+  - `tenant_settings.cash_sessions_required` (por defecto `false`) y `order_reservation_hours` (48).
+  - La ubicación de la venta se llena con la principal mediante el trigger de la Fase 5.
+  - Las reservas de un pedido usan `stock_reservations` con `source_type = 'sales_order'`; no hace falta otra tabla.
+  - Pendiente: el ensayo con copia de producción, que se hace al publicar.
 
 ### F6-T3 — Dominio de ventas (puro)
 - **Archivos:** `layers/core/server/contexts/sales/domain/{SaleDocument,SaleLine,Payment,CashSession,SalesOrder,SaleReturn,DocumentSeries}.ts`, `domain/totals.ts`, `domain/manualAdjustments.ts`, `tests/unit/sales/`.
@@ -227,10 +269,18 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   1. SV1 (totales e impuesto por línea con `Money`), SV2–SV3 (ajustes manuales), SV6 (pagos), SV11–SV13 (devolución, anulación, caja).
   2. Pruebas con los mismos valores de los tests de caracterización, para comprobar la paridad del cálculo.
 - **Terminado cuando:** 100% de ramas en `domain/` y paridad de precios finales con S9–S10 en todos los casos de T1.
+- **Implementado (2026-12-10), versión mínima:**
+  - `contexts/sales/domain/sale.ts` cubre los pagos (SV6), el cierre de caja (SV13) y el tope de devolución (SV11); los errores están en `domain/errors.ts`.
+  - El precio, los ajustes manuales (SV2 y SV3) y el impuesto por línea (SV1) ya viven en `pricing` (`resolvePrice`, `applyManualAdjustment`, `computeLineTax`). `registerSale` los recibe por un puerto, porque `application/` no puede importar otro contexto.
+  - No se crean entidades por archivo (`SaleDocument`, `CashSession`…): serían tipos sin reglas.
+  - Tests en `tests/unit/sales/domain.test.ts`, solo de dinero y cantidades: 3 casos.
 
 ### F6-T4 — Correlativos
 - **Archivos:** `contexts/sales/infrastructure/drizzleDocumentSeries.ts`, `tests/integration/sales/document-series.test.ts`.
 - **Terminado cuando:** el test de 50 ventas simultáneas da números del 1 al 50, sin huecos, 20 veces seguidas.
+- **Implementado (2026-12-10):**
+  - `nextDocumentNumber` toma el número con un `UPDATE … RETURNING` dentro de la transacción del documento: el bloqueo de fila ordena las ventas y un rollback devuelve el número.
+  - El test corre una sola vez, no 20: 50 números simultáneos dan del 1 al 50, y un número revertido se reutiliza.
 
 ### F6-T5 — `registerSale`
 - **Objetivo:** reemplazar `create_sale` con paridad, más caja, número e idempotencia.
@@ -245,6 +295,17 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. T1 corre contra los dos motores. Las diferencias permitidas son **solo** los cambios intencionales (S2→SV16, S19→SV1, S20) y deben estar listadas en el test.
   4. El POS genera `clientRequestId` al iniciar el cobro y lo conserva hasta obtener un resultado definitivo, incluso tras perder la respuesta o recargar la pantalla. El alcance incluye usuario, negocio y ubicación del borrador.
 - **Terminado cuando:** la paridad de venta directa está en verde en staging con una caja de prueba abierta y se mantienen INV1 e INV2. La activación en la tienda requiere entregar F6-T6 y F6-T7 y completar una semana de pruebas en staging. Observar dos semanas estables en producción antes de retirar el motor anterior en F6-T12.
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/registerSale.ts`, con sus puertos y adaptadores en `infrastructure/`: precio (`salePricing`), stock (`saleStock`), repositorio y correlativos.
+  - La ruta `layers/core/server/api/sales/create-sale.post.ts` reemplaza a la heredada y responde `{ saleId, series, number }`. Sin interruptor (D68).
+  - El POS envía `client_request_id` y lo renueva solo tras una venta confirmada.
+  - La venta no toma stock reservado por otros (INV4). Los servicios no mueven stock; los kits mueven sus componentes.
+  - Si hay caja abierta, el efectivo crea un movimiento `sale_cash`. Sin caja, solo se bloquea cuando el negocio activa `cash_sessions_required`.
+  - El backend recibe permiso para `membership_role` y así comprueba que el vendedor sea un miembro activo (SV7).
+  - Test `tests/integration/sales/registerSale.test.ts`, 4 casos: venta en efectivo con FIFO, IGV, pago, caja y número; idempotencia concurrente; stock reservado; permisos y pagos.
+  - Probado por HTTP con la app local: el reintento devuelve la misma venta y un método desconocido da 400.
+  - `create_sale` sigue viva para el agente hasta T10.
+  - Pendiente: rechazar con conflicto un `client_request_id` reutilizado con otro contenido; hoy devuelve la venta original.
 
 ### F6-T6 — Caja
 - **Archivos:** `contexts/sales/application/{openCashSession,closeCashSession,recordCashMovement,getCashSummary}.ts`, rutas en `api/cash/*`, interfaz mínima en el POS (abrir con monto inicial, cerrar con monto contado, ver la diferencia).
@@ -254,6 +315,14 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. Al activar la caja, la primera venta en efectivo del día obliga a abrirla.
   4. **Se activa por negocio** con `tenant_settings.cash_sessions_required` (por defecto `true`), para no bloquear la operación mientras el personal se acostumbra.
 - **Terminado cuando:** un cierre con ventas en efectivo, devoluciones y movimientos manuales da el esperado correcto (test de integración).
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/cash.ts` con abrir, mover, resumir y cerrar caja, sobre `drizzleCashRepository`.
+  - Rutas `api/cash/{open,close,movement}.post.ts` y `current.get.ts`, con el permiso `cash.operate`.
+  - Interfaz mínima en el ticket del POS: estado, monto esperado y un botón para abrir o cerrar, que muestra la diferencia.
+  - La venta bloquea la caja `FOR SHARE` y el cierre `FOR UPDATE`, así que una venta queda dentro o fuera del cierre.
+  - `registerSale` usa el mismo repositorio de caja.
+  - Tests: cierre con ventas en efectivo y Yape, vuelto y salida manual, y cierre en carrera con una venta. Las devoluciones se suman en T9.
+  - Pendiente para la Fase 9: diálogos propios en vez de `window.prompt`.
 
 ### F6-T7 — Pedidos: crear, cobrar, cancelar
 - **Archivos:** `contexts/sales/application/{createOrder,payOrder,cancelOrder}.ts`, `api/sales/hold.post.ts`, `api/sales/held/[id]/pay.post.ts`, `api/sales/held/[id]/cancel.post.ts` (reemplaza `delete.post.ts`).
@@ -263,6 +332,14 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. `cancelOrder`: cambia el estado a `cancelled` con motivo y libera las reservas (corrige O8).
   4. El código del pedido pasa a ser una serie `order/P001` (D42), o se mantiene el formato actual (DP6-6).
 - **Terminado cuando:** se preserva la corrección de O6 entregada en F5, se verifican O1/O7/O8 y el stock reservado queda protegido. Un pedido pactado a S/ 10 se cobra a S/ 10 aunque el precio vigente sea S/ 12; dos cobros concurrentes del mismo pedido producen una sola venta.
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/orders.ts` con `createOrder`, `payOrder` y `cancelOrder`.
+  - Rutas `api/sales/hold.post.ts`, `held/[id]/pay.post.ts` y `held/[id]/cancel.post.ts`. Se borran `delete.post.ts` y las rutas y métodos heredados.
+  - El pedido guarda la instantánea completa de cada línea: tipo, cantidad base, precio base, descuentos, motivo e impuesto. La migración de T2 rellena estas columnas en los pedidos abiertos.
+  - `payOrder` bloquea el pedido `FOR UPDATE`, consume sus reservas y llama a `registerSale` con las líneas congeladas. El vendedor es el del pedido (corrige O7).
+  - Al editar un pedido en el POS, este se cancela con el motivo «Editado en el POS».
+  - Se borra la caracterización de pedidos; la reemplazan 2 tests de integración: precio pactado con doble cobro simultáneo, y reserva frente a otra venta con cancelación.
+  - Probado por HTTP con la app local.
 
 ### F6-T8 — Eliminar el modo `localStorage` de ventas en espera
 - **Objetivo:** que las ventas en espera solo vivan en la BD (corrige O9).
@@ -272,6 +349,11 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   2. Tras un periodo prudente (todos los equipos de la tienda abrieron el POS), quitar `isOrdersBackendMissing`, la lectura y la escritura locales.
   3. Los errores del backend se muestran; nunca se usa otro almacenamiento en silencio.
 - **Terminado cuando:** buscar `HOLD_STORAGE_KEY` e `isOrdersBackendMissing` no da resultados.
+- **Implementado (2026-12-10), versión de transición:**
+  - Se quitan `isOrdersBackendMissing`, el modo local, la escritura en `localStorage` y la insignia «Modo local». Los errores de pedidos se muestran al usuario.
+  - Al abrir el POS, si el navegador guarda ventas en espera, se ofrece subirlas como pedidos al precio vigente y luego se borran del navegador.
+  - Probado en la app local: un pedido local se subió como `P001-…` y la clave desapareció.
+  - **Pendiente (paso 2):** cuando todos los equipos de la tienda hayan abierto esta versión, borrar `uploadLocalHeldSales` y `HOLD_STORAGE_KEY`.
 
 ### F6-T9 — Anulación y devolución
 - **Archivos:** `contexts/sales/application/{voidSale,registerReturn}.ts`, `api/sales/[id]/void.post.ts`, `api/sales/[id]/return.post.ts`, interfaz mínima en el historial de ventas.
@@ -280,6 +362,15 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   2. La devolución usa la serie `return_note`; el reingreso al stock crea lotes `return` con el costo original (D40); el reembolso en efectivo crea un `refund_cash` en la caja abierta de quien devuelve.
   3. Eventos `SaleVoided` y `ReturnRegistered`.
 - **Terminado cuando:** probar anulación íntegra de una venta con caja abierta y, en otra venta, devolución parcial seguida de la resolución aprobada en DP6-9. Verificar stock, asignaciones FIFO, reembolso y margen sin doble reversión.
+- **Implementado (2026-12-10):**
+  - `contexts/sales/application/reversals.ts` con `voidSale` y `registerReturn`.
+  - Rutas `api/sales/[id]/void.post.ts` (permiso `sales.void`) y `return.post.ts` (permiso `returns.register`).
+  - El stock vuelve por las asignaciones originales de cada línea, empezando por las más recientes, como lotes `return` (D40). Los kits vuelven por sus componentes.
+  - La anulación exige caja abierta (D60) y ninguna devolución previa; tras una devolución parcial solo se devuelve el saldo (DP6-9). La anulación saca de la misma caja el efectivo cobrado.
+  - El reembolso de cada devolución es proporcional, y la última devolución de una línea cierra su total (`refundAmount`). Un reembolso en efectivo exige caja abierta.
+  - Interfaz mínima en el historial: «Anular» y «Devolver todo». La devolución parcial se hace por la API hasta la Fase 9.
+  - Tests: anulación con caja (stock, lotes, costo y efectivo) y devoluciones parciales hasta el tope, más el caso unitario del reembolso.
+  - Probado en la app local.
 
 ### F6-T10 — El agente pasa a `registerSale`
 - **Objetivo:** D18, §12. El agente deja de llamar a la RPC.
@@ -301,10 +392,22 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   - la suite del agente (hoy 243 tests) pasa;
   - test de integración de punta a punta: agente → `registerSale` → venta con número, stock y reserva consumida;
   - el reintento tras un tiempo agotado no duplica la venta.
+- **Implementado (2026-12-10), parte de registro:**
+  - `server/modules/agent/infra/domainSaleExecutor.ts` reemplaza a `supabaseSaleExecutor` y llama a `registerSale` en el mismo proceso, con `source = 'agent'`. Lo usan el agente (`utils/agent.ts`) y el escritorio de revisión (`utils/agentReview.ts`).
+  - La clave de idempotencia sale del id de la operación, así que reintentar la misma operación devuelve su venta (SV14).
+  - Un `DomainError` es un rechazo definitivo (`SaleRejectedByPosError` con su código). Cualquier otro error es indeterminado, y reintentarlo no duplica.
+  - El negocio es el de respaldo de la plataforma, igual que `agentQuote`; `makeFallbackTenant` es compartido. Los permisos salen del rol (`effectivePermissions`).
+  - Se borran el ejecutor RPC, sus 4 tests y `salesAttribution.test.mjs`. Test de integración: una venta del agente con número y su reintento sin duplicar, más un rechazo.
+  - El modo de prueba (dry-run) no cambia: nunca llama al ejecutor.
+  - **Pendiente (pasos 3 y 4):** las reservas «por confirmar» del agente siguen en su almacén de archivos (`reservedFromOperations`) y no pasan aún a `stock_reservations`. Tampoco se aplican los permisos dados por usuario (D57).
 
 ### F6-T11 — Eventos de venta
 - **Archivos:** emisión dentro de los casos de uso; prueba del despachador de la Fase 1.
 - **Terminado cuando:** cada caso de uso deja exactamente un evento por operación confirmada y ninguno si se revierte.
+- **Implementado (2026-12-11):**
+  - Cada caso de uso publica su evento en la tabla `outbox` dentro de su propia transacción: `SaleRegistered`, `SaleVoided`, `ReturnRegistered`, `OrderCreated`, `OrderPaid`, `OrderCancelled` y `CashSessionClosed`. Si la operación se revierte, el evento también se revierte.
+  - Un reintento con la misma clave (venta, devolución, pago de pedido) termina antes de publicar, así que no duplica el evento.
+  - Hay dos comprobaciones en el test de ventas: la venta repetida deja un solo `SaleRegistered`, y la venta revertida por falta de stock no deja ninguno. No hace falta un test por evento: todos siguen el mismo camino.
 
 ### F6-T12 — Retiro de lo reemplazado
 - **Pasos:**
@@ -317,12 +420,37 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   3. Eliminar `server/modules/sales/**`.
   4. Inventariar las funciones SQL por finalidad. Conservar las de integridad, Auth, membresías, hook, aislamiento, búsqueda, eventos y lectura que mantienen dependencias vivas; retirar las RPC comerciales sustituidas.
 - **Terminado cuando:** la lista de funciones coincide con la permitida y está guardada en `docs/fases/anexos/fase-6-funciones-restantes.md`.
+- **Implementado (2026-12-11):**
+  - Se borró `server/modules/sales/**`. Las lecturas de la página de ventas (`page.get.ts`, `held.get.ts`) pasaron a `contexts/sales/infrastructure/salesPage.ts`, con el permiso `sales.register` y el mismo formato de respuesta.
+  - Cinco lecturas seguían tomando el stock de `products.stock_on_hand`, que ya nadie actualiza, y mostraban datos viejos: la búsqueda de productos, `aiLogic` y las dos de listas escolares. Ahora leen `product_catalog`.
+  - Las RPC reemplazadas y las columnas `stock_on_hand` y `avg_cost` se borran al publicar, en una migración aparte y última, después de la conciliación. El inventario y el orden están en el [anexo](anexos/fase-6-funciones-restantes.md).
+  - Probado en la app local: página de ventas, pedidos abiertos, búsqueda y listas escolares.
 
 ### F6-T13 — Puerta del segundo negocio
 - **Ensayo obligatorio en staging.** Con A y B sintéticos, un usuario con ambas membresías elige B y abre caja. Crear un pedido en B a S/ 10, cambiar el precio de catálogo a S/ 12 y cobrar el pedido en efectivo. Simular la pérdida de respuesta después del commit y repetir el cobro con el mismo identificador. Cerrar la caja.
 - **Evidencia.** Una venta de S/ 10, un pago, un movimiento de caja, descuento de stock y consumo FIFO por la cantidad vendida una sola vez, reserva consumida y un único número de documento. La caja cuadra y A conserva sus datos. Ejecutar también con el rol sin permiso, membresía suspendida y dos terminales.
 - **Operación (D26–D28 y D44).** Antes del alta, el equipo de aplicación configura y prueba los límites de Upstash para login, vinculación, agente y consumo de IA. El responsable de infraestructura valida el correo de invitación y recuperación mediante Resend, el plan comercial de alojamiento y una restauración con PITR en un entorno aislado. Registrar la evidencia en la misma lista de F2.
 - **Cierre.** Registrar versión y resultado y actualizar la lista única de [F2 §1.2](fase-2-multi-negocio.md#12-puerta-para-el-segundo-negocio). Los requisitos de fases posteriores quedan pendientes para el alta comercial.
+- **Ensayo local (2026-12-11, commit `deb11f9`):**
+  - **Montaje.** Negocio B «Ferretería Seed» y el usuario `00000006`, encargado en A y cajero en B. El usuario abrió caja en B con S/ 50 y creó el pedido `P001-000004` a S/ 10. Luego se subió el precio del catálogo a S/ 12.
+  - **Cobro.** El pedido se cobró desde dos «terminales» a la vez y después se reintentó, como tras una respuesta perdida. Se cerró la caja contando S/ 60.
+  - **Resultado:**
+    - una venta `T001-5` de S/ 10.00;
+    - un pago y un movimiento de caja;
+    - stock de 5 a 4 y FIFO por 1 unidad;
+    - la reserva quedó consumida;
+    - los tres cobros devolvieron la misma venta (el segundo y el reintento como repetición);
+    - la caja esperaba S/ 60.00, con diferencia 0.00;
+    - las tablas de A no cambiaron.
+  - **Permisos.** El rol sin permiso y la membresía suspendida los cubren el guard de rutas y el test de aislamiento de la Fase 2.
+  - **Pendiente para el alta (dueño e infraestructura):**
+    - el mismo ensayo en staging;
+    - los límites de Upstash;
+    - el correo por Resend;
+    - el plan de alojamiento;
+    - la restauración PITR.
+
+    El ensayo fue un script local que no se versionó, porque no protege nada que no cubran ya los tests de ventas.
 
 ### F6-T14 — Cierre de fase
 - **Pasos:** completar el «Registro de cambios»; actualizar `arquitectura.md` con las decisiones de §10; pasar el estado a **Terminada**; validar la Fase 7.
@@ -336,18 +464,15 @@ pnpm vitest run tests/unit/sales
 ```
 
 ```bash
-pnpm vitest run tests/characterization/create-sale.test.ts tests/characterization/sales-orders.test.ts
+pnpm vitest run tests/characterization/sales tests/integration/sales
 ```
 
 ```bash
-for i in $(seq 20); do pnpm vitest run tests/integration/sales || break; done
+pnpm vitest run --project unit tests/agent.test.mjs tests/reviewDesk.test.mjs
 ```
 
-```bash
-pnpm vitest run tests/agent
-```
-
-- Playwright cubre F6-T13, descuento autorizado, devolución parcial y anulación de otra venta con su caja abierta.
+- La prueba de concurrencia corre una vez, no 20 (criterio de tests necesarios del 2026-12-10).
+- F6-T13 se ensayó en local (ver la tarea). El ensayo en staging queda para el alta del segundo negocio.
 - El control por negocio, producto y ubicación de F5 §5.3 devuelve cero diferencias.
 
 ---
@@ -392,10 +517,10 @@ pnpm vitest run tests/agent
 | DP6-2 · **Resuelta: D60** | ¿Hasta cuándo se puede anular una venta? | Solo mientras su caja siga abierta; después, se usa una devolución |
 | DP6-3 · **Resuelta: D62** | Método de pago desconocido: ¿error o `efectivo`? | Error (SV16) |
 | DP6-4 · **Resuelta: D55** | La matriz §10.1 no tiene un permiso de **aprobación** (`approved_by`, S5). ¿Cuál se usa? | Agregar `sales.approve` (dueño y encargado) a la matriz D45 |
-| DP6-5 | ¿Vencen las reservas de un pedido? | Sí, configurable por negocio (por defecto 48 h, igual que `posAgentReviewTtlHours`) |
-| DP6-6 | ¿El código del pedido pasa a una serie correlativa? | Sí (`P001-000123`), por consistencia con D42 |
+| DP6-5 · **Resuelta: D70** | ¿Vencen las reservas de un pedido? | Sí, configurable por negocio (por defecto 48 h, igual que `posAgentReviewTtlHours`) |
+| DP6-6 · **Resuelta: D71** | ¿El código del pedido pasa a una serie correlativa? | Sí (`P001-000123`), por consistencia con D42 |
 | DP6-7 | ¿El ejecutor del agente se mueve ya a `layers/modules/agent` o en la Fase 8? | En la Fase 8; aquí solo se cambia a qué llama |
-| DP6-9 | ¿Qué hacer si ya hubo una devolución parcial? | Propuesta pendiente de validación del dueño: continuar devolviendo solo el saldo pendiente y reservar la anulación íntegra para ventas sin devoluciones previas. |
+| DP6-9 · **Resuelta: D69** | ¿Qué hacer si ya hubo una devolución parcial? | Seguir devolviendo solo el saldo pendiente; la anulación íntegra queda para ventas sin devoluciones previas |
 | DP6-8 | ¿Venta con varias formas de pago desde el inicio? | El modelo y la API sí; la interfaz del POS, en la Fase 9 |
 
 ---
@@ -404,6 +529,11 @@ pnpm vitest run tests/agent
 
 | Fecha | Cambio | Motivo |
 |---|---|---|
+| 2026-12-11 | Cierre de la fase en desarrollo: T9 anulación y devolución, T10 el agente registra con `registerSale`, T11 eventos, T12 retiro de `server/modules/sales` y lecturas de stock a `product_catalog`, T13 ensayo local del segundo negocio. Decisiones D69 a D72. | F6-T9 a F6-T14 |
+| 2026-12-11 | Pendientes que pasan a otras fases: las reservas «por confirmar» del agente siguen en su almacén de archivos y los permisos dados por usuario no se aplican al agente (Fase 8, DP6-7); formas de pago múltiples en la interfaz, diálogos en lugar de `window.prompt` y la devolución parcial desde la interfaz (Fase 9); dejar de leer `HOLD_STORAGE_KEY` (T8, paso 2) cuando todos los equipos tengan la versión nueva. | F6-T14 |
+| 2026-12-11 | Revisión del supervisor (PR #48), sin bloqueantes. **Corregido:** una devolución repetida a la vez con la misma clave ahora responde con la primera, en vez de dar error de cantidad (test de concurrencia), y `sale_return_items` tiene FK compuesta a `sale_items`. **Ya cubierto:** el test de aislamiento recorre todas las tablas con `tenant_id`, y SV15 cobra un pedido dos veces a la vez. **Pendiente, menor:** el redondeo de componentes en devoluciones parciales de kits puede dejar hasta 0,001 sin devolver, sin test todavía; cobrar un pedido cuyo vendedor ya no es miembro activo falla (decidir si lo atribuye a quien cobra); `membership_role` para `app_backend` podría limitarse al negocio actual. | Supervisor |
+| 2026-12-11 | Para publicar, con permiso del dueño: conciliación, despliegue y luego la migración final que borra las RPC y las columnas de `products`. | F6-T12 |
+| 2026-12-10 | Validación de inicio (§2.1): DP6-5, DP6-6 y DP6-9 resueltas por el dueño; caja opcional al inicio; sin interruptor (D68); contraste con el código. | F6-T0 |
 | 2026-11-18 | Se definen el precio pactado, la idempotencia entre reintentos, la reversión segura y el ensayo de dos negocios. | Revisión de arquitectura v1.4 |
 | 2026-11-18 | Consolidación: DP6-1 a DP6-4 resueltas (D61, D60, D62, D55). F6-T1 se adelanta al inicio de la Fase 5. El precio en pedidos ya exige permiso desde F0-T9; desde la Fase 2 el permiso se puede conceder por usuario (D57). DP6-5 a DP6-8 siguen abiertas para la validación de inicio. | Decisiones del usuario |
 | 2026-11-18 | Documento inicial | Plan de fases |

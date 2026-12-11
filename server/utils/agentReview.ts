@@ -5,8 +5,8 @@ import { getSupabaseUserClient } from './supabase'
 import { getAgentModes } from './agent'
 import { makeFileAgentStore } from '../modules/agent/infra/fileAgentStore'
 import { makeSupabaseAgentCatalog } from '../modules/agent/infra/supabaseAgentCatalog'
-import { makeSupabaseSaleExecutor } from '../modules/agent/infra/supabaseSaleExecutor'
-import { makeAgentQuote } from '../modules/agent/infra/agentQuote'
+import { makeDomainSaleExecutor } from '../modules/agent/infra/domainSaleExecutor'
+import { makeAgentQuote, makeFallbackTenant } from '../modules/agent/infra/agentQuote'
 import { memoizeByKey } from '../modules/agent/app/runtimeModes'
 import {
   makeReviewDesk, ReviewConflictError, ReviewInvalidError, ReviewNotFoundError, ReviewPendingError, type Reviewer
@@ -29,7 +29,7 @@ const catalogFor = memoizeByKey(() => makeSupabaseAgentCatalog())
  * Same store as the sales agent (dry-run keeps its own folder) and the same executor (create_sale),
  * but registering with the REVIEWER's token: a price ≠ list needs owner/manager in create_sale.
  */
-export const getReviewDesk = (event: H3Event, { id, accessToken }: Reviewer & { accessToken: string }) => {
+export const getReviewDesk = (event: H3Event, { id, role, accessToken }: Reviewer & { accessToken: string }) => {
   const config = useRuntimeConfig(event)
   const { dryRun } = getAgentModes(event)
   const dir = String(config.posAgentStorageDir)
@@ -44,7 +44,7 @@ export const getReviewDesk = (event: H3Event, { id, accessToken }: Reviewer & { 
       // In dry-run the desk never calls execute; this is a second barrier.
       execute: dryRun
         ? async () => { throw new Error('Modo de solo validación (POS_AGENT_DRY_RUN): no se registran ventas.') }
-        : makeSupabaseSaleExecutor(async () => accessToken, (token, args) => getSupabaseUserClient(token).rpc('create_sale', args) as any)
+        : makeDomainSaleExecutor({ user: { id, role }, authorize: async () => accessToken, tenantId: makeFallbackTenant() })
     })
   }
 }

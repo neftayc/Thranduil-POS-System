@@ -214,7 +214,8 @@ export interface SalesAgentDependencies {
   registrar?(consolidated: SaleConsolidated, dictation: string, reserved: Map<string, number>, context?: ValidationContext): Promise<DraftDecision>
   /** PROCESS 2 (deterministic): re-verifies the draft and decides direct vs review. */
   validate(draft: SaleDraftV1, reserved: Map<string, number>, context?: ValidationContext): Promise<DraftDecision>
-  execute(draft: SaleDraft, beforeCommit: () => Promise<void>): Promise<{ saleId: string; total: number }>
+  /** `operationId` is the idempotency key: retrying the same operation never registers a second sale. */
+  execute(draft: SaleDraft, beforeCommit: () => Promise<void>, operationId?: string): Promise<{ saleId: string; total: number }>
   stockLevels?(productIds: string[]): Promise<StockLevel[]>
   /** How long a "venta por confirmar" keeps its stock reservation (default 48 h). */
   reviewTtlMs?: number

@@ -315,7 +315,7 @@ export const makeSalesAgent = (deps: SalesAgentDependencies) => async (request: 
           op!.execution = { request_id: request.request_id, started_at: now(), settled: false }
           // Persist BEFORE calling create_sale. A lost reply must never trigger another sale.
           await deps.store.saveOperation(op!)
-        })
+        }, op.id)
         op.state = 'completed'
         const alerts = await alertsFor(op.draft.items.map(i => i.product_id))
         return await finish({

@@ -2,8 +2,8 @@ import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { unitOfWork } from '../../layers/core/server/shared/infrastructure/unitOfWork'
-import { createAgentCredential, credentialTenant, revokeAgentCredential } from '../../server/modules/agent/infra/agentCredentials'
-import { makeSupabaseAgentCatalog } from '../../server/modules/agent/infra/supabaseAgentCatalog'
+import { createAgentCredential, credentialTenant, revokeAgentCredential } from '../../layers/modules/agent/server/infrastructure/agentCredentials'
+import { makeSupabaseAgentCatalog } from '../../layers/modules/agent/server/infrastructure/supabaseAgentCatalog'
 
 // F8-T5 (D54): the connector's business comes from its credential, and the agent of A never reads B's catalog.
 const ready = Boolean(process.env.DATABASE_URL && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE)

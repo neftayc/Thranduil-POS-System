@@ -6,15 +6,15 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 // Review desk (POS «Ventas por confirmar»): the sales agent leaves a venta por confirmar; the reviewer resolves it.
-const { makeSalesAgent } = await import('../server/modules/agent/app/salesAgent.ts')
-const { makeConsolidatedRegistrar } = await import('../server/modules/agent/app/registrar.ts')
-const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
-const { makeFileAgentStore } = await import('../server/modules/agent/infra/fileAgentStore.ts')
-const { reservedFromOperations } = await import('../server/modules/agent/app/reservations.ts')
+const { makeSalesAgent } = await import('../layers/modules/agent/server/application/salesAgent.ts')
+const { makeConsolidatedRegistrar } = await import('../layers/modules/agent/server/application/registrar.ts')
+const { makeDraftValidator } = await import('../layers/modules/agent/server/application/validateDraft.ts')
+const { makeFileAgentStore } = await import('../layers/modules/agent/server/infrastructure/fileAgentStore.ts')
+const { reservedFromOperations } = await import('../layers/modules/agent/server/application/reservations.ts')
 const {
   makeReviewDesk, ReviewConflictError, ReviewInvalidError, ReviewPendingError, ReviewNotFoundError
-} = await import('../server/modules/agent/app/reviewDesk.ts')
-const { SaleRejectedByPosError } = await import('../server/modules/agent/contracts.ts')
+} = await import('../layers/modules/agent/server/application/reviewDesk.ts')
+const { SaleRejectedByPosError } = await import('../layers/modules/agent/server/application/contracts.ts')
 
 const CUADERNO = { id: randomUUID(), name: 'Cuaderno A4 cuadriculado', sku: 'CUA-1', brand: 'A', unit: 'unidad', stock: 20, avg_cost: 3 }
 const LAPICERO = { id: randomUUID(), name: 'Lapicero azul', sku: 'LAP-1', brand: 'L', unit: 'unidad', stock: 50, avg_cost: 0.8 }

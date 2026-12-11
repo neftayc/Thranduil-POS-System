@@ -7,8 +7,8 @@ import {
   type RegisterSaleInput
 } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
-import { SaleRejectedByPosError } from '../../../server/modules/agent/contracts'
-import { makeDomainSaleExecutor } from '../../../server/modules/agent/infra/domainSaleExecutor'
+import { SaleRejectedByPosError } from '../../../layers/modules/agent/server/application/contracts'
+import { makeDomainSaleExecutor } from '../../../layers/modules/agent/server/infrastructure/domainSaleExecutor'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
 import { createDb } from '../../../layers/core/server/shared/infrastructure/db/client'
 import { createUnitOfWork } from '../../../layers/core/server/shared/infrastructure/unitOfWork'

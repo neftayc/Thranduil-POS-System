@@ -14,8 +14,8 @@ import { createClient } from '@supabase/supabase-js'
 dotenv.config({ quiet: true })
 const requireNuxt = createRequire(import.meta.resolve('nuxt/package.json'))
 const jiti = requireNuxt('jiti').createJiti(import.meta.url)
-const { makeOpenAIEmbedder, embeddingModelName } = await jiti.import('../server/modules/agent/infra/openaiEmbeddings.ts')
-const { makeProductSearchIndexer } = await jiti.import('../server/modules/agent/infra/productSearchIndexer.ts')
+const { makeOpenAIEmbedder, embeddingModelName } = await jiti.import('../layers/modules/agent/server/infrastructure/openaiEmbeddings.ts')
+const { makeProductSearchIndexer } = await jiti.import('../layers/modules/agent/server/infrastructure/productSearchIndexer.ts')
 
 const url = process.env.SUPABASE_URL || process.env.NUXT_PUBLIC_SUPABASE_URL
 const serviceRole = process.env.SUPABASE_SERVICE_ROLE

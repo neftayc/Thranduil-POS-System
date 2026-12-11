@@ -6,8 +6,8 @@ import { join } from 'node:path'
 
 const {
   makeSellerSessions, makeSealer, endOfWorkdayLima, IdentificationError, SellerRejectedError, MAX_APPROVAL_FAILURES, MAX_MATCH_FAILURES
-} = await import('../server/modules/agent/app/sellerSessions.ts')
-const { makeFileSellerSessionStore } = await import('../server/modules/agent/infra/fileSellerSessionStore.ts')
+} = await import('../layers/modules/agent/server/application/sellerSessions.ts')
+const { makeFileSellerSessionStore } = await import('../layers/modules/agent/server/infrastructure/fileSellerSessionStore.ts')
 
 const KEY = 'clave-de-prueba-no-es-un-secreto-real-0123456789'
 const LINK = 'http://127.0.0.1:3000/vincular'

@@ -6,13 +6,13 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 // Use the TypeScript loader already supplied by Nuxt, without adding a test runtime.
-const { makeSalesAgent } = await import('../server/modules/agent/app/salesAgent.ts')
-const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
-const { parseAgentDraft } = await import('../server/modules/agent/app/proposalAdapter.ts')
-const { makeFileAgentStore } = await import('../server/modules/agent/infra/fileAgentStore.ts')
+const { makeSalesAgent } = await import('../layers/modules/agent/server/application/salesAgent.ts')
+const { makeDraftValidator } = await import('../layers/modules/agent/server/application/validateDraft.ts')
+const { parseAgentDraft } = await import('../layers/modules/agent/server/application/proposalAdapter.ts')
+const { makeFileAgentStore } = await import('../layers/modules/agent/server/infrastructure/fileAgentStore.ts')
 const {
   instructionSchema, saleDraftSchema, AgentConflictError, AgentForbiddenError, SaleNotCommittedError, SaleRejectedByPosError
-} = await import('../server/modules/agent/contracts.ts')
+} = await import('../layers/modules/agent/server/application/contracts.ts')
 
 // ---------------------------------------------------------------- fixtures
 
@@ -656,7 +656,7 @@ test('pregunta de catálogo en dry-run lleva la marca de simulación; una respue
 
 // ---------------------------------------------------------------- search is read-only by default
 
-const { makeSupabaseAgentCatalog, searchAutoindexIntervalMs } = await import('../server/modules/agent/infra/supabaseAgentCatalog.ts')
+const { makeSupabaseAgentCatalog, searchAutoindexIntervalMs } = await import('../layers/modules/agent/server/infrastructure/supabaseAgentCatalog.ts')
 
 /** Fake Supabase client: the hybrid RPC exists (migration applied) and every write is recorded. */
 const recordingDb = () => {
@@ -707,8 +707,8 @@ test('control: solo con POS_AGENT_SEARCH_AUTOINDEX=1 y fuera de dry-run se index
 
 // ---------------------------------------------------------------- security review fixes
 
-const { resolveAgentModes, describeAgentModes, memoizeByKey } = await import('../server/modules/agent/app/runtimeModes.ts')
-const { paymentMentioned, quantityGrounded, resolveQuantity: quantityResolver } = await import('../server/modules/agent/app/grounding.ts')
+const { resolveAgentModes, describeAgentModes, memoizeByKey } = await import('../layers/modules/agent/server/application/runtimeModes.ts')
+const { paymentMentioned, quantityGrounded, resolveQuantity: quantityResolver } = await import('../layers/modules/agent/server/application/grounding.ts')
 
 test('M2: el dry-run se activa en tiempo de ejecución si cualquier fuente lo pide (también en un build de producción)', () => {
   // runtimeConfig baked at build time as false, but the process is launched with the variable:
@@ -974,7 +974,7 @@ test('palabras: «uno» o un número dentro del nombre del producto no cuenta co
 
 // ---------------------------------------------------------------- precio dictado: opción A (por confirmar, el revisor aprueba)
 
-const { listPendingPriceReviews } = await import('../server/modules/agent/app/priceReview.ts')
+const { listPendingPriceReviews } = await import('../layers/modules/agent/server/application/priceReview.ts')
 
 test('precio dictado distinto al de lista → por confirmar (price_modified) para owner, manager, cajero y rol sin especificar', async t => {
   for (const seller of [OWNER, MANAGER, CAJERO, ANA]) {
@@ -1073,7 +1073,7 @@ test('dry-run con precio dictado distinto y cantidad por defecto: would_be pendi
 })
 
 test('el dictado «$1» se lee como un sol: es precio, no cantidad', async () => {
-  const { moneyMentions } = await import('../server/modules/agent/app/grounding.ts')
+  const { moneyMentions } = await import('../layers/modules/agent/server/application/grounding.ts')
   assert.deepEqual(moneyMentions('Un lápiz de $1. Vender.'), [1])
   assert.deepEqual(moneyMentions('dos cuadernos a $4.50'), [4.5])
   assert.equal(quantityResolver('dos cuadernos a $4.50', null, 'cuaderno', [], { singleLine: true }).quantity, 2)
@@ -1293,9 +1293,9 @@ test('pago: uno dicho que no está disponible, o varios distintos → por confir
 
 // ---------------------------------------------------------------- paso 3: registrador simplificado (POS_AGENT_SELECTOR=llm)
 
-const { makeConsolidatedRegistrar, phraseInDictation } = await import('../server/modules/agent/app/registrar.ts')
-const { saleConsolidatedSchema } = await import('../server/modules/agent/contracts.ts')
-const { resolveSelectorMode } = await import('../server/modules/agent/app/runtimeModes.ts')
+const { makeConsolidatedRegistrar, phraseInDictation } = await import('../layers/modules/agent/server/application/registrar.ts')
+const { saleConsolidatedSchema } = await import('../layers/modules/agent/server/application/contracts.ts')
+const { resolveSelectorMode } = await import('../layers/modules/agent/server/application/runtimeModes.ts')
 
 const DICTADO = 'dos cuadernos A4 y un lapicero azul, pago con yape'
 const cline = o => ({ phrase: 'dos cuadernos A4', product_id: CUADERNO.id, quantity: 2, unit: null, price_said: null, confidence: 'alta', reason: 'cuaderno A4', question: null, options: [], ...o })

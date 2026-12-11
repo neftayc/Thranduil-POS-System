@@ -4,8 +4,8 @@ import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { createDb } from '../../layers/core/server/shared/infrastructure/db/client'
-import { AgentBusyError, type Operation } from '../../server/modules/agent/contracts'
-import { makeDrizzleAgentStore } from '../../server/modules/agent/infra/drizzleAgentStore'
+import { AgentBusyError, type Operation } from '../../layers/modules/agent/server/application/contracts'
+import { makeDrizzleAgentStore } from '../../layers/modules/agent/server/infrastructure/drizzleAgentStore'
 
 // F8-T4 (D18): the agent's state is in the database, per business, and only one instance processes at a time.
 const url = process.env.DATABASE_URL

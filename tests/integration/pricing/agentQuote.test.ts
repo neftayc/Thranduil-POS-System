@@ -1,7 +1,7 @@
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { makeAgentQuote } from '../../../server/modules/agent/infra/agentQuote'
+import { makeAgentQuote } from '../../../layers/modules/agent/server/infrastructure/agentQuote'
 
 // F4-T9: the agent's official price comes from pricing.resolvePrices in the fallback business (seed: business A).
 const A = '00000000-0000-0000-0000-000000000001'

@@ -232,6 +232,22 @@
   5. Confirmar que el agente registra **solo** por casos de uso del núcleo (`registerSale`, `reserveStock`), nunca por RPC (§12). Debió quedar así en la Fase 6.
 - **Terminado cuando:** con el módulo inactivo, las rutas de API del módulo responden 404 a identidades válidas y las páginas de vinculación y revisión quedan inaccesibles. Probar también la protección específica de cada canal con el módulo activo.
 
+- **Implementado (2026-12-11):**
+  - **Capa propia `layers/modules/agent`** (registrada en `extends`), con 58 archivos movidos:
+    - `server/modules/agent` pasa a `server/application/` e `server/infrastructure/`; `contracts.ts` queda en `application/` porque usa zod.
+    - `server/utils/agent*.ts` pasa a `server/http/`.
+    - También se mueven las rutas `server/api/agent/*` y el plugin `agentModes`.
+    - Ya no queda nada en `server/modules`.
+  - **Tipado y lint estrictos:** ahora pasan también en el agente. Se quitaron 110 errores de tipos y 39 de lint sin cambiar el comportamiento; el arranque del modo usa `console.warn`.
+  - **Manifiesto:** declara `api: ['/api/agent']` y las páginas `/ventas-por-confirmar` y `/vincular`.
+    - El guard global responde 404 en las rutas con sesión.
+    - Las rutas del conector y de `/vincular` no pasan por el guard, así que comprueban el módulo al resolver el negocio (`requireAgentModule`).
+  - **Comprobado en el build** con el módulo apagado: `context` del conector, revisión y `lookup` de `/vincular` responden 404. Con el módulo activo vuelven a 200 y 400.
+  - **El agente registra solo por casos de uso del núcleo:** `registerSale` en `domainSaleExecutor.ts`, sin RPC. Así quedó desde la Fase 6.
+  - **Diferencias con el plan:**
+    - Las páginas siguen en `app/pages`, como el resto del frontend, hasta la Fase 9. El middleware de módulos ya bloquea su acceso cuando el módulo está apagado.
+    - Los permisos `agent.sessions.*` y la sección «Sesiones de Claude» ya existían; no se tocaron.
+
 ### F8-T8 — Cotizaciones a clientes, diferidas por D63
 
 Número reservado para trazabilidad. El desarrollo se planificará después de F9.

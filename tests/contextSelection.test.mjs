@@ -8,13 +8,13 @@ import { randomUUID } from 'node:crypto'
 
 // Agent 1: product selection by CONTEXT (type, features, tolerant brand) over the catalog snapshot.
 // Offline: no database, no OpenAI (the selector and the interpreter are mocks).
-const search = await import('../server/modules/agent/app/productSearch.ts')
-const conventions = await import('../server/modules/agent/app/catalogConventions.ts')
-const { withContextSelection, clarifiedChoice, spokenHints, negatedTerms } = await import('../server/modules/agent/app/contextSelection.ts')
-const { makeHybridDraftBuilder } = await import('../server/modules/agent/app/draftBuilder.ts')
-const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
-const { makeSalesAgent } = await import('../server/modules/agent/app/salesAgent.ts')
-const { makeFileAgentStore } = await import('../server/modules/agent/infra/fileAgentStore.ts')
+const search = await import('../layers/modules/agent/server/application/productSearch.ts')
+const conventions = await import('../layers/modules/agent/server/application/catalogConventions.ts')
+const { withContextSelection, clarifiedChoice, spokenHints, negatedTerms } = await import('../layers/modules/agent/server/application/contextSelection.ts')
+const { makeHybridDraftBuilder } = await import('../layers/modules/agent/server/application/draftBuilder.ts')
+const { makeDraftValidator } = await import('../layers/modules/agent/server/application/validateDraft.ts')
+const { makeSalesAgent } = await import('../layers/modules/agent/server/application/salesAgent.ts')
+const { makeFileAgentStore } = await import('../layers/modules/agent/server/infrastructure/fileAgentStore.ts')
 
 const snapshot = JSON.parse(readFileSync(new URL('./fixtures/catalog-snapshot.json', import.meta.url)))
 const brands = search.brandVocabulary(snapshot)

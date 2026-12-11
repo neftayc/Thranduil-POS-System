@@ -19,5 +19,5 @@
     "./shared/**/*"
   ],
   // Layer nuxt.config.ts files use the defineNuxtConfig global, which only exists in the root Nuxt project.
-  "exclude": ["./node_modules", "./.nuxt/**", "./.output/**", "./.claude/**", "./playwright-report/**", "./test-results/**", "./layers/*/node_modules", "./layers/*/nuxt.config.ts"]
+  "exclude": ["./node_modules", "./.nuxt/**", "./.output/**", "./.claude/**", "./playwright-report/**", "./test-results/**", "./layers/*/node_modules", "./layers/*/nuxt.config.ts", "./layers/*/*/nuxt.config.ts"]
 }

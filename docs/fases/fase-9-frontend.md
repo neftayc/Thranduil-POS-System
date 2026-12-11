@@ -231,10 +231,24 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - **Permisos:** `pricing.edit` (solo dueño).
 - **Terminado cuando:** las cuatro reglas se crean, editan y borran; Playwright en verde.
 
+- **Avance (2026-12-11):** hecho.
+  - **Test:** `tests/e2e/pricing.spec.ts` crea, edita y borra cada uno de los cuatro tipos de regla y revisa en la BD montos, grupo, prioridad y fechas en hora de Lima. También comprueba que el encargado y el cajero son redirigidos.
+  - **División:** `pricing.vue` pasa de 833 a 24 líneas. Quedan `PricingHeader` y un editor por tipo de regla, más `usePricingRules.ts`. El bloque try/loading/mensaje pasa a `useAsyncAction.ts`.
+  - **Corrección:** «Promoción actualizada.» nunca se mostraba; ahora sí.
+  - **Pendiente:** los esquemas zod de `shared/schemas/pricing.ts` no se usan en los formularios. Importan código del servidor y leen los montos como texto, así que usarlos cambiaría lo que se envía. Queda para cuando se unifiquen los formularios.
+
 #### F9-T11 — `pages/inventory.vue` (989 líneas) · después de la Fase 5
 - **División:** `CountSessionHeader.vue`, `CountTable.vue`, `ApplyAdjustmentsDialog.vue`, `TransferDialog.vue` (transferencias entre ubicaciones, Fase 5).
 - **Permisos:** `inventory.count` (registrar) frente a `inventory.apply` (aplicar).
 - **Terminado cuando:** un cajero puede contar pero no aplicar; Playwright en verde.
+
+- **Avance (2026-12-11):** hecho.
+  - **Test:** `tests/e2e/inventory.spec.ts` cubre dos casos.
+    - **Cajero:** cuenta, pero no ve «Aplicar» y el POST directo responde 403. El stock no cambia.
+    - **Dueño:** aplica con doble clic. Queda un solo `adjustment_in` y una línea aplicada; repetir el POST responde `changed:false`.
+  - **División:** `inventory.vue` pasa de 998 a 42 líneas. Quedan `CountSessionHeader`, `CountTable`, `CountCard`, `ApplyAdjustmentsBar`, `useInventoryCount.ts` y `composables/inventory/`.
+  - **Permiso:** «Aplicar» y «Cerrar sesión» ahora se muestran con `inventory.apply`, el mismo permiso que revisa el servidor. Antes se usaba `products.edit`.
+  - **Sin diálogo ni transferencias:** la página aplica fila por fila, así que no hay `ApplyAdjustmentsDialog`. Tampoco hay `TransferDialog`, porque las transferencias no tienen pantalla mientras cada negocio tenga una sola ubicación (Fase 5).
 
 #### F9-T12 — Reportes restantes · después de su tarea en la Fase 7
 - `product-profitability.vue` (799): tabla paginada de Nuxt UI, filtros de rango, gráficos con la librería de F7-T0.

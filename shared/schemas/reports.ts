@@ -41,3 +41,10 @@ export const productProfitabilitySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).default(0)
 }).and(periodRangeSchema)
+
+/** R5 (F7-T9): restock by sales; the window ends on the cutoff date (today by default). */
+export const salesRestockSchema = z.object({
+  as_of_date: day.optional(),
+  include_adjust_out_as_sales: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
+  limit: z.coerce.number().int().min(10).max(20000).default(5000)
+})

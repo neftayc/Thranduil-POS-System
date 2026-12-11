@@ -280,6 +280,16 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **Archivos:** función SQL; `queries/salesRestock.ts`; `api/reports/sales-restock.get.ts` queda en unas 20 líneas; `components/stock-ai/SalesSuggestedView.vue` (solo la fuente).
 - **Permiso:** `purchases.register`, como en F0 para el reporte de reposición que expone costos de compra.
 - **Terminado cuando:** test de exactitud en verde y p95 < 1 s.
+- **Implementado (2026-12-11):**
+  - **SQL.** `report_sales_restock(p_as_of, p_adjust_out_as_sales, p_limit)` (migración `20261211135244`) mantiene el contrato de `SalesSuggestedView.vue`, que no cambió.
+    - Ventana: del 1 de enero del año anterior a la fecha de corte, en la zona del negocio.
+    - Cantidades en unidad base, tomadas de los movimientos de stock: venta neta (ventas menos anulaciones y devoluciones), compras con sus correcciones y, si se pide, las salidas por ajuste.
+    - Stock disponible = saldo − reservas activas. Costo = último costo de compra o, sin compras, el costo promedio.
+    - Sin fecha de corte usa hoy; la página sigue enviando `2026-03-09`.
+  - **Hallazgo de aislamiento.** La ruta vieja usaba el cliente admin y leía el catálogo y los movimientos de todos los negocios. La nueva corre con RLS bajo el permiso `purchases.register`.
+  - **Ruta.** `layers/core/server/api/reports/sales-restock.get.ts`, de 306 líneas a 8.
+  - **Sin test nuevo.** El reporte sugiere cantidades y no mueve dinero ni stock (regla de tests de la fase).
+  - **Medición HTTP, «Perf Uno», 5.000 productos:** 0,57 a 0,84 s, con 3 MB porque la página pide hasta 5.000 filas, como antes. Antes: 10,5 s con error.
 
 #### F7-T10 — R6 y R7 Reportes escolares
 - **Objetivo:** las mismas reglas para los reportes de la papelería, antes de que la Fase 8 los mueva a su capa.

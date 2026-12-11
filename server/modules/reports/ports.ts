@@ -51,28 +51,6 @@ export type ProductProfitabilitySummary = {
   inventory_value_total: number
 }
 
-export type FinancialSummaryResult = {
-  generated_at: string
-  period_code: ProductProfitabilityPeriodCode
-  period_start: string
-  period_end: string | null
-  adjustments_counted_as_sales: boolean
-  purchase_items_count: number
-  sale_items_count: number
-  adjustment_items_count: number
-  purchases_total: number
-  sales_recorded_total: number
-  sales_from_adjustment_total: number
-  sales_total: number
-  sales_cogs_total: number
-  adjustments_cogs_total: number
-  gross_profit_total: number
-  balance_total: number
-  margin_pct: number
-  profit_ten_percent: number
-  net_after_profit_share: number
-}
-
 export type ExecutiveProfitabilityBucketGranularity =
   | 'weekly'
   | 'monthly'
@@ -133,6 +111,5 @@ export type ProductProfitabilityResult = {
 
 export type ReportsRepository = {
   getProductProfitability(query?: ProductProfitabilityQuery): Promise<ProductProfitabilityResult>
-  getFinancialSummary(query?: ProductProfitabilityQuery): Promise<FinancialSummaryResult>
   getExecutiveProfitability(query?: ProductProfitabilityQuery): Promise<ExecutiveProfitabilityResult>
 }

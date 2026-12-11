@@ -229,6 +229,16 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **Archivos:** función SQL; `queries/financialSummary.ts`; `api/reports/financial-summary.get.ts`; `pages/financial-summary.vue` (selector de rango en vez de periodos fijos).
 - **Permiso:** `reports.costs`.
 - **Terminado cuando:** test de exactitud en verde y p95 < 1 s; se eliminan `getFinancialSummary` del repositorio antiguo y los alias `LEGACY_PERIOD_ALIASES` del handler.
+- **Implementado (2026-12-11):**
+  - **SQL.** `report_financial_summary(p_from, p_to, p_adjustments_as_sales)` (migración `20261211131213`) mantiene el contrato de la página.
+    - Las ventas siguen la regla de T0.
+    - El costo es FIFO por asignaciones, menos el costo devuelto.
+    - La regla del periodo de recuperación (faltantes de conteos valorados como venta) queda como parámetro.
+    - La participación del 10 % se calcula en SQL.
+  - **Ruta.** `layers/core/server/api/reports/financial-summary.get.ts` (`reports.costs`). Se borraron la ruta vieja, `getFinancialSummary` y su método del repositorio.
+  - **Periodos durante la transición de D53.** `shared/schemas/reports.ts` (`periodRangeSchema`) acepta `from`/`to` o los dos periodos fijos con sus alias viejos y los traduce a rangos. La página todavía envía `period`, así que el selector de fechas y el retiro de los alias quedan para cuando las tres páginas de costos lo tengan (T7, T8).
+  - **Test.** Lo cubre el test de reportes: la venta suma 10,00 de ventas y 4,00 de costo, y anularla lo deja todo igual.
+  - **Medición en SQL, «Perf Uno»:** periodo de recuperación 0,83 s; periodo estándar 0,45 s.
 
 #### F7-T7 — R3 Rentabilidad por producto
 - **SQL:** `report_product_profitability(p_from, p_to, p_limit, p_offset, p_sort)` → por producto: unidades vendidas (en unidad base), ingresos, costo FIFO, margen, % margen, rotación. **Paginado.**

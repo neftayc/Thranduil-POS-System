@@ -2,7 +2,7 @@ import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { makeReservationPorts, receive } from '../../../layers/core/server/contexts/inventory'
-import { dashboard, salesSummary } from '../../../layers/core/server/contexts/reports'
+import { dashboard, financialSummary, salesSummary } from '../../../layers/core/server/contexts/reports'
 import { makeCashPorts, makeSalesPorts, openCashSession, closeCashSession, registerSale, voidSale } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
@@ -13,7 +13,7 @@ const url = process.env.DATABASE_URL
 const A = '00000000-0000-0000-0000-000000000001'
 const OWNER = '00000001-0000-4000-8000-000000000001'
 
-describe.skipIf(!url)('R1 dashboard and R8 POS summary (F7-T4, F7-T5)', () => {
+describe.skipIf(!url)('R1 dashboard, R8 POS summary and R2 financial summary (F7-T4 to F7-T6)', () => {
   const { db, close } = createDb(url ?? 'postgresql://unused@127.0.0.1:1/x', { max: 4 })
   const uow = createUnitOfWork(() => db)
   const admin = postgres(process.env.DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres', { max: 1 })
@@ -48,7 +48,9 @@ describe.skipIf(!url)('R1 dashboard and R8 POS summary (F7-T4, F7-T5)', () => {
     const totals = async () => {
       const d = await run((tx) => dashboard(tx, {}, true))
       const today = (await run((tx) => salesSummary(tx, {}))) as { salesCount: number; revenue: string }
-      return { count: d.salesCount, net: d.salesNet, cost: d.costOfSales, todayCount: today.salesCount, todayNet: String(today.revenue) }
+      const f = await run((tx) => financialSummary(tx, { code: null, from: '2000-01-01', to: '2999-12-31', adjustmentsAsSales: false }))
+      return { count: d.salesCount, net: d.salesNet, cost: d.costOfSales, todayCount: today.salesCount, todayNet: String(today.revenue),
+        fSales: f.sales_total!, fCogs: f.sales_cogs_total! }
     }
     const before = await totals()
     const sale = await run((tx) => registerSale(makeSalesPorts(tx, A), {
@@ -58,7 +60,8 @@ describe.skipIf(!url)('R1 dashboard and R8 POS summary (F7-T4, F7-T5)', () => {
     const sold = await totals()
     expect([sold.count - before.count, Money.of(sold.net).minus(Money.of(before.net)).toString(),
       Money.of(sold.cost!).minus(Money.of(before.cost!)).toString(), sold.todayCount - before.todayCount,
-      Money.of(sold.todayNet).minus(Money.of(before.todayNet)).toString()]).toEqual([1, '10.00', '4.00', 1, '10.00'])
+      Money.of(sold.todayNet).minus(Money.of(before.todayNet)).toString(), Money.of(sold.fSales).minus(Money.of(before.fSales)).toString(),
+      Money.of(sold.fCogs).minus(Money.of(before.fCogs)).toString()]).toEqual([1, '10.00', '4.00', 1, '10.00', '10.00', '4.00'])
     await run((tx) => voidSale(makeSalesPorts(tx, A), { saleId: sale.id, reason: 'Prueba' }))
     expect(await totals()).toEqual(before)
     await run((tx) => closeCashSession(makeCashPorts(tx, A), { countedAmount: Money.of('0') }))

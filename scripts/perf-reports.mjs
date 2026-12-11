@@ -32,7 +32,9 @@ const endpoints = [
   '/api/reports/executive-profitability',
   '/api/reports/sales-restock',
   '/api/reports/school-restock',
-  '/api/sales/page'
+  '/api/sales/page',
+  '/api/inventory/page',
+  '/api/purchases/page'
 ]
 const rows = []
 for (const path of endpoints) {

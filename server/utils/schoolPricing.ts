@@ -13,7 +13,7 @@ export const priceSchoolItems = async ({ uow, tenantId }: Pick<ApiHandlerContext
   const targets = (items as SchoolItem[]).flatMap((item) =>
     (item.brands ?? []).flatMap((brand) => (brand.product ? [{ product: brand.product, qty: String(item.qty || 1) }] : [])))
   if (!targets.length) return
-  const { data: stock } = await getSupabaseAdminClient().from('product_catalog').select('id, stock_on_hand')
+  const { data: stock } = await getSupabaseAdminClient().from('product_catalog_lite').select('id, stock_on_hand')
     .in('id', [...new Set(targets.map((t) => t.product.id))])
   const onHand = new Map((stock ?? []).map((p) => [p.id, Number(p.stock_on_hand) || 0]))
   targets.forEach((t) => { t.product.stock_on_hand = onHand.get(t.product.id) ?? 0 })

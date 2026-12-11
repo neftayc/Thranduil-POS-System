@@ -168,7 +168,7 @@ export const matchProductsCore = async (itemsList: Array<{ qty: number; item: st
 
     if (productIds.size > 0) {
       const { data: latestProducts } = await supabase
-        .from('product_catalog')
+        .from('product_catalog_lite')
         .select('id, sale_price, stock_on_hand')
         .in('id', Array.from(productIds))
       

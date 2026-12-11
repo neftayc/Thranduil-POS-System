@@ -12,8 +12,7 @@ export const purchasesPage = async (tx: Tx) => {
   const [uomCatalog, suppliers, products, conversions, history] = [
     await tx.execute(sql`select code, label from public.uom_catalog where tenant_id = ${tenant} and active order by label`),
     await tx.execute(sql`select id, name from public.suppliers where tenant_id = ${tenant} order by name`),
-    await tx.execute(sql`select id, name, unit, avg_cost from public.product_catalog
-                         where id in (select id from public.products where tenant_id = ${tenant}) order by name`),
+    await tx.execute(sql`select id, name, unit, avg_cost from public.product_catalog_lite where tenant_id = ${tenant} order by name`),
     await tx.execute(sql`select product_id, unit_name, factor_to_base, is_active from public.product_unit_conversions
                          where tenant_id = ${tenant} and is_active`),
     await tx.execute(sql`

@@ -27,7 +27,7 @@ export const readSelectorRows = async (db: SupabaseClient): Promise<Rows> => {
   const now = new Date().toISOString()
   const live = (q: any) => q.eq('active', true).is('customer_group', null).or(`starts_at.is.null,starts_at.lte.${now}`).or(`ends_at.is.null,ends_at.gte.${now}`)
   const [products, conversions, presentationPrices, tiers, payments] = await Promise.all([
-    page(db, 'product_catalog', 'id, name, brand, product_type, unit, sale_price, stock_on_hand, updated_at', q => q.eq('active', true).order('id')),
+    page(db, 'product_catalog_lite', 'id, name, brand, product_type, unit, sale_price, stock_on_hand, updated_at', q => q.eq('active', true).order('id')),
     page(db, 'product_unit_conversions', 'product_id, unit_name, factor_to_base', q => q.eq('is_active', true).order('id')),
     page(db, 'product_presentation_prices', 'product_id, unit_name, price_uom, priority', q => live(q).order('priority')),
     page(db, 'product_wholesale_tiers', 'product_id, min_qty_base, unit_price_base, priority', q => live(q).order('min_qty_base')),

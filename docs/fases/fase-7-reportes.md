@@ -172,6 +172,24 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
   3. Dejar `product_catalog` (o su sucesora) **solo** para reportes de costo.
   4. `ensureAutoSku` (`supabaseProductsRepository.ts:38`): si sigue existiendo, consultar `products` (índice único en `sku`), no la vista.
 - **Terminado cuando:** `grep product_catalog` fuera de `contexts/reports` no devuelve nada; el POS carga el catálogo en menos de 300 ms con 5.000 productos.
+- **Implementado (2026-12-11):**
+  - **Vista nueva.** `product_catalog_lite` (migración `20261211125849`, con `security_invoker`, y rollback). Trae producto, categoría, `item_kind`, precio vigente, y stock y costo promedio del saldo de la ubicación principal. No calcula FIFO ni costos de compra.
+  - **Consumidores que pasan a la vista nueva:**
+    - páginas de ventas, compras e inventario;
+    - búsqueda de productos, `aiLogic` y `schoolPricing`;
+    - catálogo y selector del agente.
+    - Cambio de comportamiento: el agente compara el precio con el costo promedio del saldo (D20), no con el promedio histórico de compras.
+  - **Siguen en `product_catalog`:**
+    - la página de productos, que muestra FIFO y presentaciones pendientes;
+    - las cotizaciones de proveedores, que leen el último costo de compra de pocos productos por id;
+    - los reportes, que se reemplazan en T4 a T10.
+
+    Por eso el criterio de `grep` se cumplirá al cerrar T12, no en esta tarea.
+  - **Medición en SQL, «Perf Uno»:**
+    - catálogo del POS (5.000 productos): 90–190 ms, frente a unos 250 ms de la vista pesada con las mismas columnas;
+    - últimas 50 ventas: 5 ms.
+
+    Por HTTP, la página de ventas tardó 16 s y la de inventario 3,3 s, pero en ese momento corría otro stack de Supabase en la máquina y la base daba `i/o timeout`. Hay que repetir la medición en una máquina libre antes de cerrar la fase.
 
 #### F7-T4 — R1 Dashboard
 - **Objetivo:** totales correctos con cualquier volumen.

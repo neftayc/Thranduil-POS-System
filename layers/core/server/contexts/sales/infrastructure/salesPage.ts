@@ -13,8 +13,8 @@ const rows = async (tx: Tx, query: SQL) =>
  * stock, presentations, payment methods, customers and groups, the last 50 sales, and the open orders.
  */
 export const salesPage = async (tx: Tx) => ({
-  products: await rows(tx, sql`select id, name, sku, brand, category_name, unit, sale_price, stock_on_hand from public.product_catalog
-                               where active and id in (select id from public.products where tenant_id = ${tenant}) order by name`),
+  products: await rows(tx, sql`select id, name, sku, brand, category_name, unit, sale_price, stock_on_hand from public.product_catalog_lite
+                               where active and tenant_id = ${tenant} order by name`),
   conversions: await rows(tx, sql`select product_id, unit_name, factor_to_base, is_active from public.product_unit_conversions
                                   where tenant_id = ${tenant} and is_active`),
   paymentMethods: await rows(tx, sql`select code, label from public.payment_method_catalog where tenant_id = ${tenant} and active

@@ -51,7 +51,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
     if (docsCache && Date.now() - docsCache.at < CACHE_MS) return docsCache
     const docs: SearchDoc[] = []
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from('product_catalog').select('id, name, sku, brand, product_type').eq('active', true).range(from, from + 999)
+      const { data, error } = await db.from('product_catalog_lite').select('id, name, sku, brand, product_type').eq('active', true).range(from, from + 999)
       if (error) throw error
       docs.push(...(data || []).map((row: any) => ({ id: row.id, name: row.name, sku: row.sku, brand: row.brand, category: row.product_type })))
       if (!data || data.length < 1000) break
@@ -103,7 +103,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
   const getProducts = async (input: string[]) => {
     const ids = input.filter(isUuid)
     if (!ids.length) return []
-    const { data, error } = await db.from('product_catalog').select(columns).eq('active', true).in('id', ids)
+    const { data, error } = await db.from('product_catalog_lite').select(columns).eq('active', true).in('id', ids)
     if (error) throw error
     return (data || []).map(product)
   }
@@ -117,7 +117,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
     },
     async findProducts(text, sku) {
       if (sku?.trim()) {
-        const { data, error } = await db.from('product_catalog').select(columns).eq('active', true).eq('sku', sku.trim()).limit(8)
+        const { data, error } = await db.from('product_catalog_lite').select(columns).eq('active', true).eq('sku', sku.trim()).limit(8)
         if (error) throw error
         return (data || []).map(product)
       }
@@ -129,7 +129,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
     },
     async getProduct(id) {
       if (!isUuid(id)) return null
-      const { data, error } = await db.from('product_catalog').select(columns).eq('active', true).eq('id', id).maybeSingle()
+      const { data, error } = await db.from('product_catalog_lite').select(columns).eq('active', true).eq('id', id).maybeSingle()
       if (error) throw error
       return data ? product(data) : null
     },
@@ -154,7 +154,7 @@ export const makeSupabaseAgentCatalog = (options: HybridSearchOptions = {}): Omi
       return data || []
     },
     async stockLevels(ids) {
-      const { data, error } = await db.from('product_catalog').select('id, name, unit, stock_on_hand, min_stock').in('id', ids)
+      const { data, error } = await db.from('product_catalog_lite').select('id, name, unit, stock_on_hand, min_stock').in('id', ids)
       if (error) throw error
       return (data || []).map((row: any) => ({ id: row.id, name: row.name, unit: row.unit, stock: Number(row.stock_on_hand), min_stock: Number(row.min_stock || 0) }))
     }

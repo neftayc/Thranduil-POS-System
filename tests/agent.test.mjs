@@ -10,7 +10,6 @@ const { makeSalesAgent } = await import('../server/modules/agent/app/salesAgent.
 const { makeDraftValidator } = await import('../server/modules/agent/app/validateDraft.ts')
 const { parseAgentDraft } = await import('../server/modules/agent/app/proposalAdapter.ts')
 const { makeFileAgentStore } = await import('../server/modules/agent/infra/fileAgentStore.ts')
-const { makeSupabaseSaleExecutor, isDefinitiveRpcError } = await import('../server/modules/agent/infra/supabaseSaleExecutor.ts')
 const {
   instructionSchema, saleDraftSchema, AgentConflictError, AgentForbiddenError, SaleNotCommittedError, SaleRejectedByPosError
 } = await import('../server/modules/agent/contracts.ts')
@@ -475,29 +474,6 @@ test('sin alertas cuando el stock está holgado; un fallo de alertas no altera l
 
 // ---------------------------------------------------------------- executor (create_sale)
 
-test('ejecutor: error con código = no registrada; sin código = indeterminado; guarda antes de llamar', async () => {
-  assert.equal(isDefinitiveRpcError({ message: 'Stock insuficiente', code: 'P0001' }), true)
-  assert.equal(isDefinitiveRpcError({ message: 'TypeError: fetch failed', code: '' }), false)
-  assert.equal(isDefinitiveRpcError({ message: '<html>502</html>' }), false)
-
-  const sale = { customer_id: null, payment_method: 'efectivo', currency: 'PEN', total: 10, items: [{ product_id: CUADERNO.id, name: 'x', qty: 2, unit_name: 'unidad', price_unit: 5, factor: 1, total: 10 }] }
-  const order = []
-  const rpc = answer => async (token, args) => { order.push(['rpc', token, args.p_items[0].price_unit]); return answer }
-  const before = async () => { order.push(['before']) }
-
-  const ok = await makeSupabaseSaleExecutor(async () => 'tok-ana', rpc({ data: 'sale-uuid', error: null }))(sale, before)
-  assert.deepEqual(ok, { saleId: 'sale-uuid', total: 10 })
-  assert.deepEqual(order, [['before'], ['rpc', 'tok-ana', 5]])
-
-  await assert.rejects(makeSupabaseSaleExecutor(async () => 't', rpc({ data: null, error: { message: 'Stock insuficiente', code: 'P0001' } }))(sale, before), SaleRejectedByPosError)
-  await assert.rejects(makeSupabaseSaleExecutor(async () => 't', rpc({ data: null, error: { message: 'fetch failed', code: '' } }))(sale, before),
-    error => !(error instanceof SaleRejectedByPosError) && !(error instanceof SaleNotCommittedError))
-
-  order.length = 0
-  await assert.rejects(makeSupabaseSaleExecutor(async () => { throw new Error('Sesión revocada.') }, rpc({ data: 'x', error: null }))(sale, before), SaleNotCommittedError)
-  assert.deepEqual(order, []) // never dispatched
-})
-
 // ---------------------------------------------------------------- SaleProposal (agent 1, hybrid search)
 
 const proposal = (overrides = {}, item = {}) => ({
@@ -810,32 +786,6 @@ test('B2: una sola instancia por proceso mientras la configuración no cambie', 
   assert.equal(built, 2)
 })
 
-const saleForExecutor = { customer_id: null, payment_method: 'efectivo', currency: 'PEN', total: 10, items: [{ product_id: CUADERNO.id, name: 'x', qty: 2, unit_name: 'unidad', price_unit: 5, factor: 1, total: 10 }] }
-
-test('B5: el detalle del error de Postgres va al log del servidor; al chat solo llega el código', async t => {
-  const logged = []
-  const executor = makeSupabaseSaleExecutor(async () => 't', async () => ({ data: null, error: { code: 'P0001', message: 'Stock insuficiente para Cuaderno Secreto' } }), { log: (m, d) => logged.push(d) })
-  await assert.rejects(executor(saleForExecutor, async () => {}), error => error instanceof SaleRejectedByPosError && error.message === 'P0001')
-  assert.deepEqual(logged, [{ code: 'P0001', message: 'Stock insuficiente para Cuaderno Secreto' }])
-  const { run } = await setup(t, { execute: executor })
-  const response = await run(instruction())
-  assert.equal(response.status, 'pending_review')
-  assert.match(response.message, /código P0001/)
-  assert.doesNotMatch(JSON.stringify(response), /Secreto|Stock insuficiente para/)
-})
-
-test('B3: si create_sale no responde, el ejecutor corta por timeout y la venta queda indeterminada (pending) sin reintento', async t => {
-  let calls = 0
-  const hanging = makeSupabaseSaleExecutor(async () => 't', () => { calls++; return new Promise(() => {}) }, { timeoutMs: 20, log: () => {} })
-  await assert.rejects(hanging(saleForExecutor, async () => {}), error => !(error instanceof SaleRejectedByPosError) && /timeout/.test(error.message))
-  const { run, dependencies } = await setup(t, { execute: makeSupabaseSaleExecutor(async () => 't', () => { calls++; return new Promise(() => {}) }, { timeoutMs: 20, log: () => {} }) })
-  const request = instruction()
-  const first = await run(request)
-  assert.equal(first.status, 'pending')
-  assert.equal((await dependencies.store.getOperation(first.operation_id)).state, 'executing')
-  assert.equal((await run(request)).status, 'pending') // the lock was released, and no second call
-  assert.equal(calls, 2) // one for the direct executor check, one for the orchestrated sale
-})
 
 // ---------------------------------------------------------------- supervisor observations
 
@@ -967,16 +917,6 @@ test('precio no dictado: se usa el oficial; price_changed sigue igual; un precio
   const same = await setup(t, { drafts: [draftOf({ items: [line({ price_said: 5 })] })] })
   assert.equal((await same.run(instruction('vende 2 cuadernos A4 a 5 soles, efectivo'), CAJERO)).status, 'completed')
   assert.equal(same.sent[0].items[0].manual_reason, undefined)
-})
-
-test('el ejecutor envía manual_discount_reason a create_sale solo cuando el precio difiere de lista', async () => {
-  const seen = []
-  const executor = makeSupabaseSaleExecutor(async () => 't', async (_token, args) => { seen.push(args.p_items); return { data: 'sale-1', error: null } }, { log: () => {} })
-  await executor({ ...saleForExecutor, items: [{ ...saleForExecutor.items[0], price_unit: 4, list_price: 5, manual_reason: 'Precio dictado por voz (lista S/ 5.00)' }, saleForExecutor.items[0]] }, async () => {})
-  assert.deepEqual(seen[0], [
-    { product_id: CUADERNO.id, qty: 2, unit_name: 'unidad', price_unit: 4, manual_discount_reason: 'Precio dictado por voz (lista S/ 5.00)' },
-    { product_id: CUADERNO.id, qty: 2, unit_name: 'unidad', price_unit: 5 }
-  ])
 })
 
 test('palabras: «dos cuadernos markin», «tres cintas masking», «una goma en barra», «media docena de lapiceros» = 6, «cuaderno 100 hojas» = 1', async () => {

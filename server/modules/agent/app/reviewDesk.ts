@@ -385,7 +385,7 @@ export const makeReviewDesk = (deps: ReviewDeskDependencies) => {
         op.execution = { request_id: `review:${reviewer.id}`, started_at: now(), settled: false }
         // Persist BEFORE create_sale: a lost answer must never lead to a second sale.
         await store.saveOperation(op)
-      })
+      }, op.id)
     } catch (error) {
       const dispatched = (op.state as Operation['state']) === 'executing'
       if (error instanceof SaleRejectedByPosError || error instanceof SaleNotCommittedError) {

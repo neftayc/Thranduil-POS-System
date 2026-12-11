@@ -392,6 +392,14 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   - la suite del agente (hoy 243 tests) pasa;
   - test de integración de punta a punta: agente → `registerSale` → venta con número, stock y reserva consumida;
   - el reintento tras un tiempo agotado no duplica la venta.
+- **Implementado (2026-12-10), parte de registro:**
+  - `server/modules/agent/infra/domainSaleExecutor.ts` reemplaza a `supabaseSaleExecutor` y llama a `registerSale` en el mismo proceso, con `source = 'agent'`. Lo usan el agente (`utils/agent.ts`) y el escritorio de revisión (`utils/agentReview.ts`).
+  - La clave de idempotencia sale del id de la operación, así que reintentar la misma operación devuelve su venta (SV14).
+  - Un `DomainError` es un rechazo definitivo (`SaleRejectedByPosError` con su código). Cualquier otro error es indeterminado, y reintentarlo no duplica.
+  - El negocio es el de respaldo de la plataforma, igual que `agentQuote`; `makeFallbackTenant` es compartido. Los permisos salen del rol (`effectivePermissions`).
+  - Se borran el ejecutor RPC, sus 4 tests y `salesAttribution.test.mjs`. Test de integración: una venta del agente con número y su reintento sin duplicar, más un rechazo.
+  - El modo de prueba (dry-run) no cambia: nunca llama al ejecutor.
+  - **Pendiente (pasos 3 y 4):** las reservas «por confirmar» del agente siguen en su almacén de archivos (`reservedFromOperations`) y no pasan aún a `stock_reservations`. Tampoco se aplican los permisos dados por usuario (D57).
 
 ### F6-T11 — Eventos de venta
 - **Archivos:** emisión dentro de los casos de uso; prueba del despachador de la Fase 1.

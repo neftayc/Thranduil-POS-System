@@ -7,6 +7,8 @@ import {
   type RegisterSaleInput
 } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
+import { SaleRejectedByPosError } from '../../../server/modules/agent/contracts'
+import { makeDomainSaleExecutor } from '../../../server/modules/agent/infra/domainSaleExecutor'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
 import { createDb } from '../../../layers/core/server/shared/infrastructure/db/client'
 import { createUnitOfWork } from '../../../layers/core/server/shared/infrastructure/unitOfWork'
@@ -217,5 +219,20 @@ describe.skipIf(!url)('registerSale', () => {
     await expect(give('1')).rejects.toThrow('supera')
     const [t] = await admin`select coalesce(sum(total), 0)::text as refunded from public.sale_returns where sale_id = ${sale.id}`
     expect([t!.refunded, await onHand(id), await layersOf(id)]).toEqual(['15.00', '20.000', ['1.000@2.0000', '2.000@2.0000']])
+  })
+
+  it('F6-T10: the agent registers through registerSale; retrying the same operation does not duplicate the sale', async () => {
+    const id = await product()
+    const execute = makeDomainSaleExecutor({ user: { id: OWNER, role: 'owner' }, authorize: async () => null, tenantId: async () => A, uow, log: () => {} })
+    const draft = { customer_id: null, payment_method: 'yape', currency: 'PEN', total: 10, items: [
+      { product_id: id, name: 'Venta', qty: 2, unit_name: 'unidad', price_unit: 5, factor: 1, total: 10 }
+    ] }
+    const operation = crypto.randomUUID()
+    const first = await execute(draft, async () => {}, operation)
+    const retry = await execute(draft, async () => {}, operation)
+    expect(retry.saleId).toBe(first.saleId)
+    const [s] = await admin`select source, series, total::text from public.sales where id = ${first.saleId}`
+    expect([{ ...s }, await onHand(id)]).toEqual([{ source: 'agent', series: 'T001', total: '10.00' }, '18.000'])
+    await expect(execute({ ...draft, payment_method: 'bitcoin' }, async () => {}, crypto.randomUUID())).rejects.toBeInstanceOf(SaleRejectedByPosError)
   })
 })

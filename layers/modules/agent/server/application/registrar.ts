@@ -14,7 +14,7 @@ export const phraseInDictation = (dictation: string, phrase: string) => {
 }
 
 /**
- * STEP 3 — simplified registrar (POS_AGENT_SELECTOR=llm). The selector agent (step 2) already
+ * STEP 3 — simplified registrar. The selector agent (step 2) already
  * understood the order; this only checks what is needed to register it, with facts from the POS:
  *   1. product_id exists and is active; the presentation (unit) is valid for it (it can be priced);
  *   2. quantity present, > 0 and whole in presentations sold by unit (a dozen allows 0.5). The
@@ -25,7 +25,7 @@ export const phraseInDictation = (dictation: string, phrase: string) => {
  *   5. the selector's payment method is accepted as is (efectivo when none); it only has to exist and be
  *      active. The seller sees it next to the total in the short summary;
  *   6. confidence «baja», no product_id, or a question → por confirmar with the question and options.
- * Everything OK → DIRECT (create_sale). Otherwise → REVIEW with reservation, as in the legacy path.
+ * Everything OK → DIRECT (create_sale). Otherwise → REVIEW with reservation, as process 2 does for sale-draft/1.
  * It does NOT re-interpret the text (no quantity attribution, dozens, negations…): that is step 2.
  * Nor does it require each line's phrase to be a literal fragment of the dictation: voice dictation
  * leaves punctuation and self-corrections («, ...10 unidades…») that a literal match rejects, and the

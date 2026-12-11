@@ -170,7 +170,7 @@ export const makeSalesAgent = (deps: SalesAgentDependencies) => async (request: 
           reasons: reasons.map(({ code, line, message, detail }) => ({
             code, ...(line ? { line } : {}), message,
             ...(detail?.doubt ? { doubt: detail.doubt } : {}), ...(detail?.ungrounded ? { ungrounded: true } : {}),
-            // Selector questions (POS_AGENT_SELECTOR=llm): what to ask the seller and the options to choose from.
+            // Selector questions: what to ask the seller and the options to choose from.
             ...(code === 'selector_question' ? { question: detail?.question ?? null, options: detail?.options ?? [] } : {})
           })),
           pending: pendingText,
@@ -267,11 +267,11 @@ export const makeSalesAgent = (deps: SalesAgentDependencies) => async (request: 
       let revalidate: () => Promise<Awaited<ReturnType<SalesAgentDependencies['validate']>>>
       const consolidated = deps.registrar ? saleConsolidatedSchema.safeParse(raw) : null
       if (consolidated?.success) {
-        // STEP 3 (POS_AGENT_SELECTOR=llm): the selector's consolidated sale goes to the simplified registrar.
+        // STEP 3: the selector's consolidated sale goes to the simplified registrar.
         op.consolidated = consolidated.data
         revalidate = async () => deps.registrar!(consolidated.data, dictation, await reservedTotals(op.id), context)
       } else {
-        // Legacy path: agent 1's draft is re-verified by PROCESS 2 (validateDraft).
+        // A sale-draft/1 (cancel, not a sale) or a SaleProposal is re-verified by PROCESS 2 (validateDraft).
         const parsed = parseAgentDraft(raw, dictation)
         if (!parsed.success) {
           return review([{ code: 'invalid_draft', message: 'El borrador del agente no respeta el contrato (sale-consolidated/1, sale-draft/1 o SaleProposal).' }], [], [])

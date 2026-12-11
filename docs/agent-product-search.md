@@ -6,6 +6,8 @@ está **seguro** (registra sin preguntar) y cuándo no (queda por confirmar).
 
 ## Flujo
 
+> **Histórico:** la interpretación y el selector de esta sección eran del modo `legacy`, eliminado en F8-T6 (2026-12-11). El motor de búsqueda sigue en uso por `catalogAnswers`.
+
 1. **Interpretación (OpenAI, `POS_AGENT_MODEL`)**: separa por artículo `query`,
    `product`, `brand`, `attributes`, `quantity`, `unit`, y la forma de pago.
    `100 hojas` nunca es la cantidad.

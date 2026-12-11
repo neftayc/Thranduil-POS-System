@@ -974,8 +974,6 @@ test('palabras: «uno» o un número dentro del nombre del producto no cuenta co
 
 // ---------------------------------------------------------------- precio dictado: opción A (por confirmar, el revisor aprueba)
 
-const { listPendingPriceReviews } = await import('../layers/modules/agent/server/application/priceReview.ts')
-
 test('precio dictado distinto al de lista → por confirmar (price_modified) para owner, manager, cajero y rol sin especificar', async t => {
   for (const seller of [OWNER, MANAGER, CAJERO, ANA]) {
     const { run, counts, dependencies } = await setup(t, { drafts: [draftOf({ items: [line({ price_said: 4 })] })] })
@@ -1002,7 +1000,6 @@ test('precio dictado igual al de lista → venta directa (sin revisión); sin pr
   assert.equal(response.result.price_review, undefined)
   const none = await setup(t)
   assert.equal((await none.run(instruction('vende 2 cuadernos A4, efectivo'), OWNER)).status, 'completed')
-  assert.deepEqual(await listPendingPriceReviews(none.dependencies.store), [])
 })
 
 test('precio dictado como total («2 por 9 soles») = 4.50 c/u, por confirmar', async t => {
@@ -1035,20 +1032,15 @@ test('precio dictado bajo el costo: por confirmar + alerta; el costo solo lo ve 
   assert.equal(dozen.price_alerts[0].unit_cost, 42)
 })
 
-test('revisión de precios: lista las ventas POR CONFIRMAR con precio modificado (no registradas) y deja de listarlas al vencer', async t => {
-  const { run, dependencies, clock, counts } = await setup(t, { drafts: [draftOf({ items: [line({ price_said: 4 })] })] })
+test('revisión de precios: la venta POR CONFIRMAR con precio modificado (no registrada) guarda el precio dictado y el de lista', async t => {
+  const { run, dependencies, counts } = await setup(t, { drafts: [draftOf({ items: [line({ price_said: 4 })] })] })
   const response = await run(instruction('vende 2 cuadernos A4 a 4 soles, efectivo'), CAJERO)
-  const reviews = await listPendingPriceReviews(dependencies.store, clock.now)
-  assert.equal(reviews.length, 1)
-  assert.deepEqual({ ...reviews[0], created_at: 'x', expires_at: 'y' }, {
-    status: 'pending', sale_reference: null, seller_id: CAJERO.id, created_at: 'x', expires_at: 'y', operation_id: response.operation_id,
+  const op = await dependencies.store.getOperation(response.operation_id)
+  assert.deepEqual({ ...op.price_review, created_at: 'x' }, {
+    status: 'pending', sale_reference: null, seller_id: CAJERO.id, created_at: 'x',
     items: [{ product_id: CUADERNO.id, name: CUADERNO.name, qty: 2, unit_name: 'unidad', list_price: 5, price_unit: 4, below_cost: false }]
   })
   assert.equal(counts.execute, 0)
-  // 48 h later the reservation is released and it leaves the list; the operation file is kept (audit).
-  clock.now += 48 * 3600e3 + 1
-  assert.deepEqual(await listPendingPriceReviews(dependencies.store, clock.now), [])
-  const op = await dependencies.store.getOperation(response.operation_id)
   assert.deepEqual([op.price_review.items[0].price_unit, op.proposal.items[0].price_said], [4, 4])
 })
 
@@ -1059,7 +1051,6 @@ test('si el vendedor retira el precio dictado en una aclaración, la venta se re
   assert.equal(done.status, 'completed')
   assert.equal(sent[0].items[0].price_unit, 5)
   assert.equal((await dependencies.store.getOperation(review.operation_id)).price_review, undefined)
-  assert.deepEqual(await listPendingPriceReviews(dependencies.store), [])
 })
 
 test('dry-run con precio dictado distinto y cantidad por defecto: would_be pending_review, sin create_sale', async t => {
@@ -1291,11 +1282,10 @@ test('pago: uno dicho que no está disponible, o varios distintos → por confir
   assert.equal(doubt.kind, 'direct')
 })
 
-// ---------------------------------------------------------------- paso 3: registrador simplificado (POS_AGENT_SELECTOR=llm)
+// ---------------------------------------------------------------- paso 3: registrador simplificado
 
 const { makeConsolidatedRegistrar, phraseInDictation } = await import('../layers/modules/agent/server/application/registrar.ts')
 const { saleConsolidatedSchema } = await import('../layers/modules/agent/server/application/contracts.ts')
-const { resolveSelectorMode } = await import('../layers/modules/agent/server/application/runtimeModes.ts')
 
 const DICTADO = 'dos cuadernos A4 y un lapicero azul, pago con yape'
 const cline = o => ({ phrase: 'dos cuadernos A4', product_id: CUADERNO.id, quantity: 2, unit: null, price_said: null, confidence: 'alta', reason: 'cuaderno A4', question: null, options: [], ...o })
@@ -1405,7 +1395,7 @@ test('registrador: pago — efectivo por defecto; el del selector se acepta tal 
   assert.deepEqual(rcodes(missing), ['invalid_payment'])
 })
 
-test('orquestador con registrador: consolidado → paso 3 (directo, dry-run y preguntas); borrador legacy → paso actual; sin registrador → invalid_draft', async t => {
+test('orquestador con registrador: consolidado → paso 3 (directo, dry-run y preguntas); un sale-draft/1 sigue por validateDraft', async t => {
   const registrarFor = catalog => makeConsolidatedRegistrar(catalog)
   // direct
   const a = await setup(t, { drafts: [consolidatedOf(YAPE)] })
@@ -1427,13 +1417,10 @@ test('orquestador con registrador: consolidado → paso 3 (directo, dry-run y pr
   c.dependencies.registrar = registrarFor(c.catalog)
   const sim = await makeSalesAgent(c.dependencies)(instruction(DICTADO), ANA)
   assert.deepEqual([sim.result.would_be, sim.result.dry_run, calls.n], ['completed', true, 0])
-  // a legacy draft with the registrar present still goes through validateDraft
+  // a sale-draft/1 (cancel, not a sale, or a client's draft) still goes through validateDraft
   const d = await setup(t)
   d.dependencies.registrar = registrarFor(d.catalog)
   assert.equal((await makeSalesAgent(d.dependencies)(instruction('vende dos cuadernos A4, efectivo'), ANA)).status, 'completed')
-  // legacy mode (no registrar): a consolidated is not accepted
-  const e = await setup(t, { drafts: [consolidatedOf()] })
-  assert.deepEqual(codes(await e.run(instruction(DICTADO))), ['invalid_draft'])
 })
 
 test('orquestador con registrador: el seguimiento recibe el consolidado previo; idempotencia igual', async t => {
@@ -1449,14 +1436,6 @@ test('orquestador con registrador: el seguimiento recibe el consolidado previo; 
   assert.deepEqual(await agent(req, ANA), second)
   assert.deepEqual(seen, [null, 'sale-consolidated/1'])
   assert.equal(s.counts.execute, 1)
-})
-
-test('interruptor POS_AGENT_SELECTOR: llm|legacy en tiempo de ejecución; por defecto legacy', () => {
-  assert.equal(resolveSelectorMode({}, {}), 'legacy')
-  assert.equal(resolveSelectorMode({ posAgentSelector: 'legacy' }, { POS_AGENT_SELECTOR: 'llm' }), 'llm')
-  assert.equal(resolveSelectorMode({}, { NUXT_POS_AGENT_SELECTOR: 'LLM' }), 'llm')
-  assert.equal(resolveSelectorMode({ posAgentSelector: 'llm' }, {}), 'llm')
-  assert.equal(resolveSelectorMode({}, { POS_AGENT_SELECTOR: 'otro' }), 'legacy')
 })
 
 test('registrador: la cantidad del selector se acepta tal cual (la regla «la cantidad va primero» la aplica el paso 2)', async () => {

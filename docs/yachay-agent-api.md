@@ -54,7 +54,6 @@ El POS se inicia como siempre, en `http://127.0.0.1:3000`. Configura en `.env`:
 ```dotenv
 POS_AGENT_TOKEN=<secreto independiente de al menos 32 caracteres>
 POS_AGENT_SESSION_KEY=<otro secreto de al menos 32 caracteres>
-POS_AGENT_MODEL=gpt-4o-mini
 POS_AGENT_STORAGE_DIR=.data/agent
 # Opcionales
 POS_AGENT_PUBLIC_URL=            # origen público de /vincular (fase 2); requiere verification_origin en systems.json
@@ -269,7 +268,9 @@ responde sin modificar esa venta (mensajes, motivos, reservas y vencimiento). En
 dry-run lleva la marca de simulación. Se activa con `answerCatalogQuestions: true`
 en `server/utils/agent.ts`.
 
-### Paso 3: registrador simplificado (`POS_AGENT_SELECTOR=llm`)
+### Paso 3: registrador simplificado (único modo desde F8-T6)
+
+> Desde el 2026-12-11 (F8-T6) el modo `legacy` y el interruptor `POS_AGENT_SELECTOR` no existen: el agente usa siempre el selector `llm`. Lo que sigue describe cómo se introdujo.
 
 Plan en 3 pasos (dueño, 2026-11-15): con `POS_AGENT_SELECTOR=llm` el **agente selector** (paso 2,
 `salesSelector.ts`, Agente 1) entrega el **consolidado** y el **registrador** (`app/registrar.ts`)

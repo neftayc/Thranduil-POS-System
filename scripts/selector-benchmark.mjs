@@ -1,9 +1,8 @@
-// Benchmark of the sales selector (step 2): legacy (current chain) vs the LLM selector with the
-// whole catalog in context, over the real dictations (tests/fixtures/golden-dictados.json) and a
+// Benchmark of the sales selector (step 2): the LLM selector with the whole catalog in context, over the real dictations (tests/fixtures/golden-dictados.json) and a
 // READ-ONLY snapshot of the real catalog (tests/fixtures/selector-catalog.json).
 //
-//   node scripts/selector-benchmark.mjs                                   # legacy + gpt-5.4 + gpt-5.4-mini
-//   node scripts/selector-benchmark.mjs --models gpt-5.4-mini --no-legacy --cases D8,D8b -v
+//   node scripts/selector-benchmark.mjs                                   # gpt-5.4 + gpt-5.4-mini
+//   node scripts/selector-benchmark.mjs --models gpt-5.4-mini --cases D8,D8b -v
 //
 // Calls the OpenAI API (OPENAI_API_KEY from .env). Never touches the database.
 import fs from 'node:fs'
@@ -16,12 +15,7 @@ const jiti = createRequire(import.meta.resolve('nuxt/package.json'))('jiti').cre
 const { makeSalesSelector } = await jiti.import('../layers/modules/agent/server/application/salesSelector.ts')
 const { makeSalesReviewer } = await jiti.import('../layers/modules/agent/server/application/salesReviewer.ts')
 const { makeOpenAISelectorModel, makeOpenAIReviewerModel } = await jiti.import('../layers/modules/agent/server/infrastructure/openaiSalesSelector.ts')
-const { makeHybridDraftBuilder } = await jiti.import('../layers/modules/agent/server/application/draftBuilder.ts')
-const { makeOpenAIOrderInterpreter } = await jiti.import('../layers/modules/agent/server/infrastructure/openaiOrderInterpreter.ts')
-const { makeOpenAIProductSelector } = await jiti.import('../layers/modules/agent/server/infrastructure/openaiProductSelector.ts')
-const search = await jiti.import('../layers/modules/agent/server/application/productSearch.ts')
 const { makeConsolidatedRegistrar } = await jiti.import('../layers/modules/agent/server/application/registrar.ts')
-const { makeDraftValidator } = await jiti.import('../layers/modules/agent/server/application/validateDraft.ts')
 
 const arg = (name, fallback = null) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback }
 const verbose = process.argv.includes('-v')
@@ -36,8 +30,6 @@ const PRICES = {
   'gpt-4o-mini': { input: 0.15, cached: 0.075, output: 0.6 }
 }
 const models = (arg('models', 'gpt-5.4,gpt-5.4-mini')).split(',').map(s => s.trim()).filter(Boolean)
-const legacyModel = arg('legacy-model', process.env.POS_AGENT_MODEL || 'gpt-4o-mini')
-const runLegacy = !process.argv.includes('--no-legacy')
 const effort = arg('effort', null) // reasoning effort of the selector model (low by default)
 const review = !process.argv.includes('--no-review') // second AI pass (reviewer)
 const reviewEffort = arg('review-effort', null) // reasoning effort of the reviewer (low by default)
@@ -63,14 +55,11 @@ const validationCatalog = {
   }
 }
 const registrar = makeConsolidatedRegistrar(validationCatalog)
-const validator = makeDraftValidator(validationCatalog)
 const stepThree = async (state, messages) => {
   if (!state) return null
   try {
-    if (state.contract === 'sale-consolidated/1') return await registrar(state, messages.join('\n'), new Map(), { role: 'cashier' })
-    if (state.version === 'sale-draft/1') return await validator(state, new Map(), { role: 'cashier' })
+    return await registrar(state, messages.join('\n'), new Map(), { role: 'cashier' })
   } catch (error) { return { kind: 'error', reasons: [{ code: String(error?.message || error) }] } }
-  return null
 }
 const nameOf = id => catalog.products.find(p => p.id === id)?.name ?? (id ? `?${id.slice(0, 8)}` : '—')
 
@@ -84,41 +73,6 @@ const llmSystem = model => {
     const price = PRICES[model]
     const cost = price ? ((usage.input_tokens - usage.cached_tokens) * price.input + usage.cached_tokens * price.cached + usage.output_tokens * price.output) / 1e6 : null
     return { state: consolidated, lines: consolidated.lines, usage: { ...usage, cost } }
-  }
-}
-
-// The current chain (interpreter → hybrid search + rules → context selector), on the same snapshot.
-const legacySystem = () => {
-  const products = new Map(catalog.products.map(p => [p.id, { id: p.id, name: p.name, sku: null, brand: p.brand, unit: p.unit, stock: p.stock }]))
-  const docs = catalog.products.map(p => ({ id: p.id, name: p.name, brand: p.brand, category: p.type, sku: null }))
-  const brands = search.brandVocabulary(docs)
-  const agentCatalog = {
-    searchProducts: async text => ({ docs: search.retrieveLexical(text, docs), brands }),
-    getProducts: async ids => ids.map(id => products.get(id)).filter(Boolean),
-    getProduct: async id => products.get(id) || null,
-    findProducts: async () => [],
-    findCustomers: async () => [],
-    customerExists: async () => false,
-    paymentMethods: async () => catalog.payment_methods,
-    quote: async (p, qty, unit) => {
-      const row = catalog.products.find(x => x.id === p.id)
-      const pres = row.presentations.find(x => x.unit === (unit || row.unit)) || row.presentations[0]
-      if (pres.price === null) throw new Error('sin precio')
-      return { unit_name: pres.unit, price: pres.price, factor: pres.factor, currency: 'PEN' }
-    }
-  }
-  const build = makeHybridDraftBuilder(makeOpenAIOrderInterpreter(key, legacyModel), agentCatalog, { selector: makeOpenAIProductSelector(key, legacyModel) })
-  return async (messages, previous) => {
-    const started = Date.now()
-    const draft = await build(messages, previous)
-    const items = Array.isArray(draft?.items) ? draft.items : []
-    const lines = items.map(item => ({
-      phrase: item.query, product_id: item.product_id, quantity: item.quantity ?? 1,
-      confidence: item.confidence === 'high' ? 'alta' : 'baja',
-      options: item.confidence === 'high' ? [] : [item.product_id, ...item.candidates].filter(Boolean),
-      question: item.confidence === 'high' ? null : item.doubts.map(d => d.note).join(' ').slice(0, 200)
-    }))
-    return { state: Array.isArray(draft?.items) ? draft : null, lines, usage: { latency_ms: Date.now() - started, cost: null, input_tokens: null, cached_tokens: null, output_tokens: null } }
   }
 }
 
@@ -170,7 +124,7 @@ const judge = (e, g, ambiguous = false) => {
 
 // ------------------------------------------------------------------ run
 
-const systems = [...(runLegacy ? [[`legacy (${legacyModel})`, legacySystem()]] : []), ...models.map(m => [`llm ${m}${effort ? ` (${effort})` : ''}${review ? ' + revisor' : ''}`, llmSystem(m)])]
+const systems = models.map(m => [`llm ${m}${effort ? ` (${effort})` : ''}${review ? ' + revisor' : ''}`, llmSystem(m)])
 const report = []
 for (const [label, run] of systems) {
   const states = new Map()
@@ -262,5 +216,5 @@ for (const r of report) {
 const outDir = new URL('.data/selector-benchmark/', root)
 fs.mkdirSync(outDir, { recursive: true })
 const file = path.join(outDir.pathname, `benchmark-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
-fs.writeFileSync(file, JSON.stringify({ catalog_taken_at: catalog.taken_at, models, legacyModel, report }, null, 1))
+fs.writeFileSync(file, JSON.stringify({ catalog_taken_at: catalog.taken_at, models, report }, null, 1))
 console.log(`\nDetalle: ${path.relative(process.cwd(), file)}`)

@@ -318,6 +318,18 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
   - el módulo `agent` se activa aparte, no por plantilla.
 - **Terminado cuando:** crear un negocio de prueba con cada plantilla deja los módulos, unidades y categorías esperados; test automático.
 
+- **Implementado (2026-12-11):**
+  - **Caso de uso `createTenant`:** no existía; la Fase 2 solo dejaba negocios creados por migración o por seed.
+    - **Migración `create_tenant`:** función `security definer`, ejecutable solo por `app_backend`. Crea el negocio, sus ajustes, la ubicación «Tienda», la membresía del dueño y las series T001, D001 y P001; el backend no puede escribir esas tablas por sí mismo.
+    - **Después,** en la misma transacción y actuando como el dueño, la plantilla carga unidades, categorías, formas de pago, grupos de cliente y módulos.
+  - **Plantillas:** están en `contexts/identity/domain/businessTemplates.ts` y no en `templates/`, para que las cubran las reglas de capas.
+    - `generic`: solo el núcleo.
+    - `papeleria`: núcleo, `papeleria` y `kits`, con las 7 categorías de la tienda.
+    - Las dos traen unidad, paquete, caja y docena; efectivo, tarjeta, transferencia y Yape/Plin; y los grupos minorista y mayorista.
+    - El agente no se activa por plantilla.
+  - **Test `tests/integration/identity/createTenant.test.ts`:** cubre las dos plantillas y un giro desconocido. Se deshace al terminar y no deja negocios.
+  - **Sin ruta HTTP:** no hay alta de negocios desde la app hasta que exista un administrador de plataforma. El caso de uso queda listo para el alta del segundo negocio.
+
 ### F8-T13 — Pruebas de activación, aislamiento y limpieza
 - **Pasos:**
   1. Tests: por cada módulo, activo contra inactivo (rutas, menú, eventos, puntos de extensión).

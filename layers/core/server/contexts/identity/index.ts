@@ -1,4 +1,6 @@
 // Public API of the context: the only file other code imports from it (arquitectura §4).
+export { createTenant } from './application/createTenant'
+export type { NewTenant, TenantRepository } from './application/tenantPorts'
 export { createUser } from './application/createUser'
 export { listUsers } from './application/listUsers'
 export type { AuthRepository, AuthSession, AuthUser, SessionContext } from './application/ports'
@@ -6,5 +8,8 @@ export { isSessionFailure, makeRefreshCoalescer, resolveSession, signOutSession 
 export type { SignOutResult } from './application/session'
 export { signIn } from './application/signIn'
 export { updateUserRole } from './application/updateRole'
+export { BUSINESS_TEMPLATES, businessTemplate } from './domain/businessTemplates'
+export type { BusinessTemplate } from './domain/businessTemplates'
+export { makeDrizzleTenantRepository } from './infrastructure/drizzleTenantRepository'
 export { makeSupabaseAdminRepository } from './infrastructure/supabaseAdminRepository'
 export { makeSupabaseAuthRepository } from './infrastructure/supabaseAuthRepository'

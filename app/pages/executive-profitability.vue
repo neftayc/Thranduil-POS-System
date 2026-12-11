@@ -201,6 +201,23 @@ const yearlyTrendSeries = computed(() => [
   }
 ])
 
+// F7-T8: the server sends amounts as numeric text and no labels; the page names each bucket.
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic']
+const dayMonth = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`
+const bucketLabel = (b: { granularity: string; start_date: string; end_date: string | null }) => {
+  if (b.granularity === 'weekly') return `${dayMonth(b.start_date)} - ${dayMonth(b.end_date || b.start_date)}`
+  if (b.granularity === 'monthly') return `${MONTHS[Number(b.start_date.slice(5, 7)) - 1]} ${b.start_date.slice(0, 4)}`
+  if (b.granularity === 'yearly') return b.start_date.slice(0, 4)
+  return 'Total'
+}
+const toBucket = (raw: Record<string, any>): ExecutiveProfitabilityBucket => {
+  const out: Record<string, any> = { ...raw, key: raw.start_date, label: bucketLabel(raw as any) }
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'string' && /(_total|_count|_pct|_percent|_share)$/.test(k)) out[k] = Number(v)
+  }
+  return out as ExecutiveProfitabilityBucket
+}
+
 const loadReport = async () => {
   loading.value = true
   errorMessage.value = ''
@@ -224,10 +241,10 @@ const loadReport = async () => {
     report.period_start = data.period_start
     report.period_end = data.period_end
     report.adjustments_counted_as_sales = data.adjustments_counted_as_sales === true
-    report.totals = data.totals || emptyBucket()
-    report.weekly = data.weekly || []
-    report.monthly = data.monthly || []
-    report.yearly = data.yearly || []
+    report.totals = data.totals ? toBucket(data.totals) : emptyBucket()
+    report.weekly = (data.weekly || []).map(toBucket)
+    report.monthly = (data.monthly || []).map(toBucket)
+    report.yearly = (data.yearly || []).map(toBucket)
   } catch (err: any) {
     errorMessage.value = err?.data?.statusMessage || err?.message || 'No se pudo cargar el reporte ejecutivo.'
   } finally {

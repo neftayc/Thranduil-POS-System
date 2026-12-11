@@ -266,6 +266,14 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **Archivos:** funciones SQL, `queries/executiveProfitability.ts`, `api/reports/executive-profitability.get.ts`, `pages/executive-profitability.vue` y sus dos componentes de gráficos. Migrar página y API coordinadamente y conservar la ruta. Caracterizar carga, cambio de periodo y visualización de las series antes de retirar el adaptador anterior.
 - **Permiso:** `reports.costs`.
 - **Terminado cuando:** el reporte muestra los mismos números que la referencia de F7-T1; p95 < 1 s con 3 años de historial; ningún color ni texto de UI en el backend.
+- **Implementado (2026-12-11):**
+  - **SQL.** `report_exec_series(p_from, p_to, p_adjustments_as_sales)` (migración `20261211133207`) suma los hechos por día una vez y los agrupa en semanas (domingo a sábado, como el reporte viejo), meses, años y total. Devuelve todos los periodos del rango, también los vacíos.
+    - Aplica las mismas reglas que el resumen financiero, y su total coincide con él.
+    - El costo se redondea por periodo: la suma de las semanas puede diferir del total en céntimos.
+    - Una sola función en vez de una por periodo: cuatro llamadas sumaban unos 3 s.
+  - **Ruta y página.** `layers/core/server/api/reports/executive-profitability.get.ts` (`reports.costs`). El servidor ya no arma etiquetas; las pone la página. Se borró el módulo viejo completo (`server/modules/reports`, con `fetchAll`).
+  - **Gráficos.** Se mantienen los dos componentes actuales (`ExecutiveTrendChart`, `ExecutiveCompositionBar`). No se agrega Unovis: ningún gráfico nuevo lo pide (regla de T0: solo lo que tiene consumidor).
+  - **Medición HTTP, «Perf Uno»:** periodo de recuperación 0,57 s; periodo estándar 1,1 s en la primera llamada, que incluye el arranque.
 
 #### F7-T9 — R5 Reposición por ventas
 - **SQL:** `report_sales_restock(p_days int, p_location uuid)` → por producto: venta promedio diaria en la ventana, stock disponible (saldo − reservas), días de cobertura, cantidad sugerida, último costo y proveedor de la última compra.

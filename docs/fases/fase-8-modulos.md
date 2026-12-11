@@ -104,6 +104,14 @@
   3. La barra lateral muestra solo entradas de módulos activos **y** con permiso del usuario.
 - **Terminado cuando:** el menú de la papelería es idéntico al de hoy; un cajero no ve «Rentabilidad», «Reglas de venta», «Usuarios» ni «Mantenimiento» (D45).
 
+- **Implementado (2026-12-11):**
+  - **Manifiestos con su menú:** `layers/core/server/module.ts` (núcleo), `layers/modules/agent/module.ts`, `layers/modules/kits/module.ts` y `layers/verticals/papeleria/module.ts`. Los registra `server/plugins/modules.ts`.
+  - **Menú en `app/app.vue`:** se arma con los módulos activos del negocio, filtrados por permiso y ordenados por `order`. Para la papelería quedan las mismas 18 entradas, en el mismo orden; comprobado en el navegador.
+  - **Páginas de un módulo apagado:** al desactivar `agent`, su entrada desaparece del menú y `/ventas-por-confirmar` vuelve al inicio, tanto al navegar dentro de la app como al abrirla directamente.
+  - **Carga del menú:** `app.vue` lo carga al cambiar de negocio, porque en la primera carga `module.global` solo corre en el servidor, que no tiene la cookie de sesión.
+  - **Rutas de API:** los manifiestos todavía no las declaran. Cada módulo las suma al moverse a su capa (F8-T7, T9, T10), y desde ese momento sus rutas responden 404 si el módulo está apagado.
+  - **Componente `AppSidebar.vue`:** queda para la Fase 9, que parte las páginas en componentes.
+
 ### F8-T3 — Consolidar el núcleo en `layers/core`
 - **Objetivo:** ubicar la funcionalidad de negocio en su capa y conservar la composición de módulos en la raíz (D36, D67).
 - **Pasos:**

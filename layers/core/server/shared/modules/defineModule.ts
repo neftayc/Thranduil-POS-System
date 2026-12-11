@@ -9,7 +9,7 @@ export type ModuleKind = 'core' | 'module' | 'vertical'
 export type ModuleMenuItem = {
   to: string
   label: string
-  icon: string
+  hint: string
   group: 'operation' | 'management'
   order: number
   /** Only users with this permission see the entry. */

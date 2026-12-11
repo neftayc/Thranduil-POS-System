@@ -5,7 +5,7 @@ import type { Permission } from '../../server/shared/domain/permissions'
 
 declare const $fetch: <T>(url: string) => Promise<T>
 
-export type ModuleMenuEntry = { to: string; label: string; icon: string; group: 'operation' | 'management'; order: number; permission?: Permission }
+export type ModuleMenuEntry = { to: string; label: string; hint: string; group: 'operation' | 'management'; order: number; permission?: Permission }
 export type TenantModule = { id: string; name: string; kind: string; dependsOn: string[]; active: boolean; menu: ModuleMenuEntry[]; pages: string[] }
 
 const owns = (prefixes: readonly string[], path: string) => prefixes.some(p => path === p || path.startsWith(`${p}/`))

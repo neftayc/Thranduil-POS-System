@@ -7,6 +7,8 @@ declare const navigateTo: (path: string) => unknown
 // Pages of a module that is off for the business redirect to the start page (F8-T1). Runs after auth.global,
 // so the session is loaded; without a business it does nothing.
 export default defineNuxtRouteMiddleware(async (to) => {
+  // The server render has no session cookie to forward: the check runs in the browser.
+  if (import.meta.server) return
   const { tenantId } = useSessionStore()
   if (!tenantId) return
   const modules = useModulesStore()

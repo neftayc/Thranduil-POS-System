@@ -215,6 +215,14 @@
   6. Eliminar `SelectorMode` y `posAgentSelector` si ya no hay dos modos; actualizar los tests (`tests/contextSelection.test.mjs` y los que dependan del legacy).
 - **Terminado cuando:** no queda referencia a `legacy` en el código; los tests del agente pasan; el benchmark del selector da el mismo resultado que antes de borrar.
 
+- **Bloqueada (2026-12-11):** el benchmark (`node scripts/selector-benchmark.mjs --models gpt-5.4 --no-legacy`) no pudo correr. La API de OpenAI respondió `429 You have no credits remaining` en los 27 casos, así que dio 0/88 líneas y «no pasa». No se borró nada. Se retoma cuando la cuenta tenga saldo.
+  - **Inventario de lo que se borra, ya verificado por importaciones:**
+    - `draftBuilder.ts`, `openaiOrderInterpreter.ts`, `openaiProductSelector.ts` y `priceReview.ts`;
+    - la rama `legacy` de `getAgentHandler`;
+    - `SelectorMode`, `resolveSelectorMode` y `selectorMode`;
+    - `posAgentSelector` y `posAgentModel`.
+  - **También se tocan:** los casos legacy de `tests/agent.test.mjs`, `tests/contextSelection.test.mjs` y `tests/productSearch.test.mjs`, y los scripts `agent-dry-run-e2e.mjs` y `selector-benchmark.mjs`.
+
 ### F8-T7 — Módulo `agent`: mover a su capa
 - **Pasos:**
   1. Mover `server/modules/agent` a `layers/modules/agent/server/` (ya es hexagonal: `app/` → `application/`, `infra/` → `infrastructure/`, `contracts.ts` → `domain/`).

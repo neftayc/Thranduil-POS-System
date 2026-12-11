@@ -255,6 +255,15 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - `financial-summary.vue` (440): selector de rango (sin periodos fijos) y tarjetas.
 - `index.vue` (316): tarjetas del dashboard (F7-T4) según permisos.
 
+- **Avance (2026-12-11):** hecho.
+  - **`product-profitability.vue`** (629 → 380 líneas): las tablas pasan a `reports/ProductProfitabilityTable` (UTable con paginación del servidor) y a `CategoryProfitabilityTable`.
+    - **Corrección:** las filas mostraban `NaN` en nombre y unidad, y «Sin movimiento» en todas. El `num()` de F7-T7 convertía a número los campos de texto.
+    - **Se mantiene:** el selector de periodos fijos.
+  - **`financial-summary.vue`:** conserva sus periodos, incluido el «Modo recuperación», y suma «Rango personalizado» con Desde y Hasta.
+    - **Límite del API:** con `from`/`to`, `periodRangeSchema` nunca cuenta los ajustes como ventas, así que el modo recuperación solo existe como periodo fijo.
+  - **`index.vue`:** sin `reports.sales` ya no pide `/api/dashboard/stats`, que respondía 403 al cajero. Ahora muestra un panel con acceso a Caja y TPV.
+    - **Pendiente:** el encargado ve «Objetivo mensual 0.0%» porque no tiene `reports.costs`.
+
 #### F9-T13 — Páginas menores
 - `maintenance.vue` (682): un componente por catálogo (unidades, categorías, métodos de pago, grupos de cliente).
 - `customers.vue`, `suppliers.vue`, `users.vue`, `login.vue`, `vincular.vue` y `ventas-por-confirmar.vue`: adoptar los componentes comunes. Las dos últimas pantallas del agente conservan sus reglas propias de vinculación y revisión.

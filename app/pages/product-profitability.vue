@@ -1,56 +1,13 @@
 <script setup lang="ts">
+import {
+  formatQty,
+  toNumbers,
+  type CategoryProfitabilitySummary,
+  type ProductProfitabilityItem,
+  type ProductProfitabilityStatus,
+} from '~/composables/reports/productProfitability'
+
 definePageMeta({ permission: 'reports.costs' })
-
-type ProductProfitabilityStatus =
-  | 'ganancia'
-  | 'capital_recuperado'
-  | 'perdida'
-  | 'sin_movimiento'
-
-type ProductProfitabilityItem = {
-  product_id: string
-  sku: string | null
-  name: string
-  brand: string | null
-  category_name: string | null
-  unit: string
-  active: boolean
-  stock_on_hand: number
-  avg_cost: number
-  purchase_total: number
-  purchase_qty: number
-  sales_recorded_total: number
-  sales_recorded_qty: number
-  sales_from_adjustment_total: number
-  sales_from_adjustment_qty: number
-  sales_total: number
-  sales_qty: number
-  balance: number
-  margin_pct: number | null
-  capital_recovered_pct: number
-  inventory_value: number
-  capital_pending: number
-  capital_pending_after_stock: number
-  capital_covered_with_stock: boolean
-  status: ProductProfitabilityStatus
-  last_purchase_at: string | null
-  last_sale_at: string | null
-  last_adjustment_at: string | null
-}
-
-type CategoryProfitabilitySummary = {
-  category: string
-  total_products: number
-  purchases_total: number
-  sales_total: number
-  balance_total: number
-  inventory_value_total: number
-  capital_pending_total: number
-  profitable: number
-  breakeven: number
-  loss: number
-  no_movement: number
-}
 
 type ProductProfitabilityPeriodCode =
   | 'recovery_2025_to_2026_03_08'
@@ -82,8 +39,6 @@ const sortBy = ref<
   | 'recovery-desc'
 >('pending-desc')
 
-const formatQty = (value: unknown) => formatNumber(value, { maxDecimals: 3 })
-
 const generatedAtLabel = computed(() => (generatedAt.value ? formatDateTime(generatedAt.value, { dateStyle: 'medium' }) : ''))
 
 const periodRangeLabel = computed(() => {
@@ -104,32 +59,14 @@ const periodCodeLabel = computed(() => {
   return ''
 })
 
-const statusLabel = (status: ProductProfitabilityStatus) => {
-  if (status === 'ganancia') return 'Ganancia'
-  if (status === 'capital_recuperado') return 'Capital recuperado'
-  if (status === 'perdida') return 'En perdida'
-  return 'Sin movimiento'
-}
-
-const statusClass = (status: ProductProfitabilityStatus) => {
-  if (status === 'ganancia') return 'bg-emerald-50 text-emerald-700 border-emerald-200'
-  if (status === 'capital_recuperado') return 'bg-blue-50 text-blue-700 border-blue-200'
-  if (status === 'perdida') return 'bg-rose-50 text-rose-700 border-rose-200'
-  return 'bg-slate-100 text-slate-600 border-slate-200'
-}
-
 // F7-T7: the server filters, sorts and paginates; totals and categories cover every filtered product.
 const PAGE_SIZE = 100
 const offset = ref(0)
 const summary = ref<Record<string, number>>({})
 const categories = ref<{ label: string; count: number }[]>([])
 const categorySummary = ref<CategoryProfitabilitySummary[]>([])
-const num = (row: Record<string, any>) =>
-  Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'string' && k !== 'category' ? Number(v) : v]))
 
 const categoryFilterOptions = computed(() => categories.value.map((c) => ({ key: c.label, ...c })))
-const filteredRows = computed(() => rows.value)
-const categorySummaryRows = computed(() => categorySummary.value)
 const uncategorizedCount = computed(() => summary.value.uncategorized || 0)
 const SUMMARY_KEYS = ['total_products', 'with_sales', 'with_purchases', 'profitable', 'breakeven', 'loss', 'no_movement',
   'purchases_total', 'sales_recorded_total', 'sales_from_adjustment_total', 'sales_total', 'balance_total', 'inventory_value_total'] as const
@@ -185,10 +122,10 @@ const loadData = async () => {
     reportPeriodStart.value = data.period_start || null
     reportPeriodEnd.value = data.period_end || null
     adjustmentsCountedAsSales.value = data.adjustments_counted_as_sales === true
-    rows.value = (data.items || []).map((item) => num(item) as ProductProfitabilityItem)
-    summary.value = num(data.summary) as Record<string, number>
+    rows.value = (data.items || []).map((item) => toNumbers(item) as ProductProfitabilityItem)
+    summary.value = toNumbers(data.summary) as Record<string, number>
     categories.value = data.categories || []
-    categorySummary.value = (data.category_summary || []).map((row) => num(row) as CategoryProfitabilitySummary)
+    categorySummary.value = (data.category_summary || []).map((row) => toNumbers(row) as CategoryProfitabilitySummary)
   } catch (err: any) {
     message.value = err?.data?.statusMessage || err?.message || 'No se pudo cargar el reporte.'
   } finally {
@@ -428,202 +365,16 @@ onMounted(loadData)
       </div>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-      <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h3 class="text-base font-bold text-slate-800">Rentabilidad por categoria</h3>
-          <p class="text-xs text-slate-500">
-            {{ formatQty(uncategorizedCount) }} productos visibles no tienen categoria asignada.
-          </p>
-        </div>
-        <p class="text-xs font-medium text-slate-500">
-          Categorias visibles: {{ formatQty(categorySummaryRows.length) }}
-        </p>
-      </div>
+    <ReportsCategoryProfitabilityTable :rows="categorySummary" :uncategorized-count="uncategorizedCount" />
 
-      <div class="mt-3 overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-4 py-3 text-left font-bold text-slate-600">Categoria</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Productos</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Compras</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ventas</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Balance</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Stock valorizado</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Capital pendiente</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ganancia / Perdida</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="!categorySummaryRows.length">
-              <td colspan="8" class="px-4 py-6 text-center text-sm font-medium text-slate-400">
-                No hay categorias para los filtros actuales.
-              </td>
-            </tr>
-            <tr v-for="category in categorySummaryRows" :key="category.category">
-              <td class="px-4 py-3 font-semibold text-slate-700">{{ category.category }}</td>
-              <td class="px-4 py-3 text-right text-slate-600">{{ formatQty(category.total_products) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(category.purchases_total) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(category.sales_total) }}</td>
-              <td
-                class="px-4 py-3 text-right font-semibold"
-                :class="category.balance_total >= 0 ? 'text-emerald-600' : 'text-rose-600'"
-              >
-                {{ formatMoney(category.balance_total) }}
-              </td>
-              <td class="px-4 py-3 text-right text-slate-600">{{ formatMoney(category.inventory_value_total) }}</td>
-              <td class="px-4 py-3 text-right text-slate-600">{{ formatMoney(category.capital_pending_total) }}</td>
-              <td class="px-4 py-3 text-right text-xs text-slate-500">
-                {{ formatQty(category.profitable) }} / {{ formatQty(category.loss) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-4 py-3 text-left font-bold text-slate-600">Producto</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Compras</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ventas registradas</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">
-                {{ adjustmentsCountedAsSales ? 'Ajuste inv. (cant/costo)' : 'Ajuste inv. (informativo)' }}
-              </th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Balance</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">% recuperado</th>
-              <th class="px-4 py-3 text-left font-bold text-slate-600">Estado</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Stock valorizado</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Capital pendiente</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="loading">
-              <td colspan="9" class="px-4 py-8 text-center text-sm font-medium text-slate-400">
-                Cargando reporte...
-              </td>
-            </tr>
-
-            <tr v-else-if="!filteredRows.length">
-              <td colspan="9" class="px-4 py-8 text-center text-sm font-medium text-slate-400">
-                No hay resultados para los filtros actuales.
-              </td>
-            </tr>
-
-            <tr
-              v-for="item in filteredRows"
-              :key="item.product_id"
-              class="transition hover:bg-slate-50"
-            >
-              <td class="px-4 py-3 align-top">
-                <p class="font-semibold text-slate-800">{{ item.name }}</p>
-                <p class="text-xs text-slate-500">
-                  SKU: {{ item.sku || "Sin SKU" }} · {{ item.brand || "Sin marca" }}
-                </p>
-                <p class="mt-1 text-xs font-medium text-slate-500">
-                  Categoria: {{ item.category_name || 'Sin categoria' }}
-                </p>
-                <p class="mt-1 text-xs text-slate-400">
-                  Ult. compra: {{ item.last_purchase_at ? formatDate(item.last_purchase_at, { fields: DATE_FIELDS.numericDate }) : "-" }}
-                  · Ult. venta: {{ item.last_sale_at ? formatDate(item.last_sale_at, { fields: DATE_FIELDS.numericDate }) : "-" }}
-                </p>
-                <p v-if="item.last_adjustment_at" class="mt-1 text-xs font-medium text-indigo-600">
-                  Ult. ajuste considerado: {{ formatDate(item.last_adjustment_at, { fields: DATE_FIELDS.numericDate }) }}
-                </p>
-              </td>
-
-              <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold text-slate-700">{{ formatMoney(item.purchase_total) }}</p>
-                <p class="text-xs text-slate-500">{{ formatQty(item.purchase_qty) }} {{ item.unit }}</p>
-              </td>
-
-              <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold text-slate-700">{{ formatMoney(item.sales_recorded_total) }}</p>
-                <p class="text-xs text-slate-500">{{ formatQty(item.sales_recorded_qty) }} {{ item.unit }}</p>
-                <p class="text-xs text-slate-400">Solo ventas de caja</p>
-              </td>
-
-              <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold text-slate-700">{{ formatQty(item.sales_from_adjustment_qty) }} {{ item.unit }}</p>
-                <p v-if="adjustmentsCountedAsSales" class="text-xs font-medium text-indigo-600">
-                  Venta est.: {{ formatMoney(item.sales_from_adjustment_total) }}
-                </p>
-                <p v-else class="text-xs text-slate-400">No suma a ventas</p>
-                <p class="text-xs text-slate-500">
-                  Costo: {{ formatMoney(Number(item.sales_from_adjustment_qty || 0) * Number(item.avg_cost || 0)) }}
-                </p>
-              </td>
-
-              <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold" :class="item.balance >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                  {{ formatMoney(item.balance) }}
-                </p>
-                <p class="text-xs text-slate-500">
-                  Ventas usadas: {{ formatMoney(item.sales_total) }}
-                </p>
-                <p class="text-xs text-slate-500">
-                  Margen:
-                  {{
-                    item.margin_pct === null
-                      ? "-"
-                      : formatPercent(item.margin_pct)
-                  }}
-                </p>
-              </td>
-
-              <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold text-slate-700">{{ formatPercent(item.capital_recovered_pct) }}</p>
-                <div class="mt-2 h-1.5 w-full rounded-full bg-slate-100">
-                  <div
-                    class="h-1.5 rounded-full bg-indigo-500"
-                    :style="{ width: `${Math.max(0, Math.min(100, item.capital_recovered_pct))}%` }"
-                  />
-                </div>
-              </td>
-
-              <td class="px-4 py-3 align-top">
-                <span
-                  class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold"
-                  :class="statusClass(item.status)"
-                >
-                  {{ statusLabel(item.status) }}
-                </span>
-                <p v-if="item.capital_covered_with_stock" class="mt-1 text-xs font-semibold text-indigo-600">
-                  Capital cubierto con stock actual
-                </p>
-              </td>
-
-              <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold text-slate-700">{{ formatMoney(item.inventory_value) }}</p>
-                <p class="text-xs text-slate-500">
-                  {{ formatQty(item.stock_on_hand) }} {{ item.unit }} · Costo: {{ formatMoney(item.avg_cost) }}
-                </p>
-              </td>
-
-              <td class="px-4 py-3 text-right align-top">
-                <p class="font-semibold text-slate-700">{{ formatMoney(item.capital_pending) }}</p>
-                <p class="text-xs text-slate-500">
-                  Pendiente neto: {{ formatMoney(item.capital_pending_after_stock) }}
-                </p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
-        <span>
-          {{ formatQty(totalFiltered ? offset + 1 : 0) }}–{{ formatQty(Math.min(offset + PAGE_SIZE, totalFiltered)) }}
-          de {{ formatQty(totalFiltered) }} productos
-        </span>
-        <div class="flex gap-2">
-          <button class="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="loading || offset === 0" @click="goToPage(offset - PAGE_SIZE)">Anterior</button>
-          <button class="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="loading || offset + PAGE_SIZE >= totalFiltered" @click="goToPage(offset + PAGE_SIZE)">Siguiente</button>
-        </div>
-      </div>
-    </section>
+    <ReportsProductProfitabilityTable
+      :rows="rows"
+      :loading="loading"
+      :adjustments-counted-as-sales="adjustmentsCountedAsSales"
+      :total="totalFiltered"
+      :offset="offset"
+      :page-size="PAGE_SIZE"
+      @page="goToPage"
+    />
   </div>
 </template>

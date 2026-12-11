@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Every card comes from /api/dashboard/stats (reports.sales); a role without it (cashier) does not call it.
+const canSeeStats = useSessionStore().can('reports.sales')
 const loading = ref(true)
 const errorMessage = ref('')
 
@@ -72,11 +74,18 @@ const loadStats = async () => {
   }
 }
 
-onMounted(loadStats)
+onMounted(() => {
+  if (canSeeStats) void loadStats()
+})
 </script>
 
 <template>
-  <div class="space-y-8">
+  <section v-if="!canSeeStats" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <h2 class="text-lg font-bold text-slate-800">Inicio</h2>
+    <p class="mt-1 text-sm text-slate-500">Tu rol no incluye los indicadores del negocio.</p>
+    <NuxtLink to="/sales" class="ui-btn-secondary mt-4">Ir a Caja y TPV</NuxtLink>
+  </section>
+  <div v-else class="space-y-8">
     <section class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">

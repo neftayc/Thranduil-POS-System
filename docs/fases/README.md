@@ -18,7 +18,7 @@ La referencia revisada es `main` en `5b4f612`. La guía de F0-T0 ya está prepar
 | 3 | [Catálogo](fase-3-catalogo.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-02); migración de F3-T10 al publicar |
 | 4 | [Precios e impuestos](fase-4-precios.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-05) |
 | 5 | [Compras e inventario](fase-5-compras-inventario.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-06); conciliación, borrado de `create_purchase` y job diario al publicar |
-| 6 | [Ventas y caja](fase-6-ventas-caja.md) | Por caso de uso + modelo de dominio | Validada (2026-12-10) |
+| 6 | [Ventas y caja](fase-6-ventas-caja.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-11); ensayo en staging, retiro de RPC y columnas de `products` al publicar |
 | 7 | [Reportes](fase-7-reportes.md) | Por reporte | Por validar al iniciar |
 | 8 | [Módulos](fase-8-modulos.md) | Por módulo | Por validar al iniciar |
 | 9 | [Frontend](fase-9-frontend.md) | Por página | Por validar al iniciar (puede avanzar en paralelo desde la Fase 1) |
@@ -58,7 +58,7 @@ Una fase puede agregar secciones propias cuando las necesita (concurrencia, migr
 | 6 | DP6-5 | ¿Vencen las reservas de un pedido? | Sí, configurable (48 h por defecto) |
 | 6 | DP6-6 | ¿El código de pedido pasa a serie correlativa? | Sí (`P001-000123`), por D42 |
 | 6 | DP6-7 | ¿El ejecutor del agente se mueve a su capa en la Fase 6? | No, en la Fase 8 |
-| 6 | DP6-9 | ¿Cómo se completa una reversión tras una devolución parcial? | Propuesta para validar con el dueño: devolver el saldo pendiente y reservar la anulación para ventas sin devoluciones anteriores. |
+| 6 | DP6-9 | ¿Cómo se completa una reversión tras una devolución parcial? | Aprobada (D69): solo el saldo pendiente; la anulación es para ventas sin devoluciones |
 | 6 | DP6-8 | ¿Venta con varias formas de pago? | Modelo y API sí; interfaz en la Fase 9 |
 
 ## Hallazgos del detalle de fases (2026-11-18)

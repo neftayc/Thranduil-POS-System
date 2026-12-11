@@ -1,6 +1,6 @@
 # Fase 6 — Ventas y caja
 
-> **Estado:** Validada (2026-12-10) · **Detalle:** por caso de uso + modelo de dominio
+> **Estado:** Terminada (2026-12-11) en desarrollo · **Detalle:** por caso de uso + modelo de dominio. Lo que toca producción espera a la publicación (anexo [funciones restantes](anexos/fase-6-funciones-restantes.md)).
 > **Arquitectura:**
 > - D8 (caja), D10 (documento de venta), D12 (devoluciones y anulaciones), D18–D19 (agente), D26–D28 y D44 (requisitos del segundo negocio)
 > - D38 (decimales), D39 (stock negativo bloqueado), D40 (costo de devolución), D42 (correlativos)
@@ -464,18 +464,15 @@ pnpm vitest run tests/unit/sales
 ```
 
 ```bash
-pnpm vitest run tests/characterization/create-sale.test.ts tests/characterization/sales-orders.test.ts
+pnpm vitest run tests/characterization/sales tests/integration/sales
 ```
 
 ```bash
-for i in $(seq 20); do pnpm vitest run tests/integration/sales || break; done
+pnpm vitest run --project unit tests/agent.test.mjs tests/reviewDesk.test.mjs
 ```
 
-```bash
-pnpm vitest run tests/agent
-```
-
-- Playwright cubre F6-T13, descuento autorizado, devolución parcial y anulación de otra venta con su caja abierta.
+- La prueba de concurrencia corre una vez, no 20 (criterio de tests necesarios del 2026-12-10).
+- F6-T13 se ensayó en local (ver la tarea). El ensayo en staging queda para el alta del segundo negocio.
 - El control por negocio, producto y ubicación de F5 §5.3 devuelve cero diferencias.
 
 ---
@@ -520,10 +517,10 @@ pnpm vitest run tests/agent
 | DP6-2 · **Resuelta: D60** | ¿Hasta cuándo se puede anular una venta? | Solo mientras su caja siga abierta; después, se usa una devolución |
 | DP6-3 · **Resuelta: D62** | Método de pago desconocido: ¿error o `efectivo`? | Error (SV16) |
 | DP6-4 · **Resuelta: D55** | La matriz §10.1 no tiene un permiso de **aprobación** (`approved_by`, S5). ¿Cuál se usa? | Agregar `sales.approve` (dueño y encargado) a la matriz D45 |
-| DP6-5 | ¿Vencen las reservas de un pedido? | Sí, configurable por negocio (por defecto 48 h, igual que `posAgentReviewTtlHours`) |
-| DP6-6 | ¿El código del pedido pasa a una serie correlativa? | Sí (`P001-000123`), por consistencia con D42 |
+| DP6-5 · **Resuelta: D70** | ¿Vencen las reservas de un pedido? | Sí, configurable por negocio (por defecto 48 h, igual que `posAgentReviewTtlHours`) |
+| DP6-6 · **Resuelta: D71** | ¿El código del pedido pasa a una serie correlativa? | Sí (`P001-000123`), por consistencia con D42 |
 | DP6-7 | ¿El ejecutor del agente se mueve ya a `layers/modules/agent` o en la Fase 8? | En la Fase 8; aquí solo se cambia a qué llama |
-| DP6-9 | ¿Qué hacer si ya hubo una devolución parcial? | Propuesta pendiente de validación del dueño: continuar devolviendo solo el saldo pendiente y reservar la anulación íntegra para ventas sin devoluciones previas. |
+| DP6-9 · **Resuelta: D69** | ¿Qué hacer si ya hubo una devolución parcial? | Seguir devolviendo solo el saldo pendiente; la anulación íntegra queda para ventas sin devoluciones previas |
 | DP6-8 | ¿Venta con varias formas de pago desde el inicio? | El modelo y la API sí; la interfaz del POS, en la Fase 9 |
 
 ---
@@ -532,6 +529,9 @@ pnpm vitest run tests/agent
 
 | Fecha | Cambio | Motivo |
 |---|---|---|
+| 2026-12-11 | Cierre de la fase en desarrollo: T9 anulación y devolución, T10 el agente registra con `registerSale`, T11 eventos, T12 retiro de `server/modules/sales` y lecturas de stock a `product_catalog`, T13 ensayo local del segundo negocio. Decisiones D69 a D72. | F6-T9 a F6-T14 |
+| 2026-12-11 | Pendientes que pasan a otras fases: las reservas «por confirmar» del agente siguen en su almacén de archivos y los permisos dados por usuario no se aplican al agente (Fase 8, DP6-7); formas de pago múltiples en la interfaz, diálogos en lugar de `window.prompt` y la devolución parcial desde la interfaz (Fase 9); dejar de leer `HOLD_STORAGE_KEY` (T8, paso 2) cuando todos los equipos tengan la versión nueva. | F6-T14 |
+| 2026-12-11 | Para publicar, con permiso del dueño: conciliación, despliegue y luego la migración final que borra las RPC y las columnas de `products`. | F6-T12 |
 | 2026-12-10 | Validación de inicio (§2.1): DP6-5, DP6-6 y DP6-9 resueltas por el dueño; caja opcional al inicio; sin interruptor (D68); contraste con el código. | F6-T0 |
 | 2026-11-18 | Se definen el precio pactado, la idempotencia entre reintentos, la reversión segura y el ensayo de dos negocios. | Revisión de arquitectura v1.4 |
 | 2026-11-18 | Consolidación: DP6-1 a DP6-4 resueltas (D61, D60, D62, D55). F6-T1 se adelanta al inicio de la Fase 5. El precio en pedidos ya exige permiso desde F0-T9; desde la Fase 2 el permiso se puede conceder por usuario (D57). DP6-5 a DP6-8 siguen abiertas para la validación de inicio. | Decisiones del usuario |

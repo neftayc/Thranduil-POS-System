@@ -32,6 +32,12 @@
 | Fase 1: Vitest, `seed.sql`, staging | Tests de exactitud y de rendimiento |
 | Periodos de reporte (D53) | Rango libre y fecha de inicio de costos por negocio. Identificar los consumidores de los parámetros anteriores. |
 
+**Contraste al cerrar la Fase 6 (2026-12-11).** Los requisitos de las Fases 2, 5 y 6 se cumplen en desarrollo. Diferencias con §4.1:
+- **R8:** el historial de la página de ventas ahora sale de `contexts/sales/infrastructure/salesPage.ts`, no de `supabaseSalesRepository.ts`. Sigue trayendo solo las últimas 50 ventas.
+- **R10:** la Fase 6 calcula el efectivo esperado y la diferencia al cerrar la caja (`getCashSummary`, `closeCashSession`), pero no deja una consulta de cierre Z. Se hace aquí.
+- **Totales de ventas:** una venta anulada tiene `sales.status = 'voided'`, y las devoluciones están en `sale_returns` y `sale_return_items`, con su reembolso.
+- **R5–R7:** las lecturas de stock ya usan `product_catalog`, es decir, el saldo de la ubicación principal (F6-T12).
+
 ---
 
 ## 4. Inventario de reportes y tareas

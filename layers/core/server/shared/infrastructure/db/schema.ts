@@ -1573,6 +1573,22 @@ export const tenants = pgTable("tenants", {
   WHERE (m.user_id = current_app_user())))` }),
 ]);
 
+export const tenantModules = pgTable("tenant_modules", {
+	tenantId: uuid("tenant_id").notNull(),
+	moduleId: text("module_id").notNull(),
+	enabled: boolean().default(true).notNull(),
+	config: jsonb().default({}).notNull(),
+	enabledAt: timestamp("enabled_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "tenant_modules_tenant_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_write", { as: "permissive", for: "all", to: ["app_backend"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))`, withCheck: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))`  }),
+	pgPolicy("tenant_modules_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"] }),
+]);
+
 export const purchaseItems = pgTable("purchase_items", {
 	id: uuid().defaultRandom().notNull(),
 	purchaseId: uuid("purchase_id").notNull(),
@@ -1644,21 +1660,6 @@ export const membershipPermissions = pgTable("membership_permissions", {
 			name: "membership_permissions_tenant_id_user_id_fkey"
 		}).onDelete("cascade"),
 	pgPolicy("membership_permissions_read", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ((user_id = current_app_user()) OR has_tenant_role('{owner}'::text[])))` }),
-]);
-
-export const tenantModules = pgTable("tenant_modules", {
-	tenantId: uuid("tenant_id").notNull(),
-	moduleId: text("module_id").notNull(),
-	enabled: boolean().default(true).notNull(),
-	config: jsonb().default({}).notNull(),
-	enabledAt: timestamp("enabled_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "tenant_modules_tenant_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("tenant_modules_member", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND ( SELECT can_access_tenant() AS can_access_tenant))` }),
 ]);
 
 export const locations = pgTable("locations", {

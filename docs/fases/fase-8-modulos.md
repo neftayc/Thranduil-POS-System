@@ -84,6 +84,17 @@
   - los permisos de módulo se suman a la matriz de §10.1 con sus valores por rol.
 - **Terminado cuando:** test de integración con un módulo de prueba: activo → ruta 200 y en el menú; inactivo → 404 y fuera del menú; suscripción a evento solo se ejecuta si está activo.
 
+- **Implementado (2026-12-11):**
+  - **Manifiesto y registro:** `defineModule.ts` y `registry.ts`. Las rutas de un módulo se declaran por prefijo. Las suscripciones se registran como `<módulo>.<id>` con su módulo.
+  - **Guard:** responde 404 si la ruta es de un módulo inactivo para el negocio.
+  - **Eventos:** el outbox solo crea la entrega si el negocio tiene el módulo activo. Una entrega creada antes de desactivarlo todavía se ejecuta.
+  - **Rutas:** `GET /api/modules` para cualquier miembro y `PUT /api/modules/:id` con `settings.manage`, que valida las dependencias en los dos sentidos.
+  - **Cliente:** el store `useModulesStore` y `module.global.ts` redirigen al inicio si la página es de un módulo inactivo.
+  - **Migración `tenant_modules_backend_write`:** el backend puede escribir en `tenant_modules`. Esa tabla no tenía `tenant_guard` restrictivo, así que la política de escritura se limita por sí misma al negocio de la sesión.
+  - **Diferidos hasta que un módulo los use:** los puntos de extensión (`priceModifier`, `saleValidator`), `productAttributes` y los permisos propios de cada módulo.
+  - **Pendiente:** `server/plugins/modules.ts` se crea con el primer manifiesto real (F8-T2/T4).
+  - **Test:** `tests/integration/modules.test.ts` comprueba las dependencias, que la activación solo afecta al negocio de la sesión y las entregas solo con el módulo activo.
+
 ### F8-T2 — Menú desde los manifiestos
 - **Objetivo:** reemplazar el menú escrito a mano.
 - **Archivos:** `app.vue` (hoy 858 líneas, con `navItems` fijo en las líneas 26-130: 17 entradas en los grupos «operación» y «gestión»); `layers/core/app/stores/modules.ts` (`useModulesStore`); `layers/core/app/components/AppSidebar.vue`.

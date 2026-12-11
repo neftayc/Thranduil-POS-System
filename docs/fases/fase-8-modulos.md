@@ -51,6 +51,15 @@
   3. Validar el aprovisionamiento, rotación y revocación de las credenciales por negocio previstas en D54.
   4. Confirmar que no queda ninguna dependencia del núcleo hacia los módulos de esta fase (`dependency-cruiser`).
 - **Terminado cuando:** documento validado y decisiones registradas.
+- **Avance (2026-12-11), contraste con el código en `main` (`995ec56`):**
+  - **Archivos de cada módulo:** las páginas existen (`vincular`, `ventas-por-confirmar`, `combos`, `utiles`, `school-lists`, `stock-ai`). Siguen en `server/` `modules/agent`, `api/agent/*`, `api/combos/*`, `api/school/*` y `api/utiles/*`. `layers/modules/` y `layers/verticals/` todavía no existen.
+  - **Reportes escolares:** la reposición escolar ya pasó en F7 a `layers/core/server/api/reports/school-restock.get.ts` y a la función `report_school_restock`. F8-T10 debe moverla al vertical, no al núcleo.
+  - **Estado del agente (D18):** sigue en archivos (`fileAgentStore.ts`, `fileSellerSessionStore.ts`), como prevé F8-T4.
+  - **Dependencia del núcleo hacia `server/`:** solo `layers/core/server/middleware/guard.ts` importa `server/utils/auth.ts`, la autenticación que F8-T3 consolida. El núcleo no importa ningún módulo de esta fase.
+  - **Heredado de F7:** el catálogo del agente lee todos los negocios. Las rutas con cliente de usuario deben pasar a Drizzle antes de retirar los privilegios de `authenticated` ([anexo](anexos/fase-7-acceso-directo.md)).
+  - **Benchmark del selector:** existe `scripts/selector-benchmark.mjs`.
+  - **Pendiente del dueño:** decidir quién da la validación final del benchmark (pendiente #6 de la arquitectura). Sin ella no se puede borrar el modo `legacy` (F8-T6).
+  - **Falta:** los pasos 2 y 3, es decir, el contrato del planificador de kits (D50) y las credenciales por negocio (D54).
 
 ### F8-T1 — Infraestructura de módulos
 - **Objetivo:** el mecanismo común que usan todos los módulos (§8.4 y §8.5).

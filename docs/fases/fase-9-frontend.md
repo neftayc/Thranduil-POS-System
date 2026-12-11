@@ -1,6 +1,6 @@
 # Fase 9 — Frontend (páginas, componentes y estado)
 
-> **Estado:** Por validar al iniciar (puede avanzar en paralelo desde la Fase 1) · **Detalle:** por página · Escrito el 2026-11-18.
+> **Estado:** En curso (iniciada el 2026-12-11, tras fusionar la Fase 8) · **Detalle:** por página · Escrito el 2026-11-18.
 > Arquitectura de referencia: [`../arquitectura.md`](../arquitectura.md) §11 (frontend y regla de Pinia), D29 (Nuxt UI + VueUse), D30 (gráficos), D31 (zod compartido), D34 (Nuxt 4), D36, D45 (permisos).
 
 ---
@@ -236,6 +236,7 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **F9-T0, validación de inicio contra `main` (`6fef4d0`).** Tamaños actuales: `sales.vue` 2471, `utiles.vue` 1929, `products.vue` 1643, `combos.vue` 1589, `school-lists.vue` 1398, `QuotesView.vue` 1289, `purchases.vue` 1053, `inventory.vue` 999, `pricing.vue` 833, `app.vue` 790, `stock-ai.vue` 737, `maintenance.vue` 682, `product-profitability.vue` 655, `SalesSuggestedView.vue` 577, `executive-profitability.vue` 536; el resto queda por debajo de 500 líneas. **Ya existe:** `useSessionStore` y `useModulesStore` en `layers/core/app/stores` (Fases 1 y 8), el menú armado desde los manifiestos (F8-T2) y `layers/core/app/utils/format.ts`. **Sigue pendiente:** formato propio en 12 archivos, 46 `<svg>` escritos a mano, los middleware `owner.ts` y `owner-or-manager.ts`, y el paso del carrito por `localStorage` en `utiles.vue`. Todos los backends están estables (Fases 5 a 8). Las páginas de módulos siguen en `app/pages`; cada una pasa a su capa cuando se refactoriza. Cada página se valida de nuevo al empezarla. |
 | 2026-11-18 | Se contrastaron pantallas y reporte ejecutivo con main y se definió la invalidación de estado por usuario, negocio y ubicación. |
 | 2026-11-18 | Consolidación: la vista de pedidos de `sales.vue` ya no tiene la notificación por WhatsApp (F0-T2). Los botones de acciones de escritura se ocultan por permiso desde F0-T9 y, en esta fase, se derivan de `useSessionStore` (incluidas las concesiones por usuario de D57). |
 | 2026-11-18 | Documento inicial (antes de implementar). |

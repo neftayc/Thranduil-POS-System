@@ -36,7 +36,7 @@
 | Fases 1 a 7 terminadas | Los módulos llaman la API pública del núcleo (`registerSale`, `reserveStock`, `resolvePrice`, `saveProduct`) |
 | `tenant_modules` creada (Fase 2) | Activación por negocio |
 | Outbox y despachador funcionando (Fase 1) | Suscripciones de módulos a eventos |
-| Ramas del agente mergeadas o archivadas (pendiente #2 de la arquitectura: `selector-autocorreccion`, `supervisor-integracion`, `registrador-sin-literal`, `agente1-decisivo`, `cantidad-numeros-descriptivos`) | La tarea F8-T6 borra código del agente |
+| ~~Ramas del agente mergeadas o archivadas~~ **Cumplido (2026-12-11):** `selector-autocorreccion`, `supervisor-integracion` y `registrador-sin-literal` ya estaban en `main` y se borraron con sus worktrees; `agente1-decisivo` y `cantidad-numeros-descriptivos` no existen (ni rama, ni commit, ni PR) | La tarea F8-T6 borra código del agente |
 | Validación final del benchmark del selector `llm` (pendiente #6, D19) | Requisito para borrar `legacy` |
 | Composición de kits en catálogo y consumo de componentes en inventario (D50) | El planificador crea kits mediante el contrato público del núcleo. |
 
@@ -218,6 +218,7 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | Requisito de las ramas del agente cumplido: tres ya estaban fusionadas y se borraron (la copia remota de `supervisor-integracion` apuntaba a un commit que ya está en `main`); dos no existen. |
 | 2026-12-11 | Heredado del cierre de F7: (1) el catálogo del agente (`supabaseAgentCatalog.ts`) lee productos, clientes y métodos de pago de todos los negocios con el cliente admin y debe pasar a uno por negocio; (2) las rutas con cliente de usuario (productos, clientes, proveedores, cotizaciones, combos, útiles) deben pasar a Drizzle para poder retirar los privilegios de `authenticated`. Detalle en el [anexo de F7](anexos/fase-7-acceso-directo.md). |
 | 2026-11-18 | Se alinearon la composición de módulos, las dependencias de búsqueda e IA y el alcance de kits y cotizaciones con D50, D54, D63 y D67. |
 | 2026-11-18 | Consolidación: **F8-T8 (módulo `quotes`) sale de esta fase** por D63; la papelería no depende de `quotes` y conserva su impresión de cotización actual. Kits según D50. Agente: `agent_credentials` y moneda desde `tenant_settings` (D54). La lectura de listas por foto se reimplementa aquí (D49). |

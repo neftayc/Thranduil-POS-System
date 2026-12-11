@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'], permission: 'reports.costs' })
+definePageMeta({ permission: 'reports.costs' })
 
 type ExecutiveProfitabilityPeriodCode =
   | 'recovery_2025_to_2026_03_08'
@@ -24,6 +24,7 @@ type ExecutiveProfitabilityBucket = {
   sales_total: number
   sales_cogs_total: number
   adjustments_cogs_total: number
+  cost_total: number
   gross_profit_total: number
   balance_total: number
   margin_pct: number
@@ -67,6 +68,7 @@ const emptyBucket = (): ExecutiveProfitabilityBucket => ({
   sales_total: 0,
   sales_cogs_total: 0,
   adjustments_cogs_total: 0,
+  cost_total: 0,
   gross_profit_total: 0,
   balance_total: 0,
   margin_pct: 0,
@@ -86,36 +88,9 @@ const report = reactive<ExecutiveProfitabilityReport>({
   yearly: []
 })
 
-const countFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0
-})
+const formatCount = (value: unknown) => formatNumber(value, { maxDecimals: 0 })
 
-const percentFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2
-})
-
-const formatCount = (value: number) => countFormatter.format(Number(value || 0))
-const formatPercent = (value: number) => `${percentFormatter.format(Number(value || 0))}%`
-
-const formatIsoDate = (value: string | null) => {
-  if (!value) return ''
-  const parts = value.split('-')
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`
-  return value
-}
-
-const generatedAtLabel = computed(() => {
-  if (!generatedAt.value) return ''
-  const date = new Date(generatedAt.value)
-  if (Number.isNaN(date.getTime())) return ''
-
-  return new Intl.DateTimeFormat('es-PE', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date)
-})
+const generatedAtLabel = computed(() => (generatedAt.value ? formatDateTime(generatedAt.value, { dateStyle: 'medium' }) : ''))
 
 const periodRangeLabel = computed(() => {
   if (!reportPeriodStart.value) return ''
@@ -135,71 +110,59 @@ const periodModeLabel = computed(() =>
     : 'Modo normal: las ventas solo consideran ventas registradas.'
 )
 
-const totalCost = (bucket: ExecutiveProfitabilityBucket) =>
-  Number(bucket.sales_cogs_total || 0) + Number(bucket.adjustments_cogs_total || 0)
+type PeriodKey = 'weekly' | 'monthly' | 'yearly'
 
-const weeklyTrendSeries = computed(() => [
-  {
-    key: 'sales',
-    label: 'Ventas',
-    color: '#4338ca',
-    values: report.weekly.map((bucket) => bucket.sales_total)
-  },
-  {
-    key: 'cost',
-    label: 'Costo',
-    color: '#ef4444',
-    values: report.weekly.map((bucket) => totalCost(bucket))
-  },
-  {
-    key: 'profit',
-    label: 'Ganancia',
-    color: '#10b981',
-    values: report.weekly.map((bucket) => bucket.gross_profit_total)
-  }
-])
+const trendSeries = (buckets: ExecutiveProfitabilityBucket[]) => [
+  { key: 'sales', label: 'Ventas', color: '#4338ca', values: buckets.map((bucket) => bucket.sales_total) },
+  { key: 'cost', label: 'Costo', color: '#ef4444', values: buckets.map((bucket) => bucket.cost_total) },
+  { key: 'profit', label: 'Ganancia', color: '#10b981', values: buckets.map((bucket) => bucket.gross_profit_total) }
+]
 
-const monthlyTrendSeries = computed(() => [
+const sections: Array<{
+  key: PeriodKey
+  chartTitle: string
+  chartSubtitle: string
+  chartEmpty: string
+  tableTitle: string
+  tableSubtitle: string
+  countLabel: string
+  columnLabel: string
+  tableEmpty: string
+}> = [
   {
-    key: 'sales',
-    label: 'Ventas',
-    color: '#4338ca',
-    values: report.monthly.map((bucket) => bucket.sales_total)
+    key: 'weekly',
+    chartTitle: 'Tendencia semanal',
+    chartSubtitle: 'Domingo a sabado. Permite detectar picos, caidas y semanas de baja utilidad.',
+    chartEmpty: 'No hay semanas disponibles para el periodo seleccionado.',
+    tableTitle: 'Detalle semanal',
+    tableSubtitle: 'Semana calendario de domingo a sabado.',
+    countLabel: 'semanas',
+    columnLabel: 'Semana',
+    tableEmpty: 'No hay datos semanales para el periodo seleccionado.'
   },
   {
-    key: 'cost',
-    label: 'Costo',
-    color: '#ef4444',
-    values: report.monthly.map((bucket) => totalCost(bucket))
+    key: 'monthly',
+    chartTitle: 'Tendencia mensual',
+    chartSubtitle: 'La mejor vista para dirección cuando se quieren comparar cierres de mes.',
+    chartEmpty: 'No hay meses disponibles para el periodo seleccionado.',
+    tableTitle: 'Detalle mensual',
+    tableSubtitle: 'Consolidado por mes calendario.',
+    countLabel: 'meses',
+    columnLabel: 'Mes',
+    tableEmpty: 'No hay datos mensuales para el periodo seleccionado.'
   },
   {
-    key: 'profit',
-    label: 'Ganancia',
-    color: '#10b981',
-    values: report.monthly.map((bucket) => bucket.gross_profit_total)
+    key: 'yearly',
+    chartTitle: 'Tendencia anual',
+    chartSubtitle: 'Vista de largo plazo para evaluar crecimiento y rentabilidad del negocio.',
+    chartEmpty: 'No hay datos anuales para el periodo seleccionado.',
+    tableTitle: 'Detalle anual',
+    tableSubtitle: 'Consolidado por ano calendario.',
+    countLabel: 'anos',
+    columnLabel: 'Ano',
+    tableEmpty: 'No hay datos anuales para el periodo seleccionado.'
   }
-])
-
-const yearlyTrendSeries = computed(() => [
-  {
-    key: 'sales',
-    label: 'Ventas',
-    color: '#4338ca',
-    values: report.yearly.map((bucket) => bucket.sales_total)
-  },
-  {
-    key: 'cost',
-    label: 'Costo',
-    color: '#ef4444',
-    values: report.yearly.map((bucket) => totalCost(bucket))
-  },
-  {
-    key: 'profit',
-    label: 'Ganancia',
-    color: '#10b981',
-    values: report.yearly.map((bucket) => bucket.gross_profit_total)
-  }
-])
+]
 
 // F7-T8: the server sends amounts as numeric text and no labels; the page names each bucket.
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic']
@@ -215,6 +178,7 @@ const toBucket = (raw: Record<string, any>): ExecutiveProfitabilityBucket => {
   for (const [k, v] of Object.entries(raw)) {
     if (typeof v === 'string' && /(_total|_count|_pct|_percent|_share)$/.test(k)) out[k] = Number(v)
   }
+  out.cost_total = Number(out.sales_cogs_total || 0) + Number(out.adjustments_cogs_total || 0)
   return out as ExecutiveProfitabilityBucket
 }
 
@@ -323,7 +287,7 @@ onMounted(loadReport)
 
       <article class="card-hover rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Costo total</p>
-        <p class="mt-2 text-3xl font-bold text-rose-600">{{ loading ? '...' : formatMoney(totalCost(report.totals)) }}</p>
+        <p class="mt-2 text-3xl font-bold text-rose-600">{{ loading ? '...' : formatMoney(report.totals.cost_total) }}</p>
         <p class="mt-1 text-xs font-medium text-slate-500">
           Compras: {{ loading ? '...' : formatMoney(report.totals.purchases_total) }}
         </p>
@@ -366,9 +330,9 @@ onMounted(loadReport)
       </article>
     </section>
 
-    <ExecutiveCompositionBar
+    <ReportsExecutiveCompositionBar
       :sales-total="report.totals.sales_total"
-      :cogs-total="totalCost(report.totals)"
+      :cogs-total="report.totals.cost_total"
       :gross-profit-total="report.totals.gross_profit_total"
       :margin-pct="report.totals.margin_pct"
       :profit-ten-percent="report.totals.profit_ten_percent"
@@ -377,160 +341,24 @@ onMounted(loadReport)
       :format-percent="formatPercent"
     />
 
-    <ExecutiveTrendChart
-      title="Tendencia semanal"
-      subtitle="Domingo a sabado. Permite detectar picos, caidas y semanas de baja utilidad."
-      :labels="report.weekly.map((bucket) => bucket.label)"
-      :series="weeklyTrendSeries"
-      :format-value="formatMoney"
-      empty-state="No hay semanas disponibles para el periodo seleccionado."
-    />
+    <template v-for="section in sections" :key="section.key">
+      <ReportsExecutiveTrendChart
+        :title="section.chartTitle"
+        :subtitle="section.chartSubtitle"
+        :labels="report[section.key].map((bucket) => bucket.label)"
+        :series="trendSeries(report[section.key])"
+        :format-value="formatMoney"
+        :empty-state="section.chartEmpty"
+      />
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-      <div class="flex flex-col gap-1 border-b border-slate-100 p-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h3 class="text-lg font-bold text-slate-800">Detalle semanal</h3>
-          <p class="text-sm font-medium text-slate-500">Semana calendario de domingo a sabado.</p>
-        </div>
-        <p class="text-xs font-semibold text-slate-500">
-          {{ formatCount(report.weekly.length) }} semanas
-        </p>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-4 py-3 text-left font-bold text-slate-600">Semana</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ventas</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Costo</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ganancia</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Margen</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Balance</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="!report.weekly.length">
-              <td colspan="6" class="px-4 py-6 text-center text-sm font-medium text-slate-400">
-                No hay datos semanales para el periodo seleccionado.
-              </td>
-            </tr>
-            <tr v-for="bucket in report.weekly" :key="bucket.key">
-              <td class="px-4 py-3 font-semibold text-slate-700">{{ bucket.label }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(bucket.sales_total) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-rose-600">{{ formatMoney(totalCost(bucket)) }}</td>
-              <td class="px-4 py-3 text-right font-semibold" :class="bucket.gross_profit_total >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                {{ formatMoney(bucket.gross_profit_total) }}
-              </td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatPercent(bucket.margin_pct) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(bucket.balance_total) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <ExecutiveTrendChart
-      title="Tendencia mensual"
-      subtitle="La mejor vista para dirección cuando se quieren comparar cierres de mes."
-      :labels="report.monthly.map((bucket) => bucket.label)"
-      :series="monthlyTrendSeries"
-      :format-value="formatMoney"
-      empty-state="No hay meses disponibles para el periodo seleccionado."
-    />
-
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-      <div class="flex flex-col gap-1 border-b border-slate-100 p-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h3 class="text-lg font-bold text-slate-800">Detalle mensual</h3>
-          <p class="text-sm font-medium text-slate-500">Consolidado por mes calendario.</p>
-        </div>
-        <p class="text-xs font-semibold text-slate-500">
-          {{ formatCount(report.monthly.length) }} meses
-        </p>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-4 py-3 text-left font-bold text-slate-600">Mes</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ventas</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Costo</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ganancia</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Margen</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Balance</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="!report.monthly.length">
-              <td colspan="6" class="px-4 py-6 text-center text-sm font-medium text-slate-400">
-                No hay datos mensuales para el periodo seleccionado.
-              </td>
-            </tr>
-            <tr v-for="bucket in report.monthly" :key="bucket.key">
-              <td class="px-4 py-3 font-semibold text-slate-700">{{ bucket.label }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(bucket.sales_total) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-rose-600">{{ formatMoney(totalCost(bucket)) }}</td>
-              <td class="px-4 py-3 text-right font-semibold" :class="bucket.gross_profit_total >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                {{ formatMoney(bucket.gross_profit_total) }}
-              </td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatPercent(bucket.margin_pct) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(bucket.balance_total) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <ExecutiveTrendChart
-      title="Tendencia anual"
-      subtitle="Vista de largo plazo para evaluar crecimiento y rentabilidad del negocio."
-      :labels="report.yearly.map((bucket) => bucket.label)"
-      :series="yearlyTrendSeries"
-      :format-value="formatMoney"
-      empty-state="No hay datos anuales para el periodo seleccionado."
-    />
-
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-      <div class="flex flex-col gap-1 border-b border-slate-100 p-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h3 class="text-lg font-bold text-slate-800">Detalle anual</h3>
-          <p class="text-sm font-medium text-slate-500">Consolidado por ano calendario.</p>
-        </div>
-        <p class="text-xs font-semibold text-slate-500">
-          {{ formatCount(report.yearly.length) }} anos
-        </p>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-4 py-3 text-left font-bold text-slate-600">Ano</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ventas</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Costo</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Ganancia</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Margen</th>
-              <th class="px-4 py-3 text-right font-bold text-slate-600">Balance</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="!report.yearly.length">
-              <td colspan="6" class="px-4 py-6 text-center text-sm font-medium text-slate-400">
-                No hay datos anuales para el periodo seleccionado.
-              </td>
-            </tr>
-            <tr v-for="bucket in report.yearly" :key="bucket.key">
-              <td class="px-4 py-3 font-semibold text-slate-700">{{ bucket.label }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(bucket.sales_total) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-rose-600">{{ formatMoney(totalCost(bucket)) }}</td>
-              <td class="px-4 py-3 text-right font-semibold" :class="bucket.gross_profit_total >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                {{ formatMoney(bucket.gross_profit_total) }}
-              </td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatPercent(bucket.margin_pct) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-700">{{ formatMoney(bucket.balance_total) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+      <ReportsExecutiveSeriesTable
+        :title="section.tableTitle"
+        :subtitle="section.tableSubtitle"
+        :count-label="section.countLabel"
+        :column-label="section.columnLabel"
+        :empty-text="section.tableEmpty"
+        :rows="report[section.key]"
+      />
+    </template>
   </div>
 </template>

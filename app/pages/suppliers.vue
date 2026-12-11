@@ -2,8 +2,7 @@
 const { canManage } = useSessionRole()
 const suppliers = ref<any[]>([])
 const search = ref('')
-const message = ref('')
-const loading = ref(false)
+const { loading, message, run } = useAsyncAction()
 const showFormModal = ref(false)
 
 const form = reactive({
@@ -38,23 +37,13 @@ const resetForm = () => {
 }
 
 const loadSuppliers = async () => {
-  loading.value = true
-  message.value = ''
-
-  try {
+  await run(async () => {
     const data = await $fetch<{ suppliers: any[] }>('/api/suppliers')
     suppliers.value = data.suppliers || []
-  } catch (err: any) {
-    message.value = err?.data?.statusMessage || err?.message || 'No se pudo cargar proveedores.'
-  } finally {
-    loading.value = false
-  }
+  }, { error: 'No se pudo cargar proveedores.' })
 }
 
 const saveSupplier = async () => {
-  message.value = ''
-  loading.value = true
-
   const payload = {
     name: form.name,
     phone: form.phone || null,
@@ -63,7 +52,7 @@ const saveSupplier = async () => {
     notes: form.notes || null
   }
 
-  try {
+  await run(async () => {
     await $fetch('/api/suppliers/save', {
       method: 'POST',
       body: {
@@ -73,13 +62,8 @@ const saveSupplier = async () => {
     })
     await loadSuppliers()
     resetForm()
-    message.value = 'Proveedor guardado correctamente.'
     showFormModal.value = false
-  } catch (err: any) {
-    message.value = err?.data?.statusMessage || err?.message || 'No se pudo guardar el proveedor.'
-  } finally {
-    loading.value = false
-  }
+  }, { success: 'Proveedor guardado correctamente.', error: 'No se pudo guardar el proveedor.' })
 }
 
 const editSupplier = (supplier: any) => {

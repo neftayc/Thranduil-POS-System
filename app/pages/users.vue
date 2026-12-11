@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'], permission: 'users.manage' })
+definePageMeta({ permission: 'users.manage' })
 
 const users = ref<any[]>([])
 const message = ref('')
@@ -101,7 +101,7 @@ const revokeClaudeSession = async (id: string) => {
     sessionsMessage.value = err?.data?.statusMessage || 'No se pudo revocar la sesión.'
   }
 }
-const formatDate = (ms: number) => new Date(ms).toLocaleString('es-PE', { timeZone: 'America/Lima' })
+const formatSessionDate = (ms: number) => formatDateTime(ms, { fields: DATE_FIELDS.numericDateTime })
 
 onMounted(() => {
   loadUsers()
@@ -183,7 +183,7 @@ onMounted(() => {
                   <option value="cashier">Cashier</option>
                 </select>
               </td>
-              <td>{{ new Date(user.created_at).toLocaleDateString() }}</td>
+              <td>{{ formatDate(user.created_at, { fields: DATE_FIELDS.numericDate }) }}</td>
             </tr>
           </tbody>
         </table>
@@ -211,8 +211,8 @@ onMounted(() => {
             <tr v-for="session in claudeSessions" :key="session.id">
               <td class="font-semibold text-slate-800">{{ session.name }}</td>
               <td>{{ session.role }}</td>
-              <td>{{ formatDate(session.created_at) }}</td>
-              <td>{{ formatDate(session.expires_at) }}</td>
+              <td>{{ formatSessionDate(session.created_at) }}</td>
+              <td>{{ formatSessionDate(session.expires_at) }}</td>
               <td>{{ session.active ? 'Activa' : session.revoked_at ? 'Revocada' : 'Vencida' }}</td>
               <td>
                 <button v-if="session.active" class="ui-btn-secondary" @click="revokeClaudeSession(session.id)">Revocar</button>

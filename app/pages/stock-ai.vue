@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Compra Escolar: owner or manager (purchases.register, §10.1); the APIs enforce it too.
-definePageMeta({ middleware: ['owner-or-manager'], permission: 'purchases.register' });
+definePageMeta({ permission: 'purchases.register' });
 type PriorityLevel = 'critica' | 'alta' | 'media' | 'baja'
 
 type RestockRecommendation = {
@@ -144,12 +144,6 @@ const setTab = async (tab: StockAiTab) => {
   await router.replace({ query })
 }
 
-const numberFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2
-})
-
-const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
 const toInt = (value: unknown, fallback = 1) => {
   const num = Number(value)
   if (!Number.isFinite(num)) return fallback
@@ -279,15 +273,7 @@ const totalSelectedInvestment = computed(() =>
 const generatedAtLabel = computed(() => {
   const raw = report.value?.scenario?.generated_at
   if (!raw) return ''
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('es-PE', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).format(date)
+  return formatDateTime(raw, { fields: DATE_FIELDS.paddedDateTime })
 })
 
 const activeCategory = computed(() =>
@@ -497,19 +483,19 @@ onMounted(async () => {
     <section v-if="report" class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
       <article class="ui-card">
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Productos sugeridos</p>
-        <p class="mt-2 text-3xl font-extrabold text-slate-800">{{ formatUnits(report.summary.suggested_products) }}</p>
+        <p class="mt-2 text-3xl font-extrabold text-slate-800">{{ formatNumber(report.summary.suggested_products) }}</p>
         <p class="mt-1 text-xs text-slate-400">Stock menor al mínimo global</p>
       </article>
 
       <article class="ui-card">
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Críticos hoy</p>
-        <p class="mt-2 text-3xl font-extrabold text-rose-600">{{ formatUnits(report.summary.critical_count) }}</p>
-        <p class="mt-1 text-xs text-slate-400">Stockouts: {{ formatUnits(report.summary.stockouts_now) }}</p>
+        <p class="mt-2 text-3xl font-extrabold text-rose-600">{{ formatNumber(report.summary.critical_count) }}</p>
+        <p class="mt-1 text-xs text-slate-400">Stockouts: {{ formatNumber(report.summary.stockouts_now) }}</p>
       </article>
 
       <article class="ui-card">
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Unidades por comprar</p>
-        <p class="mt-2 text-3xl font-extrabold text-indigo-600">{{ formatUnits(report.summary.total_buy_units) }}</p>
+        <p class="mt-2 text-3xl font-extrabold text-indigo-600">{{ formatNumber(report.summary.total_buy_units) }}</p>
         <p class="mt-1 text-xs text-slate-400">Para llegar al mínimo configurado</p>
       </article>
 
@@ -521,7 +507,7 @@ onMounted(async () => {
 
       <article class="ui-card">
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Mínimo global</p>
-        <p class="mt-2 text-3xl font-extrabold text-emerald-600">{{ formatUnits(report.scenario.min_required_units) }} u.</p>
+        <p class="mt-2 text-3xl font-extrabold text-emerald-600">{{ formatNumber(report.scenario.min_required_units) }} u.</p>
         <p class="mt-1 text-xs text-slate-400">Actualizado: {{ generatedAtLabel || '-' }}</p>
       </article>
     </section>
@@ -569,15 +555,15 @@ onMounted(async () => {
           {{
             savingQuote
               ? 'Guardando cotización...'
-              : `Guardar cotización (${formatUnits(selectedQuoteItems.length)} productos)`
+              : `Guardar cotización (${formatNumber(selectedQuoteItems.length)} productos)`
           }}
         </button>
       </div>
 
       <p class="mt-2 text-xs font-medium text-slate-500">
         Seleccionados para cotizar:
-        {{ formatUnits(selectedQuoteItems.length) }} productos ·
-        {{ formatUnits(selectedQuoteUnits) }} unidades.
+        {{ formatNumber(selectedQuoteItems.length) }} productos ·
+        {{ formatNumber(selectedQuoteUnits) }} unidades.
       </p>
 
       <div v-if="!categoryCards.length" class="ui-empty-state mt-5">
@@ -594,10 +580,10 @@ onMounted(async () => {
         >
           <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-indigo-500">{{ card.label }}</p>
           <p class="mt-3 text-sm font-medium text-slate-500">
-            {{ formatUnits(card.products_count) }} productos
+            {{ formatNumber(card.products_count) }} productos
           </p>
           <p class="text-sm font-medium text-slate-500">
-            {{ formatUnits(card.selected_count) }} seleccionados · {{ formatUnits(card.selected_units) }} unidades
+            {{ formatNumber(card.selected_count) }} seleccionados · {{ formatNumber(card.selected_units) }} unidades
           </p>
 
           <div class="mt-4 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
@@ -646,11 +632,11 @@ onMounted(async () => {
               <div class="grid gap-3 sm:grid-cols-3">
                 <div class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
                   <p class="text-xs text-slate-500">Productos categoría</p>
-                  <p class="mt-1 text-lg font-bold text-slate-800">{{ formatUnits(activeCategory.products_count) }}</p>
+                  <p class="mt-1 text-lg font-bold text-slate-800">{{ formatNumber(activeCategory.products_count) }}</p>
                 </div>
                 <div class="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
                   <p class="text-xs text-slate-500">Seleccionados</p>
-                  <p class="mt-1 text-lg font-bold text-slate-800">{{ formatUnits(activeCategory.selected_count) }}</p>
+                  <p class="mt-1 text-lg font-bold text-slate-800">{{ formatNumber(activeCategory.selected_count) }}</p>
                 </div>
                 <div class="rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2">
                   <p class="text-xs text-indigo-600">Costo total de inversión</p>

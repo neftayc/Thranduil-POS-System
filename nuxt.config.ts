@@ -22,6 +22,13 @@ export default defineNuxtConfig({
   },
   // Pinia stores live in layers/*/app/stores (the module scans every layer's app dir).
   modules: ['@nuxt/ui', '@vueuse/nuxt', '@pinia/nuxt'],
+  // F9-T14: icons are bundled into the client (scan of the literal names in .vue files plus Nuxt UI's own icons),
+  // never fetched from the Iconify API, so the POS keeps its icons without internet.
+  icon: {
+    provider: 'none',
+    fallbackToApi: false,
+    clientBundle: { scan: true }
+  },
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     posAgentToken: process.env.POS_AGENT_TOKEN || '',

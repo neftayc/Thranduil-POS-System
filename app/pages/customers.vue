@@ -2,8 +2,7 @@
 const customers = ref<any[]>([])
 const customerGroups = ref<Array<{ code: string; label: string }>>([])
 const search = ref('')
-const message = ref('')
-const loading = ref(false)
+const { loading, message, run } = useAsyncAction()
 const showFormModal = ref(false)
 
 const form = reactive({
@@ -40,26 +39,16 @@ const resetForm = () => {
 }
 
 const loadCustomers = async () => {
-  loading.value = true
-  message.value = ''
-
-  try {
+  await run(async () => {
     const data = await $fetch<{ customers: any[]; customerGroups: any[] }>('/api/customers/page')
     customers.value = data.customers || []
     customerGroups.value = (data.customerGroups || []).length
       ? (data.customerGroups as any[])
       : [{ code: 'minorista', label: 'Minorista' }]
-  } catch (err: any) {
-    message.value = err?.data?.statusMessage || err?.message || 'No se pudo cargar clientes.'
-  } finally {
-    loading.value = false
-  }
+  }, { error: 'No se pudo cargar clientes.' })
 }
 
 const saveCustomer = async () => {
-  message.value = ''
-  loading.value = true
-
   const payload = {
     name: form.name,
     phone: form.phone || null,
@@ -69,7 +58,7 @@ const saveCustomer = async () => {
     customer_group: form.customer_group || 'minorista'
   }
 
-  try {
+  await run(async () => {
     await $fetch('/api/customers/save', {
       method: 'POST',
       body: {
@@ -79,13 +68,8 @@ const saveCustomer = async () => {
     })
     await loadCustomers()
     resetForm()
-    message.value = 'Cliente guardado correctamente.'
     showFormModal.value = false
-  } catch (err: any) {
-    message.value = err?.data?.statusMessage || err?.message || 'No se pudo guardar el cliente.'
-  } finally {
-    loading.value = false
-  }
+  }, { success: 'Cliente guardado correctamente.', error: 'No se pudo guardar el cliente.' })
 }
 
 const editCustomer = (customer: any) => {

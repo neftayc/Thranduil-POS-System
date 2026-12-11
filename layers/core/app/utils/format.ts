@@ -21,13 +21,27 @@ export type FormatNumberOptions = {
   maxDecimals?: number
 }
 
+export type DateFields = Pick<Intl.DateTimeFormatOptions, 'weekday' | 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second'>
+
 export type FormatDateOptions = {
   locale?: string
   timeZone?: string
   /** Intl `dateStyle` / `timeStyle` for formatDateTime, `dateStyle` for formatDate. */
   dateStyle?: 'full' | 'long' | 'medium' | 'short'
   timeStyle?: 'full' | 'long' | 'medium' | 'short'
+  /** Explicit date/time fields (e.g. `DATE_FIELDS.numericDate`); when given they replace dateStyle/timeStyle. */
+  fields?: DateFields
 }
+
+/** Common `fields` presets (es-PE output shown). */
+export const DATE_FIELDS = {
+  /** `1/12/2026` (same as `toLocaleDateString()`). */
+  numericDate: { day: 'numeric', month: 'numeric', year: 'numeric' },
+  /** `1/12/2026, 14:05:09` (same as `toLocaleString()`). */
+  numericDateTime: { day: 'numeric', month: 'numeric', year: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' },
+  /** `01/12/2026, 14:05`. */
+  paddedDateTime: { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+} as const satisfies Record<string, DateFields>
 
 /** Coerces any value to a finite number; null, NaN, Infinity and unparsable strings give `fallback`. */
 export const toNumber = (value: unknown, fallback = 0): number => {
@@ -60,6 +74,13 @@ export const formatMoney = (value: unknown, options: FormatMoneyOptions = {}): s
   return formatter.format(toNumber(value)).replace(/\s/g, '\u00A0')
 }
 
+/** `YYYY-MM-DD` (a calendar date, no time zone) as `DD/MM/YYYY`; any other non-empty text is returned as is. Empty gives `'—'`. */
+export const formatIsoDate = (value: string | null | undefined): string => {
+  if (!value) return '—'
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value
+}
+
 /** Plain number with grouping: up to 2 decimals by default (`1,234.5`). */
 export const formatNumber = (value: unknown, options: FormatNumberOptions = {}): string => {
   const locale = options.locale ?? DEFAULT_LOCALE
@@ -70,6 +91,9 @@ export const formatNumber = (value: unknown, options: FormatNumberOptions = {}):
     maximumFractionDigits
   }).format(toNumber(value))
 }
+
+/** Number followed by `%` (`12.5%`); same decimals as formatNumber. */
+export const formatPercent = (value: unknown, options: FormatNumberOptions = {}): string => `${formatNumber(value, options)}%`
 
 const toDate = (value: unknown): Date | null => {
   if (value === null || value === undefined || value === '') return null
@@ -83,7 +107,7 @@ export const formatDate = (value: unknown, options: FormatDateOptions = {}): str
   if (!date) return '—'
   return date.toLocaleDateString(options.locale ?? DEFAULT_LOCALE, {
     timeZone: options.timeZone ?? DEFAULT_TIME_ZONE,
-    dateStyle: options.dateStyle ?? 'short'
+    ...(options.fields ?? { dateStyle: options.dateStyle ?? 'short' })
   })
 }
 
@@ -93,7 +117,6 @@ export const formatDateTime = (value: unknown, options: FormatDateOptions = {}):
   if (!date) return '—'
   return date.toLocaleString(options.locale ?? DEFAULT_LOCALE, {
     timeZone: options.timeZone ?? DEFAULT_TIME_ZONE,
-    dateStyle: options.dateStyle ?? 'short',
-    timeStyle: options.timeStyle ?? 'short'
+    ...(options.fields ?? { dateStyle: options.dateStyle ?? 'short', timeStyle: options.timeStyle ?? 'short' })
   })
 }

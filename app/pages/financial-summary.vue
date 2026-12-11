@@ -1,11 +1,11 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'], permission: 'reports.costs' });
+definePageMeta({ permission: 'reports.costs' });
 
 type ProductProfitabilityPeriodCode =
   | "recovery_2025_to_2026_03_08"
   | "standard_from_2026_03_09";
 
-type ProductProfitabilityPeriodFilter = "auto" | ProductProfitabilityPeriodCode;
+type ProductProfitabilityPeriodFilter = "auto" | "custom" | ProductProfitabilityPeriodCode;
 
 type FinancialSummaryData = {
   generated_at: string;
@@ -33,6 +33,9 @@ const loading = ref(false);
 const errorMessage = ref("");
 const generatedAt = ref<string | null>(null);
 const selectedPeriod = ref<ProductProfitabilityPeriodFilter>("auto");
+// D53: free date range («Rango personalizado»); starts on the default period (from 2026-03-09 to today).
+const rangeFrom = ref("2026-03-09");
+const rangeTo = ref("");
 const reportPeriodCode = ref<ProductProfitabilityPeriodCode | null>(null);
 const reportPeriodStart = ref<string | null>(null);
 const reportPeriodEnd = ref<string | null>(null);
@@ -60,38 +63,9 @@ const summary = reactive<FinancialSummaryData>({
   net_after_profit_share: 0,
 });
 
-const numberFormatter = new Intl.NumberFormat("es-PE", {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-const percentFormatter = new Intl.NumberFormat("es-PE", {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-const formatCount = (value: number) => numberFormatter.format(Number(value || 0));
-const formatPercent = (value: number) =>
-  `${percentFormatter.format(Number(value || 0))}%`;
-
-const formatIsoDate = (value: string | null) => {
-  if (!value) return "";
-  const parts = value.split("-");
-  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  return value;
-};
-
-const generatedAtLabel = computed(() => {
-  if (!generatedAt.value) return "";
-
-  const date = new Date(generatedAt.value);
-  if (Number.isNaN(date.getTime())) return "";
-
-  return new Intl.DateTimeFormat("es-PE", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-});
+const generatedAtLabel = computed(() =>
+  generatedAt.value ? formatDateTime(generatedAt.value, { dateStyle: "medium" }) : "",
+);
 
 const periodRangeLabel = computed(() => {
   if (!reportPeriodStart.value) return "";
@@ -136,9 +110,11 @@ const loadSummary = async () => {
       "/api/reports/financial-summary",
       {
         query:
-          selectedPeriod.value === "auto"
-            ? undefined
-            : { period: selectedPeriod.value },
+          selectedPeriod.value === "custom"
+            ? { from: rangeFrom.value || undefined, to: rangeTo.value || undefined }
+            : selectedPeriod.value === "auto"
+              ? undefined
+              : { period: selectedPeriod.value },
       },
     );
 
@@ -218,7 +194,30 @@ onMounted(loadSummary);
               <option value="auto">Periodo actual (automatico)</option>
               <option value="recovery_2025_to_2026_03_08">Recuperacion: 01/01/2025 - 08/03/2026</option>
               <option value="standard_from_2026_03_09">Normal: desde 09/03/2026</option>
+              <option value="custom">Rango personalizado</option>
             </select>
+          </label>
+          <label v-if="selectedPeriod === 'custom'">
+            <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Desde</span>
+            <input
+              v-model="rangeFrom"
+              type="date"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
+              :max="rangeTo || undefined"
+              :disabled="loading"
+              @change="loadSummary"
+            >
+          </label>
+          <label v-if="selectedPeriod === 'custom'">
+            <span class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Hasta</span>
+            <input
+              v-model="rangeTo"
+              type="date"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-100"
+              :min="rangeFrom || undefined"
+              :disabled="loading"
+              @change="loadSummary"
+            >
           </label>
 
           <NuxtLink to="/product-profitability" class="ui-btn-secondary">
@@ -248,7 +247,7 @@ onMounted(loadSummary);
           {{ loading ? "..." : formatMoney(summary.purchases_total) }}
         </p>
         <p class="mt-1 text-xs font-medium text-slate-500">
-          Lineas registradas: {{ loading ? "..." : formatCount(summary.purchase_items_count) }}
+          Lineas registradas: {{ loading ? "..." : formatNumber(summary.purchase_items_count) }}
         </p>
       </article>
 
@@ -395,7 +394,7 @@ onMounted(loadSummary);
           <div class="rounded-2xl bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ventas registradas</p>
             <p class="mt-2 text-2xl font-bold text-slate-800">
-              {{ loading ? "..." : formatCount(summary.sale_items_count) }}
+              {{ loading ? "..." : formatNumber(summary.sale_items_count) }}
             </p>
             <p class="mt-1 text-xs font-medium text-slate-500">
               Lineas de venta dentro del periodo.
@@ -405,7 +404,7 @@ onMounted(loadSummary);
           <div class="rounded-2xl bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Ajustes contados</p>
             <p class="mt-2 text-2xl font-bold text-slate-800">
-              {{ loading ? "..." : formatCount(summary.adjustment_items_count) }}
+              {{ loading ? "..." : formatNumber(summary.adjustment_items_count) }}
             </p>
             <p class="mt-1 text-xs font-medium text-slate-500">
               Solo suma cuando el periodo esta en modo recuperacion.

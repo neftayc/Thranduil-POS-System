@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Every card comes from /api/dashboard/stats (reports.sales); a role without it (cashier) does not call it.
+const canSeeStats = useSessionStore().can('reports.sales')
 const loading = ref(true)
 const errorMessage = ref('')
 
@@ -22,13 +24,6 @@ const stats = reactive({
 const money = (value: number | null) => (value === null ? '—' : formatMoney(value))
 
 const lowStockItems = ref<any[]>([])
-
-const numberFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2
-})
-
-const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
 
 const criticalStockItems = computed(() => lowStockItems.value.slice(0, 6))
 
@@ -79,18 +74,23 @@ const loadStats = async () => {
   }
 }
 
-onMounted(loadStats)
+onMounted(() => {
+  if (canSeeStats) void loadStats()
+})
 </script>
 
 <template>
-  <div class="space-y-8">
+  <section v-if="!canSeeStats" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <h2 class="text-lg font-bold text-slate-800">Inicio</h2>
+    <p class="mt-1 text-sm text-slate-500">Tu rol no incluye los indicadores del negocio.</p>
+    <NuxtLink to="/sales" class="ui-btn-secondary mt-4">Ir a Caja y TPV</NuxtLink>
+  </section>
+  <div v-else class="space-y-8">
     <section class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <UIcon name="i-lucide-circle-dollar-sign" class="h-6 w-6" />
           </div>
           <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-600">
             {{ loading ? '...' : `${stats.salesCount} ventas` }}
@@ -103,36 +103,30 @@ onMounted(loadStats)
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-            </svg>
+            <UIcon name="i-lucide-shopping-bag" class="h-6 w-6" />
           </div>
           <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-600">Hoy</span>
         </div>
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Compras registradas</p>
-        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatUnits(stats.purchasesCount) }}</h3>
+        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatNumber(stats.purchasesCount) }}</h3>
       </article>
 
       <article class="card-hover rounded-2xl border border-gray-100 bg-white p-6 shadow-xs">
         <div class="mb-4 flex items-start justify-between">
           <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
-            </svg>
+            <UIcon name="i-lucide-minus" class="h-6 w-6" />
           </div>
           <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-600">Atención</span>
         </div>
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Stock crítico</p>
-        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatUnits(stats.lowStock) }}</h3>
+        <h3 class="text-3xl font-bold tracking-tight text-slate-800">{{ loading ? '...' : formatNumber(stats.lowStock) }}</h3>
       </article>
 
       <article class="relative overflow-hidden rounded-2xl bg-indigo-600 p-6 text-white shadow-lg shadow-indigo-500/30">
         <div class="absolute -top-10 -right-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
         <div class="relative z-10">
           <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20">
-            <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
+            <UIcon name="i-lucide-plus" class="h-6 w-6 text-white" />
           </div>
           <p class="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-100">Objetivo mensual</p>
           <h3 class="text-3xl font-bold tracking-tight">{{ loading ? '...' : `${Math.max(0, Math.min(100, stats.marginPct)).toFixed(1)}%` }}</h3>
@@ -201,7 +195,7 @@ onMounted(loadStats)
           >
             <div class="min-w-0">
               <p class="truncate text-sm font-bold text-slate-800">{{ item.name }}</p>
-              <p class="text-xs font-bold text-rose-600">Quedan {{ formatUnits(Number(item.stock_on_hand || 0)) }} u.</p>
+              <p class="text-xs font-bold text-rose-600">Quedan {{ formatNumber(Number(item.stock_on_hand || 0)) }} u.</p>
             </div>
             <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-400 transition-all group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white">
               +
@@ -237,13 +231,13 @@ onMounted(loadStats)
         <tbody>
           <tr>
             <td class="font-bold text-slate-700">Productos activos</td>
-            <td class="font-bold text-slate-800">{{ loading ? '...' : formatUnits(stats.activeProducts) }}</td>
+            <td class="font-bold text-slate-800">{{ loading ? '...' : formatNumber(stats.activeProducts) }}</td>
             <td>Catálogo habilitado para venta</td>
             <td><span class="ui-pill">Operativo</span></td>
           </tr>
           <tr>
             <td class="font-bold text-slate-700">Stock total</td>
-            <td class="font-bold text-slate-800">{{ loading ? '...' : formatUnits(stats.stockUnits) }}</td>
+            <td class="font-bold text-slate-800">{{ loading ? '...' : formatNumber(stats.stockUnits) }}</td>
             <td>Unidades disponibles en inventario</td>
             <td><span class="ui-pill">Disponible</span></td>
           </tr>
@@ -255,7 +249,7 @@ onMounted(loadStats)
           </tr>
           <tr>
             <td class="font-bold text-slate-700">Alertas de stock</td>
-            <td class="font-bold text-rose-500">{{ loading ? '...' : formatUnits(stats.lowStock) }}</td>
+            <td class="font-bold text-rose-500">{{ loading ? '...' : formatNumber(stats.lowStock) }}</td>
             <td>Productos bajo mínimo definido</td>
             <td><span class="ui-pill ui-pill-low">Atención</span></td>
           </tr>

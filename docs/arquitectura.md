@@ -432,6 +432,15 @@ Los módulos agregan sus propios permisos en su manifiesto (p. ej. `school_lists
 | **Páginas** | Orquestan; la UI va en `components/<funcionalidad>/`. Límite orientativo: **500 líneas por archivo** |
 | **Módulos** | Cada Layer trae sus páginas y componentes; el menú se arma desde los manifiestos activos |
 
+**Lo aprendido en la Fase 9 (2026-12-11):**
+- **Estado de cada pantalla:** cada pantalla grande tiene un composable `useX()`. Con `provideX()` y `useXContext()` (provide/inject) sus componentes comparten el estado sin pasar props en cadena. Ese estado es de la pantalla y no va a Pinia (§11, primera fila).
+- **Bloque repetido de carga y mensaje:** el bloque «cargando, mensaje, try, éxito o error» va en `useAsyncAction`. El mensaje de éxito se pone **después** de recargar los datos; varias pantallas lo perdían porque la recarga lo borraba.
+- **Sesión entre pestañas:** `session.revalidate()` se ejecuta al volver a la pestaña y cuando otra avisa por `BroadcastChannel`. Si el usuario o el negocio cambiaron, la aplicación se recarga entera.
+- **Permisos de página:** cada página declara su permiso con `definePageMeta({ permission })`. El menú y los botones usan el mismo permiso que exige la ruta del servidor.
+- **Nombres de componentes:** Nuxt registra los componentes de `components/<carpeta>/` con el prefijo de la carpeta (`ReportsExecutiveTrendChart`). Un nombre sin prefijo no avisa y no dibuja nada.
+- **Gráficos:** no se agregó ninguna librería. El gráfico de tendencias propio (`ExecutiveTrendChart`) basta mientras haya pocos gráficos.
+- **Tests de navegador:** solo en los flujos de dinero, stock y permisos (venta, compra, productos, combos, precios, inventario). Las pantallas de solo lectura se comparan a mano. En local, los E2E dejan datos que rompen `tests/isolation` y hay que borrarlos; en el CI, E2E usa su propia base.
+
 ---
 
 ## 12. Agente IA

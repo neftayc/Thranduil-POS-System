@@ -21,7 +21,7 @@ La referencia revisada es `main` en `5b4f612`. La guía de F0-T0 ya está prepar
 | 6 | [Ventas y caja](fase-6-ventas-caja.md) | Por caso de uso + modelo de dominio | Terminada en desarrollo (2026-12-11); ensayo en staging, retiro de RPC y columnas de `products` al publicar |
 | 7 | [Reportes](fase-7-reportes.md) | Por reporte | Terminada en desarrollo (2026-12-11) |
 | 8 | [Módulos](fase-8-modulos.md) | Por módulo | Validada (2026-12-11) |
-| 9 | [Frontend](fase-9-frontend.md) | Por página | Por validar al iniciar (puede avanzar en paralelo desde la Fase 1) |
+| 9 | [Frontend](fase-9-frontend.md) | Por página | Terminada en desarrollo (2026-12-11), salvo F9-T3 y F9-T9 |
 
 **Estados posibles:** Por validar al iniciar → Validada → En curso → Terminada.
 

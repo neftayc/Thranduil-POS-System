@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Full-screen page without the app shell.
+definePageMeta({ layout: 'blank' })
 // Business selector (D64): shown when the person belongs to several businesses and this terminal has none
 // selected, or from «Cambiar negocio». The choice belongs to this terminal's session only.
 const session = useSessionStore()
@@ -12,6 +14,7 @@ const choose = async (id: string) => {
   pending.value = id
   try {
     await session.selectTenant(id)
+    announceSessionChange()
     // Full reload: no cart or screen state of the previous business survives the switch.
     reloadNuxtApp({ path: '/' })
   } catch (err: any) {

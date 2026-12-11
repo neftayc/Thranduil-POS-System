@@ -116,11 +116,7 @@ const confirmUnitModalOpen = ref(false)
 const pendingUnitChange = ref<PendingUnitChange | null>(null)
 const originalByItem = reactive<Record<string, OriginalState>>({})
 
-const numberFormatter = new Intl.NumberFormat('es-PE', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 3
-})
-const formatUnits = (value: number) => numberFormatter.format(Number(value || 0))
+const formatUnits = (value: unknown) => formatNumber(value, { maxDecimals: 3 })
 
 const normalizeUnit = (value: unknown) =>
   String(value || '')
@@ -138,17 +134,7 @@ const toQty = (value: unknown, fallback = 1) => {
   return Math.max(0.001, Number(parsed.toFixed(3)))
 }
 
-const generatedAtLabel = (value: string) => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '-'
-  return new Intl.DateTimeFormat('es-PE', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).format(date)
-}
+const generatedAtLabel = (value: string) => formatDateTime(value, { fields: DATE_FIELDS.paddedDateTime })
 
 const factorForUnit = (item: QuoteItem, unitName: string) => {
   const unit = normalizeUnit(unitName)

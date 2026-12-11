@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Full-screen page without the app shell.
+definePageMeta({ layout: 'blank' })
 // Seller identification for Claude (Yachay connector). Public page: the seller signs in
 // here with HIS/HER own POS user, never in the chat.
 useHead({ title: 'Vincular Claude · THRANDUIL' })
@@ -15,7 +17,7 @@ const done = ref<{ name: string; role: string; expires_at: string; match_code: s
 // Show WHEN this code was requested, so a seller can spot a code that is not theirs.
 const requestedAt = ref('')
 const lookupError = ref('')
-const limaTime = (iso: string) => new Date(iso).toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' })
+const limaTime = (iso: string) => formatDateTime(iso, { fields: { hour: '2-digit', minute: '2-digit' } })
 let lookupTimer: ReturnType<typeof setTimeout> | undefined
 watch(code, (value) => {
   requestedAt.value = ''
@@ -93,7 +95,7 @@ const approve = async () => {
         <p class="mt-4 text-center font-mono text-5xl font-bold tracking-[0.4em] text-slate-800" aria-label="Número para Claude">{{ done.match_code }}</p>
         <p class="mt-4 text-sm text-slate-500">
           Tienes 5 minutos. Claude quedará vinculado como {{ roleLabel[done.role] || done.role }} hasta
-          {{ new Date(done.expires_at).toLocaleString('es-PE', { timeZone: 'America/Lima' }) }}.
+          {{ formatDateTime(done.expires_at, { fields: DATE_FIELDS.numericDateTime }) }}.
         </p>
         <p class="ui-alert mt-3 text-sm" role="note">Este número es solo para TU chat de Claude. Si alguien te lo pide por mensaje o llamada, no se lo des: quiere vender a tu nombre.</p>
         <p class="mt-4 text-xs text-slate-400">El propietario o el gerente pueden revocar esta vinculación en Usuarios.</p>

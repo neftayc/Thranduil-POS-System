@@ -314,6 +314,15 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 - **SQL:** `report_cash_session(p_session_id uuid)` → apertura, ventas por método de pago, devoluciones, retiros e ingresos de efectivo, esperado contra contado, diferencia.
 - **Permiso:** `cash.operate` para la propia sesión; `cash.view_all` para las demás.
 - **Terminado cuando:** el cierre Z cuadra con el test de referencia.
+- **Implementado (2026-12-11):** no existía; cerrar la caja solo devolvía la diferencia.
+  - **SQL.** `report_cash_session(p_session_id)` (migración `20261211135643`) devuelve:
+    - la apertura y el esperado, con la misma regla que `closeCash`;
+    - el efectivo de ventas, reembolsos, ingresos y retiros;
+    - el contado y la diferencia;
+    - las ventas por método de pago, con las anuladas aparte, y las devoluciones pagadas desde esa caja.
+  - **Ruta.** `layers/core/server/api/cash/[id]/report.get.ts`. Con `cash.operate` cada quien lee sus propias sesiones; las de otros necesitan `cash.view_all` y, sin él, responden «no encontrada» para no revelar que existen.
+  - **Pantalla.** Al cerrar la caja, `sales.vue` muestra en una línea el esperado, el contado, la diferencia y las ventas por método.
+  - **Test.** En el test de reportes, tras vender y anular en efectivo, el Z cuadra con el cierre: entraron 10,00, se reembolsaron 10,00 y la diferencia es 0. La venta anulada aparece aparte, y otro usuario sin `cash.view_all` no ve la sesión.
 
 #### F7-T12 — Retiro de adaptadores y cierre del acceso directo (D46)
 - **Pasos:**

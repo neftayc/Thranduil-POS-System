@@ -2,7 +2,7 @@ import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { makeReservationPorts, receive } from '../../../layers/core/server/contexts/inventory'
-import { dashboard, financialSummary, salesSummary } from '../../../layers/core/server/contexts/reports'
+import { cashSessionReport, dashboard, financialSummary, salesSummary } from '../../../layers/core/server/contexts/reports'
 import { makeCashPorts, makeSalesPorts, openCashSession, closeCashSession, registerSale, voidSale } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
@@ -64,7 +64,14 @@ describe.skipIf(!url)('R1 dashboard, R8 POS summary and R2 financial summary (F7
       Money.of(sold.fCogs).minus(Money.of(before.fCogs)).toString()]).toEqual([1, '10.00', '4.00', 1, '10.00', '10.00', '4.00'])
     await run((tx) => voidSale(makeSalesPorts(tx, A), { saleId: sale.id, reason: 'Prueba' }))
     expect(await totals()).toEqual(before)
-    await run((tx) => closeCashSession(makeCashPorts(tx, A), { countedAmount: Money.of('0') }))
+    const closed = await run((tx) => closeCashSession(makeCashPorts(tx, A), { countedAmount: Money.of('0') }))
+    // R10 (F7-T11): the Z report agrees with the close and lists the voided sale apart.
+    const z = (await run((tx) => cashSessionReport(tx, session, { userId: OWNER, canViewAll: false }))) as Record<string, unknown>
+    expect([z.cash_sales, z.cash_refunds, z.expected_amount, z.difference, z.sales_by_method])
+      .toEqual([10, 10, Number(closed.expected.toNumericString()), 0, []])
+    expect(z.voided_by_method).toEqual([{ method: 'efectivo', count: 1, total: 10 }])
+    // Someone else's session without cash.view_all is not found.
+    await expect(run((tx) => cashSessionReport(tx, session, { userId: crypto.randomUUID(), canViewAll: false }))).rejects.toThrow('no encontrada')
     // Without reports.costs the cost fields are hidden.
     expect((await run((tx) => dashboard(tx, {}, false))).costOfSales).toBeNull()
   })

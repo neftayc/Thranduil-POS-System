@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ permission: 'settings.manage' })
+definePageMeta({ permission: 'school_lists.edit' })
 
 // School lists page: the tabs live in components/school and share their state through useSchoolLists (F9-T7).
 const { message, loadInstitutions } = provideSchoolLists();

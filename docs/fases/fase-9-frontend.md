@@ -295,6 +295,11 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
   - **Paso 3:** el CI ya corre todo `tests/e2e`, ahora con venta, compra, productos, combos, precios e inventario. El cierre de caja no tiene test, porque la caja es opcional por defecto (DP de la Fase 6). Se agrega cuando se active.
   - **Paso 4:** `arquitectura.md` §11 recoge lo aprendido.
 
+- **Revisión del supervisor (2026-12-11), resultado OK y sin bloqueantes:**
+  - **Permiso de listas escolares:** la página y su entrada del menú pedían `settings.manage`, que solo tiene el dueño, mientras que las rutas usan `school_*`. Ahora piden `school_lists.edit`, igual que la edición en el servidor, así que el encargado también entra.
+  - **Reintento tras un error:** se reusa el mismo `requestId`. Si el usuario cambió el carrito entre el error y el reintento, el servidor devuelve la venta o compra original (`replayed`) y no crea otra. Es intencional: un id nuevo tras un timeout podría cobrar dos veces.
+  - **Iconos:** ningún manifiesto ni archivo `.ts` declara iconos, y no se construyen nombres en tiempo de ejecución, así que el paquete del cliente los incluye todos.
+
 ---
 
 ## 5. Cómo verificar

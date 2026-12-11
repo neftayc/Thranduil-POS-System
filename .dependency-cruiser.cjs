@@ -64,6 +64,15 @@ module.exports = {
       to: { path: '^layers/(modules|verticals)/' }
     },
     {
+      name: 'module-not-to-other-modules',
+      severity: 'error',
+      comment:
+        'A module or vertical does not import another one; they talk through events (§4.2, F8-T13). No manifest declares ' +
+        'dependsOn yet: when one does, allow exactly that pair here.',
+      from: { path: '^layers/(modules|verticals)/([^/]+)/' },
+      to: { path: '^layers/(modules|verticals)/', pathNot: '^layers/$1/$2/' }
+    },
+    {
       name: 'not-to-unresolvable',
       severity: 'error',
       comment: 'Every import in layers/ and shared/ must resolve.',

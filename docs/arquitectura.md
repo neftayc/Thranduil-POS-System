@@ -341,6 +341,13 @@ export default defineModule({
 - **Tablas con prefijo por módulo** (`pap_`, `fer_`, `tal_`, `crd_`), todas con `tenant_id` + RLS, en la carpeta única de migraciones.
 - **Plantillas de giro:** al crear un negocio con `business_type` se activan sus módulos por defecto y se cargan unidades y categorías iniciales.
 - **No** se carga código de terceros ni código dinámico. Los módulos los desarrolla el equipo del proyecto.
+- **Lo aprendido en la Fase 8:**
+  - **Rutas:** el manifiesto declara los prefijos de API (`routes.api`) y el guard responde 404 cuando el módulo está apagado. Las rutas que no pasan por el guard, como el conector del agente y `/vincular`, comprueban el módulo al resolver el negocio.
+  - **Eventos:** un suscriptor de módulo solo recibe los de los negocios que tienen el módulo activo.
+  - **Dependencias:** un módulo no importa otro (regla `module-not-to-other-modules`). Si un manifiesto declara `dependsOn`, se habilita en `.dependency-cruiser.cjs` solo ese par.
+  - **Permisos:** los de módulos y verticales (`kits.plan`, `school_*`) viven en la única matriz (`permissions.ts`, §10.1) y solo los usan sus rutas.
+  - **Alta de negocio:** `createTenant` usa la función `create_tenant`, ejecutable solo por el backend, y aplica la plantilla de giro en la misma transacción.
+  - **Páginas:** las de los módulos siguen en `app/pages` hasta la Fase 9; el middleware de módulos las bloquea cuando el módulo está apagado.
 
 ---
 
@@ -460,7 +467,7 @@ layers/
         http/            guard, defineApiHandler
       api/               adaptadores HTTP del núcleo
   modules/
-    kits/  agent/         (quotes después de F9; credit y einvoice-pe a futuro)
+    kits/  agent/         nuxt.config.ts + module.ts + server/ (quotes después de F9; credit y einvoice-pe a futuro)
   verticals/
     papeleria/  (ferreteria/  taller/  — a futuro)
 shared/                  esquemas zod compartidos cliente/servidor (carpeta `shared/` de Nuxt 4)

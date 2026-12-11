@@ -309,6 +309,8 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
   5. El paso de la lista al carrito del POS (hoy por `localStorage`, `utiles.vue:1195-1220`) usa `useCartStore` cuando exista (F9-T2).
 - **Terminado cuando:** la lectura por foto reconoce una lista de prueba con al menos la misma tasa de acierto que la versión anterior (medida sobre un conjunto de fotos de referencia); `aiLogic.ts` ya no existe.
 
+- **Bloqueada (2026-12-11):** necesita la API de OpenAI para comparar la lectura por foto con la versión anterior antes de borrar `aiLogic.ts`, y la cuenta no tiene saldo (igual que F8-T6). Mover las páginas queda para la Fase 9, como el resto del frontend.
+
 ### F8-T12 — Plantillas de giro
 - **Objetivo:** que crear un negocio deje todo listo según su giro (§8.5).
 - **Archivos:** `layers/core/server/contexts/identity/templates/*.ts`; caso de uso `createTenant` (Fase 2) recibe `business_type`.
@@ -339,6 +341,13 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
 - **Terminado cuando:** CI en verde con las reglas nuevas.
 
 ---
+
+- **Implementado (2026-12-11):**
+  - **Nueva regla `module-not-to-other-modules` en `dependency-cruiser`:** un módulo o una vertical no importa otro. Se comprobó que falla con una importación de prueba de `papeleria` a `kits`. La regla `core-not-to-modules-or-verticals` ya existía.
+  - **Activación por módulo:** la cubre `tests/integration/modules.test.ts` (rutas, dependencias, eventos por negocio). En el build se probó encendido y apagado de `agent` (T7), `kits` (T9) y `papeleria` (T10); apagado, responden 404.
+  - **Aislamiento:** el test recorre todas las tablas con `tenant_id`, así que ya incluye `pap_*`, `kit_workspaces` y `agent_*`. `tests/isolation/agentCredentials.test.ts` cubre las credenciales cruzadas.
+  - **Documentación:** §8.5 y §13 de la arquitectura recogen lo aprendido; `docs/yachay-agent-api.md` explica las credenciales por negocio (T5).
+  - **Falta:** probar que la lectura por foto funciona con la papelería activa y el agente apagado. Depende de T11.
 
 ## 5. Cómo verificar
 

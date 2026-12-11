@@ -204,6 +204,11 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - **División:** `SchoolHierarchyPicker.vue` (institución → grado → sección), `ListHeaderForm.vue`, `ListItemsEditor.vue`, `BrandVariantsEditor.vue`; composable `useSchoolLists`.
 - **Terminado cuando:** crear y editar una lista con variantes de marca funciona igual; Playwright en verde.
 
+- **Avance (2026-12-11):** hecho, sin test nuevo, porque editar listas no toca dinero, stock ni permisos.
+  - **Comparación a mano:** se creó una lista con 2 ítems, uno de ellos con 2 marcas, y se editó un ítem. Antes y después de dividir, el texto de la página y las filas de `pap_lists`, `pap_list_items` y `pap_list_item_brands` coinciden.
+  - **División:** `school-lists.vue` pasa de 1.399 a 70 líneas. Quedan `school/SchoolHierarchyPicker`, `SchoolListHeaderForm`, `SchoolListItemsEditor`, `SchoolBrandVariantsEditor`, `SchoolInstitutionsTab` y `SchoolGradesTab`, más `useSchoolLists.ts` y `composables/schoolLists/`.
+  - **Ubicación:** los archivos siguen en `app/`, porque la capa papelería todavía no tiene `app/`. Pasan a la capa cuando se muevan sus páginas.
+
 #### F9-T8 — `pages/purchases.vue` (1060 líneas) · después de la Fase 5
 - **División:** `PurchaseList.vue`, `PurchaseForm.vue` (hoy un modal en :897), `PurchaseLineRow.vue`, `PurchaseCorrectionDialog.vue` (corrección de ítems, `correctPurchase`); composable `usePurchases`.
 - **Permisos:** `purchases.register`.

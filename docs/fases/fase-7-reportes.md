@@ -155,6 +155,12 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
   - claves foráneas escolares: `school_list_items (list_id)`, `school_list_item_brands (item_id)` y `(product_id)` (o sus nombres `pap_*` si la Fase 8 ya los renombró).
 - **Pasos:** crear con `CREATE INDEX CONCURRENTLY` en producción (fuera de transacción: migración separada), `pnpm db:backup` antes (D44).
 - **Terminado cuando:** los planes con el dataset de F7-T1 cumplen el presupuesto del reporte. Justificar los recorridos completos que el planificador elija para agregaciones de periodos amplios.
+- **Implementado (2026-12-11):**
+  - Migración `20261211125734_reports_indexes` con su rollback.
+  - Se crearon 14 índices, todos encabezados por `tenant_id` salvo los trigram y las FK escolares. Incluye `sale_returns (tenant_id, created_at)`, porque las devoluciones se imputan por su fecha (T0).
+  - Se borraron `idx_sale_items_product` e `idx_sale_items_sale`, que ya cubren los índices nuevos `(tenant_id, …)`.
+  - Se usa `create index` simple, no `concurrently`, porque la migración corre dentro de una transacción. Con el volumen actual el bloqueo es breve; conviene publicar fuera del horario de atención y con respaldo (D44).
+  - Medición con «Perf Uno»: ventas, líneas y costo FIFO por mes de los últimos 90 días tardan 0,39 s y usan `sales_tenant_sale_date_idx` y `sale_cost_allocations_tenant_item_idx`. El presupuesto de cada reporte se mide en su propia tarea.
 
 #### F7-T3 — Vista liviana del catálogo
 - **Objetivo:** que las pantallas operativas dejen de pagar el cálculo de FIFO y costos de `product_catalog` (P1).

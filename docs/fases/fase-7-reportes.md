@@ -1,6 +1,6 @@
 # Fase 7 — Reportes (lado de lectura)
 
-> **Estado:** Validada (2026-12-11) · **Detalle:** por reporte · Escrito el 2026-11-18, antes de implementar las Fases 0 a 6.
+> **Estado:** Terminada en desarrollo (2026-12-11) · **Detalle:** por reporte · Escrito el 2026-11-18, antes de implementar las Fases 0 a 6.
 > Arquitectura de referencia: [`../arquitectura.md`](../arquitectura.md) §9 (CQRS ligero), D30 (gráficos), D38 (dinero), D44 (respaldos).
 > Auditoría de origen: [`../auditoria-2026-11-18.md`](../auditoria-2026-11-18.md), hallazgos P1–P4.
 
@@ -376,6 +376,7 @@ supabase/migrations/<ts>_reports_*.sql        funciones SQL STABLE + vistas + í
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-11 | **Cierre (T2–T12).** Los siete reportes se calculan en SQL; en «Perf Uno» (20.000 ventas, 5.000 productos) todos responden en 0,2 a 0,9 s, y antes cinco fallaban. Se corrigieron tres problemas: políticas RLS evaluadas fila por fila (`rls_initplan`), reportes de reposición que leían todos los negocios con el cliente admin, y CRUD de listas escolares sin filtro de negocio. **Diferencias de números con los reportes viejos, para avisar al dueño antes de publicar:** las ventas ahora descuentan anulaciones y devoluciones en su fecha (T0), el costo es FIFO por asignaciones en vez de movimientos `sale`, y ya no hay truncado en 1.000 filas. **Pendiente:** la página aún elige periodos fijos; los alias y `tenant_settings.reporting_start_date` (D53) quedan para cuando se agregue el selector de fechas. Retirar los privilegios de `authenticated` y corregir el catálogo del agente pasan a F8 ([anexo](anexos/fase-7-acceso-directo.md)). |
 | 2026-12-11 | F7-T1: datos sintéticos (`scripts/seed-perf.sql`, unos 30 s) y medición (`scripts/perf-reports.mjs`). Línea base con 20.000 ventas por negocio: cinco de siete reportes fallan. |
 | 2026-12-11 | Validación de inicio (F7-T0): diferencias con el código, transición de D53, devoluciones imputadas en su propia fecha (decisión del dueño), Unovis para gráficos y tests solo para los reportes de dinero. |
 | 2026-11-18 | Se verificó el reporte ejecutivo de main y se precisaron la conciliación por periodo y el cierre del acceso directo a los datos. |

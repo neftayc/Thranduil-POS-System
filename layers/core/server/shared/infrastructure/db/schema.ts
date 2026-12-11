@@ -50,8 +50,8 @@ export const saleItems = pgTable("sale_items", {
 			name: "sale_items_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sale_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("sale_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("sale_items_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
 ]);
 
@@ -69,8 +69,8 @@ export const documentSeries = pgTable("document_series", {
 			foreignColumns: [tenants.id],
 			name: "document_series_tenant_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("document_series_doc_type_check", sql`doc_type = ANY (ARRAY['ticket'::text, 'return_note'::text, 'order'::text])`),
 	check("document_series_next_number_check", sql`next_number > 0`),
 ]);
@@ -105,8 +105,8 @@ export const cashSessions = pgTable("cash_sessions", {
 			foreignColumns: [authUsers.id],
 			name: "cash_sessions_user_id_fkey"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("cash_sessions_counted_amount_check", sql`counted_amount >= (0)::numeric`),
 	check("cash_sessions_opening_amount_check", sql`opening_amount >= (0)::numeric`),
 	check("cash_sessions_status_check", sql`status = ANY (ARRAY['open'::text, 'closed'::text])`),
@@ -132,8 +132,8 @@ export const salePayments = pgTable("sale_payments", {
 			foreignColumns: [sales.id, sales.tenantId],
 			name: "sale_payments_tenant_id_sale_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("sale_payments_amount_check", sql`amount >= (0)::numeric`),
 ]);
 
@@ -174,8 +174,8 @@ export const saleReturns = pgTable("sale_returns", {
 			foreignColumns: [sales.id, sales.tenantId],
 			name: "sale_returns_tenant_id_sale_id_fkey"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("sale_returns_total_check", sql`total >= (0)::numeric`),
 ]);
 
@@ -190,6 +190,11 @@ export const saleReturnItems = pgTable("sale_return_items", {
 	index("sale_return_items_item_idx").using("btree", table.saleItemId.asc().nullsLast().op("uuid_ops")),
 	index("sale_return_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
+			columns: [table.tenantId, table.saleItemId],
+			foreignColumns: [saleItems.id, saleItems.tenantId],
+			name: "sale_return_items_sale_item_fkey"
+		}).onDelete("restrict"),
+	foreignKey({
 			columns: [table.tenantId],
 			foreignColumns: [tenants.id],
 			name: "sale_return_items_tenant_id_fkey"
@@ -199,8 +204,8 @@ export const saleReturnItems = pgTable("sale_return_items", {
 			foreignColumns: [saleReturns.id, saleReturns.tenantId],
 			name: "sale_return_items_tenant_id_return_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("sale_return_items_amount_check", sql`amount >= (0)::numeric`),
 	check("sale_return_items_qty_check", sql`qty > (0)::numeric`),
 ]);
@@ -234,8 +239,8 @@ export const cashMovements = pgTable("cash_movements", {
 			foreignColumns: [cashSessions.id, cashSessions.tenantId],
 			name: "cash_movements_tenant_id_session_id_fkey"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("cash_movements_amount_check", sql`amount > (0)::numeric`),
 	check("cash_movements_type_check", sql`type = ANY (ARRAY['sale_cash'::text, 'refund_cash'::text, 'cash_in'::text, 'cash_out'::text])`),
 ]);
@@ -258,11 +263,11 @@ export const comboWorkspaces = pgTable("combo_workspaces", {
 			foreignColumns: [authUsers.id],
 			name: "combo_workspaces_user_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("combo_workspaces_delete_own", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("combo_workspaces_delete_own", { as: "permissive", for: "delete", to: ["public"], using: sql`(auth.uid() = user_id)` }),
 	pgPolicy("combo_workspaces_insert_own", { as: "permissive", for: "insert", to: ["public"] }),
 	pgPolicy("combo_workspaces_select_own", { as: "permissive", for: "select", to: ["public"] }),
 	pgPolicy("combo_workspaces_update_own", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	check("combo_workspaces_combos_check", sql`jsonb_typeof(combos) = 'array'::text`),
 ]);
@@ -305,8 +310,8 @@ export const inventoryCountSessions = pgTable("inventory_count_sessions", {
 			name: "inventory_count_sessions_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("inventory_count_sessions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("inventory_count_sessions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("inventory_count_sessions_status_check", sql`status = ANY (ARRAY['open'::text, 'closed'::text])`),
 ]);
 
@@ -355,8 +360,8 @@ export const inventoryCountItems = pgTable("inventory_count_items", {
 			name: "inventory_count_items_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("inventory_count_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("inventory_count_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
 export const paymentMethodCatalog = pgTable("payment_method_catalog", {
@@ -373,12 +378,12 @@ export const paymentMethodCatalog = pgTable("payment_method_catalog", {
 			foreignColumns: [tenants.id],
 			name: "payment_method_catalog_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("payment_method_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("payment_method_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	pgPolicy("payment_method_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("payment_method_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 ]);
 
 export const customerGroups = pgTable("customer_groups", {
@@ -395,11 +400,11 @@ export const customerGroups = pgTable("customer_groups", {
 			foreignColumns: [tenants.id],
 			name: "customer_groups_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("customer_groups_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("customer_groups_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("customer_groups_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("customer_groups_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	pgPolicy("customer_groups_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("customer_groups_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
@@ -426,8 +431,8 @@ export const customers = pgTable("customers", {
 			name: "customers_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
 export const institutions = pgTable("institutions", {
@@ -461,8 +466,8 @@ export const matchCache = pgTable("match_cache", {
 			foreignColumns: [tenants.id],
 			name: "match_cache_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"] }),
+	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
@@ -471,8 +476,8 @@ export const imageCache = pgTable("image_cache", {
 	responseJson: jsonb("response_json").notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
 }, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"] }),
+	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const inventoryBalances = pgTable("inventory_balances", {
@@ -501,8 +506,8 @@ export const inventoryBalances = pgTable("inventory_balances", {
 			name: "inventory_balances_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("inventory_balances_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("inventory_balances_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
 export const purchases = pgTable("purchases", {
@@ -541,8 +546,8 @@ export const purchases = pgTable("purchases", {
 			name: "purchases_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("purchases_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("purchases_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("purchases_status_check", sql`status = 'registered'::text`),
 ]);
 
@@ -563,12 +568,12 @@ export const productCategories = pgTable("product_categories", {
 			foreignColumns: [tenants.id],
 			name: "product_categories_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_categories_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("product_categories_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("product_categories_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("product_categories_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	pgPolicy("product_categories_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("product_categories_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 ]);
 
 export const productPrices = pgTable("product_prices", {
@@ -603,8 +608,8 @@ export const productPrices = pgTable("product_prices", {
 			name: "product_prices_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("product_prices_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
 export const sales = pgTable("sales", {
@@ -678,8 +683,8 @@ export const sales = pgTable("sales", {
 			name: "sales_voided_by_fkey"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sales_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("sales_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("sales_doc_type_check", sql`doc_type = 'ticket'::text`),
 	check("sales_source_check", sql`source = ANY (ARRAY['pos'::text, 'order'::text, 'agent'::text])`),
 	check("sales_status_check", sql`status = ANY (ARRAY['issued'::text, 'voided'::text])`),
@@ -709,8 +714,8 @@ export const productUnitConversions = pgTable("product_unit_conversions", {
 			name: "product_unit_conversions_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_unit_conversions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("product_unit_conversions_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("product_unit_conversions_factor_to_base_check", sql`factor_to_base > (0)::numeric`),
 ]);
 
@@ -767,8 +772,8 @@ export const salesOrders = pgTable("sales_orders", {
 			name: "sales_orders_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sales_orders_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("sales_orders_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("sales_orders_status_check", sql`status = ANY (ARRAY['open'::text, 'paid'::text, 'cancelled'::text])`),
 ]);
 
@@ -803,10 +808,10 @@ export const productCustomerGroupPrices = pgTable("product_customer_group_prices
 			foreignColumns: [tenants.id],
 			name: "product_customer_group_prices_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_customer_group_prices_owner", { as: "permissive", for: "all", to: ["public"] }),
-	pgPolicy("product_customer_group_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("product_customer_group_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("product_customer_group_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	check("product_customer_group_prices_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
 ]);
 
@@ -852,8 +857,8 @@ export const salesOrderItems = pgTable("sales_order_items", {
 			name: "sales_order_items_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sales_order_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("sales_order_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("sales_order_items_factor_to_base_check", sql`factor_to_base > (0)::numeric`),
 	check("sales_order_items_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
 	check("sales_order_items_price_unit_uom_check", sql`price_unit_uom >= (0)::numeric`),
@@ -897,10 +902,10 @@ export const productPresentationPrices = pgTable("product_presentation_prices", 
 			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
 			name: "product_presentation_prices_unit_name_fkey"
 		}).onUpdate("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_presentation_prices_owner", { as: "permissive", for: "all", to: ["public"] }),
-	pgPolicy("product_presentation_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("product_presentation_prices_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("product_presentation_prices_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	check("product_presentation_prices_price_uom_check", sql`price_uom >= (0)::numeric`),
 ]);
 
@@ -943,9 +948,9 @@ export const productPromotions = pgTable("product_promotions", {
 			foreignColumns: [uomCatalog.code, uomCatalog.tenantId],
 			name: "product_promotions_unit_name_fkey"
 		}).onUpdate("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_promotions_owner", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("product_promotions_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("product_promotions_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	check("product_promotions_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
 	check("product_promotions_promo_type_check", sql`promo_type = ANY (ARRAY['percent'::text, 'fixed_price_uom'::text])`),
@@ -1006,8 +1011,8 @@ export const productSearchSynonyms = pgTable("product_search_synonyms", {
 			foreignColumns: [tenants.id],
 			name: "product_search_synonyms_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_search_synonyms_read", { as: "permissive", for: "select", to: ["authenticated"] }),
+	pgPolicy("product_search_synonyms_read", { as: "permissive", for: "select", to: ["authenticated"], using: sql`true` }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	check("product_search_synonyms_phrase_check", sql`(char_length(TRIM(BOTH FROM phrase)) >= 2) AND (char_length(TRIM(BOTH FROM phrase)) <= 200)`),
 	check("product_search_synonyms_source_check", sql`source = ANY (ARRAY['manual'::text, 'sale_review'::text, 'import'::text])`),
@@ -1044,9 +1049,9 @@ export const productWholesaleTiers = pgTable("product_wholesale_tiers", {
 			foreignColumns: [tenants.id],
 			name: "product_wholesale_tiers_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"] }),
+	pgPolicy("product_wholesale_tiers_owner", { as: "permissive", for: "all", to: ["public"], using: sql`is_owner()`, withCheck: sql`is_owner()`  }),
 	pgPolicy("product_wholesale_tiers_select_auth", { as: "permissive", for: "select", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	check("product_wholesale_tiers_min_qty_base_check", sql`min_qty_base > (0)::numeric`),
 	check("product_wholesale_tiers_unit_price_base_check", sql`unit_price_base >= (0)::numeric`),
@@ -1099,8 +1104,8 @@ export const saleCostAllocations = pgTable("sale_cost_allocations", {
 			name: "sale_cost_allocations_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("sale_cost_allocations_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("sale_cost_allocations_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("sale_cost_allocations_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("sale_cost_allocations_qty_check", sql`qty > (0)::numeric`),
 ]);
@@ -1306,8 +1311,8 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 			name: "stock_cost_layers_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("stock_cost_layers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("stock_cost_layers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("stock_cost_layers_qty_in_check", sql`qty_in >= (0)::numeric`),
 	check("stock_cost_layers_qty_remaining_check", sql`qty_remaining >= (0)::numeric`),
@@ -1348,8 +1353,8 @@ export const supplierQuoteItems = pgTable("supplier_quote_items", {
 			name: "supplier_quote_items_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("supplier_quote_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("supplier_quote_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("supplier_quote_items_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("supplier_quote_items_line_total_check", sql`line_total >= (0)::numeric`),
 	check("supplier_quote_items_qty_check", sql`qty > (0)::numeric`),
@@ -1393,8 +1398,8 @@ export const stockMovements = pgTable("stock_movements", {
 			name: "stock_movements_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("stock_movements_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("stock_movements_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("stock_movements_movement_type_check", sql`movement_type = ANY (ARRAY['purchase'::text, 'purchase_correction'::text, 'sale'::text, 'sale_void'::text, 'return'::text, 'adjustment_in'::text, 'adjustment_out'::text, 'transfer_out'::text, 'transfer_in'::text, 'reconciliation'::text, 'adjust'::text]))) NOT VALID`),
 ]);
 
@@ -1430,8 +1435,8 @@ export const supplierQuotes = pgTable("supplier_quotes", {
 			name: "supplier_quotes_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("supplier_quotes_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("supplier_quotes_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("supplier_quotes_status_check", sql`status = ANY (ARRAY['draft'::text, 'sent'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])`),
 ]);
 
@@ -1452,8 +1457,8 @@ export const suppliers = pgTable("suppliers", {
 			name: "suppliers_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("suppliers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("suppliers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
 export const uomCatalog = pgTable("uom_catalog", {
@@ -1469,12 +1474,12 @@ export const uomCatalog = pgTable("uom_catalog", {
 			foreignColumns: [tenants.id],
 			name: "uom_catalog_tenant_fk"
 		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	pgPolicy("uom_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"] }),
+	pgPolicy("uom_catalog_delete_owner", { as: "permissive", for: "delete", to: ["public"], using: sql`is_owner()` }),
 	pgPolicy("uom_catalog_insert_owner", { as: "permissive", for: "insert", to: ["public"] }),
-	pgPolicy("uom_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 	pgPolicy("uom_catalog_update_owner", { as: "permissive", for: "update", to: ["public"] }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("uom_catalog_select_auth", { as: "permissive", for: "select", to: ["public"] }),
 ]);
 
 export const outboxEvents = pgTable("outbox_events", {
@@ -1591,8 +1596,8 @@ export const purchaseItems = pgTable("purchase_items", {
 			name: "purchase_items_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("purchase_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 ]);
 
 export const memberships = pgTable("memberships", {
@@ -1736,8 +1741,8 @@ export const stockReservations = pgTable("stock_reservations", {
 			foreignColumns: [products.id, products.tenantId],
 			name: "stock_reservations_tenant_id_product_id_fkey"
 		}).onDelete("cascade"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	check("stock_reservations_qty_base_check", sql`qty_base > (0)::numeric`),
 	check("stock_reservations_source_type_check", sql`source_type = ANY (ARRAY['sales_order'::text, 'quote'::text, 'agent_operation'::text, 'work_order'::text])`),
 	check("stock_reservations_status_check", sql`status = ANY (ARRAY['active'::text, 'consumed'::text, 'released'::text, 'expired'::text])`),
@@ -1810,8 +1815,8 @@ export const products = pgTable("products", {
 			name: "products_tenant_fk"
 		}),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("products_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("products_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	check("products_attributes_check", sql`jsonb_typeof(attributes) = 'object'::text`),
 	check("products_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
 	check("products_tax_category_check", sql`tax_category = ANY (ARRAY['taxed'::text, 'exempt'::text, 'unaffected'::text])`),
@@ -1890,8 +1895,8 @@ export const purchaseItemCorrections = pgTable("purchase_item_corrections", {
 			foreignColumns: [purchaseItems.id, purchaseItems.tenantId],
 			name: "purchase_item_corrections_tenant_id_purchase_item_id_fkey"
 		}).onDelete("restrict"),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"], using: sql`((tenant_id = current_tenant()) AND can_access_tenant())`, withCheck: sql`((tenant_id = current_tenant()) AND can_access_tenant())`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 ]);
 export const productCatalog = pgView("product_catalog", {	id: uuid(),
 	sku: text(),

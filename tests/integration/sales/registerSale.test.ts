@@ -215,11 +215,13 @@ describe.skipIf(!url)('registerSale', () => {
     const id = await product()
     const sale = await sell({ lines: [line(id, '3')], paymentMethod: 'yape' })
     const [item] = await admin`select id from public.sale_items where sale_id = ${sale.id}`
-    const give = (qty: string) => run((p) => registerReturn(p, {
-      saleId: sale.id, reason: 'Defectuoso', refundMethod: 'yape', lines: [{ saleItemId: String(item!.id), qty: Quantity.of(qty) }]
+    const give = (qty: string, clientRequestId: string | null = null) => run((p) => registerReturn(p, {
+      saleId: sale.id, reason: 'Defectuoso', refundMethod: 'yape', clientRequestId, lines: [{ saleItemId: String(item!.id), qty: Quantity.of(qty) }]
     }))
-    const first = await give('1')
-    expect(first.series).toBe('D001')
+    // The same return sent twice at once is registered once; the twin answers with it.
+    const key = crypto.randomUUID()
+    const [first, twin] = await Promise.all([give('1', key), give('1', key)])
+    expect([first.id === twin.id, [first.replayed, twin.replayed].filter(Boolean).length]).toEqual([true, 1])
     await expect(run((p) => voidSale(p, { saleId: sale.id, reason: 'x' }))).rejects.toThrow('Solo se anula')
     await give('2')
     await expect(give('1')).rejects.toThrow('supera')

@@ -40,11 +40,16 @@ export interface RegisterReturnInput {
  */
 export const registerReturn = async (ports: SalesPorts, input: RegisterReturnInput) => {
   const { repo } = ports
-  if (input.clientRequestId) {
-    const existing = await repo.findReturnByClientRequest(input.clientRequestId)
-    if (existing) return { id: existing, replayed: true }
+  const replay = async () => {
+    const existing = input.clientRequestId ? await repo.findReturnByClientRequest(input.clientRequestId) : null
+    return existing ? { id: existing, replayed: true as const } : null
   }
+  const early = await replay()
+  if (early) return early
   const sale = await repo.lockSale(input.saleId)
+  // A concurrent twin may have committed while this one waited for the lock: answer with its return.
+  const twin = await replay()
+  if (twin) return twin
   if (!sale || sale.status !== 'issued') throw saleNotFound()
   if (!(await repo.activePaymentMethods()).has(input.refundMethod)) throw unknownPaymentMethod(input.refundMethod)
 

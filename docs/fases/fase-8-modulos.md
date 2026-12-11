@@ -1,6 +1,6 @@
 # Fase 8 — Módulos (Nuxt Layers y activación por negocio)
 
-> **Estado:** Por validar al iniciar · **Detalle:** por módulo · Escrito el 2026-11-18, antes de implementar las Fases 0 a 7.
+> **Estado:** Validada (2026-12-11) · **Detalle:** por módulo · Escrito el 2026-11-18, antes de implementar las Fases 0 a 7.
 > Arquitectura de referencia: [`../arquitectura.md`](../arquitectura.md) §3 (niveles), §4 (dependencias), §8 (extensión, manifiesto, Layers), §12 (agente), §13 (estructura), §16 (eliminaciones); decisiones D5, D17, D18, D19, D36, D45.
 
 ---
@@ -59,7 +59,15 @@
   - **Heredado de F7:** el catálogo del agente lee todos los negocios. Las rutas con cliente de usuario deben pasar a Drizzle antes de retirar los privilegios de `authenticated` ([anexo](anexos/fase-7-acceso-directo.md)).
   - **Benchmark del selector:** existe `scripts/selector-benchmark.mjs`.
   - **Decisión del dueño (2026-12-11), pendiente #6:** basta con que el benchmark del selector `llm` pase con el mismo resultado; F8-T6 puede borrar `legacy` sin aprobación manual.
-  - **Falta:** los pasos 2 y 3, es decir, el contrato del planificador de kits (D50) y las credenciales por negocio (D54).
+  - **Kits (D50, paso 2):**
+    - El núcleo ya consume los kits como sus componentes con FIFO (`contexts/sales/infrastructure/saleStock.ts`, sobre `kit_components` del negocio).
+    - El planificador de combos (`api/combos/plans.*`) solo guarda su espacio de trabajo (`combo_workspaces`) y todavía no crea kits.
+    - Que cree kits con el contrato público del catálogo (`saveProduct` con `item_kind = kit`) es trabajo de F8-T9.
+  - **Credenciales del agente (D54, paso 3):**
+    - `agent_credentials` no existe.
+    - Las claves del agente son globales, por variables de entorno (`OPENAI_API_KEY`, `POS_AGENT_SESSION_KEY`).
+    - La moneda sigue fija en `'PEN'` en `server/api/agent/context.get.ts:30`.
+    - El alta, la rotación y la revocación por negocio se construyen en F8-T5, como prevé el plan.
 
 ### F8-T1 — Infraestructura de módulos
 - **Objetivo:** el mecanismo común que usan todos los módulos (§8.4 y §8.5).

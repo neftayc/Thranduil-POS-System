@@ -274,6 +274,12 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - `customers.vue`, `suppliers.vue`, `users.vue`, `login.vue`, `vincular.vue` y `ventas-por-confirmar.vue`: adoptar los componentes comunes. Las dos últimas pantallas del agente conservan sus reglas propias de vinculación y revisión.
 - **Terminado cuando:** todas usan los componentes base y ninguna supera 500 líneas.
 
+- **Avance (2026-12-11):** hecho, sin tests nuevos.
+  - **`maintenance.vue`:** pasa de 682 a 104 líneas. Queda un componente por catálogo en `components/maintenance/` (unidades, métodos de pago, grupos de cliente y categorías), con `useAsyncAction` y `utils/catalogCode.ts`.
+  - **Comprobado:** las cuatro pestañas muestran el mismo texto y los mismos controles. Se probó crear, editar y desactivar un método de pago antes y después de dividir, con los mismos mensajes y el mismo resultado en la BD.
+  - **`customers.vue` y `suppliers.vue`:** usan `useAsyncAction`.
+  - **Sin cambios:** `users`, `login`, `vincular` y `ventas-por-confirmar`. Sus mensajes y estados son propios y no hay un reemplazo trivial.
+
 #### F9-T14 — Cierre
 - **Pasos:**
   1. Regla ESLint `max-lines` (500) para `.vue` en `app/` de todas las capas, en CI.

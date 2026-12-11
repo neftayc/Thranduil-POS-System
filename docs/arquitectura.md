@@ -401,6 +401,9 @@ Los permisos se verifican en el dominio y en `defineApiHandler`; el frontend sol
 | `reports.costs` (costos, márgenes, rentabilidad) | ✓ | — | — |
 | `users.manage` | ✓ | — | — |
 | `settings.manage` (mantenimiento, módulos, configuración) | ✓ | — | — |
+| `school_lists.view` (ver instituciones, grados y listas; vertical `papeleria`) | ✓ | ✓ | ✓ |
+| `school_lists.edit` (editar instituciones, grados y listas) | ✓ | ✓ | — |
+| `school_stock.view` (stock por lista escolar) | ✓ | ✓ | ✓ |
 
 **Concesiones por usuario (D57):** además de su rol, el dueño puede conceder permisos puntuales a un usuario. El caso típico es `sales.manual_discount` para un cajero de confianza, que así puede fijar precios en ventas y pedidos. El permiso efectivo es `permisos del rol ∪ permisos concedidos`.
 

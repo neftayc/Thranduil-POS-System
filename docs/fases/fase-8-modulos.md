@@ -282,6 +282,21 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
   4. Manifiesto `papeleria` de tipo `vertical`, con permisos `school_lists.view`, `school_lists.edit` y `school_stock.view`, y entradas «Útiles», «Compra escolar» y «Listas escolares». Declarar atributos de producto solo cuando los requiera la papelería.
 - **Terminado cuando:** la papelería funciona igual; un negocio de prueba sin el módulo no tiene esas tablas visibles ni esas rutas.
 
+- **Implementado (2026-12-11):**
+  - **Migración `papeleria_tables`:** las 6 tablas escolares pasan a `pap_*`. Ninguna función ni vista SQL las usaba; las restricciones y los índices conservan su nombre.
+  - **Rutas `/api/school/*`:** pasan a `layers/verticals/papeleria` con `defineApiHandler`, un archivo por método, con las mismas URL y respuestas.
+    - Lectura: `school_lists.view`.
+    - Escritura: `school_lists.edit`.
+    - Stock por lista: `school_stock.view`.
+  - **Reporte `school-restock`:** sale del núcleo junto con su consulta y conserva `purchases.register`. `schoolPricing.ts` también pasa a la vertical.
+  - **Permisos:** van en `permissions.ts` y en la matriz §10.1, que es la única. Mantienen la regla de antes: lee cualquier miembro; escriben el dueño y el encargado. El menú conserva los permisos de cada entrada.
+  - **Precios:** la regla de marca por defecto y el precio por `resolvePrice` de la Fase 7 no cambian.
+  - **Comprobado en el build:** con la vertical activa, las rutas responden igual y el cajero recibe 403 al escribir. Apagada, todas responden 404, incluido `school-restock`.
+  - **Diferencias:**
+    - Un método no soportado responde 404 en vez de 405.
+    - En `stock-analysis`, un `sort_order` nulo cuenta como 0.
+  - **Sin hacer:** no se declararon atributos de producto, porque la papelería no los necesita por ahora.
+
 ### F8-T11 — Vertical `papeleria`: páginas, lectura de lista por foto y cotización escolar
 - **Pasos:**
   1. Mover `pages/utiles.vue`, `pages/school-lists.vue` y la parte escolar de `pages/stock-ai.vue` («Compra escolar», que consume `school-restock`). La parte de reposición por ventas (`SalesSuggestedView.vue`) y las cotizaciones a proveedores (`QuotesView.vue`) **quedan en el núcleo** (compras).

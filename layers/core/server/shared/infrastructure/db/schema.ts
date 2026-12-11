@@ -391,6 +391,25 @@ export const inventoryCountSessions = pgTable("inventory_count_sessions", {
 	check("inventory_count_sessions_status_check", sql`status = ANY (ARRAY['open'::text, 'closed'::text])`),
 ]);
 
+export const papInstitutions = pgTable("pap_institutions", {
+	id: uuid().defaultRandom().notNull(),
+	name: text().notNull(),
+	shortName: text("short_name"),
+	active: boolean().default(true).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("institutions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "institutions_tenant_fk"
+		}),
+	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
 export const inventoryCountItems = pgTable("inventory_count_items", {
 	id: uuid().defaultRandom().notNull(),
 	sessionId: uuid("session_id").notNull(),
@@ -510,25 +529,6 @@ export const customers = pgTable("customers", {
 		}).onUpdate("cascade"),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("customers_all_auth", { as: "permissive", for: "all", to: ["public"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const institutions = pgTable("institutions", {
-	id: uuid().defaultRandom().notNull(),
-	name: text().notNull(),
-	shortName: text("short_name"),
-	active: boolean().default(true).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("institutions_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "institutions_tenant_fk"
-		}),
-	pgPolicy("Service role can do all on institutions", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
@@ -1191,7 +1191,7 @@ export const saleCostAllocations = pgTable("sale_cost_allocations", {
 	check("sale_cost_allocations_qty_check", sql`qty > (0)::numeric`),
 ]);
 
-export const schoolGrades = pgTable("school_grades", {
+export const papGrades = pgTable("pap_grades", {
 	id: uuid().defaultRandom().notNull(),
 	institutionId: uuid("institution_id").notNull(),
 	level: text().notNull(),
@@ -1208,7 +1208,7 @@ export const schoolGrades = pgTable("school_grades", {
 		}),
 	foreignKey({
 			columns: [table.institutionId, table.tenantId],
-			foreignColumns: [institutions.id, institutions.tenantId],
+			foreignColumns: [papInstitutions.id, papInstitutions.tenantId],
 			name: "school_grades_institution_id_fkey"
 		}).onDelete("cascade"),
 	pgPolicy("Service role can do all on school_grades", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
@@ -1217,7 +1217,93 @@ export const schoolGrades = pgTable("school_grades", {
 	check("school_grades_level_check", sql`level = ANY (ARRAY['inicial'::text, 'primaria'::text, 'secundaria'::text])`),
 ]);
 
-export const schoolListItemBrands = pgTable("school_list_item_brands", {
+export const papSections = pgTable("pap_sections", {
+	id: uuid().defaultRandom().notNull(),
+	gradeId: uuid("grade_id").notNull(),
+	name: text().notNull(),
+	active: boolean().default(true).notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("school_sections_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_sections_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.gradeId, table.tenantId],
+			foreignColumns: [papGrades.id, papGrades.tenantId],
+			name: "school_sections_grade_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Service role can do all on school_sections", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
+export const papLists = pgTable("pap_lists", {
+	id: uuid().defaultRandom().notNull(),
+	institutionId: uuid("institution_id").notNull(),
+	gradeId: uuid("grade_id").notNull(),
+	sectionId: uuid("section_id").notNull(),
+	year: integer().default(sql`EXTRACT(year FROM now())`).notNull(),
+	active: boolean().default(true).notNull(),
+	notes: text(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("school_lists_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_lists_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.gradeId, table.tenantId],
+			foreignColumns: [papGrades.id, papGrades.tenantId],
+			name: "school_lists_grade_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.institutionId, table.tenantId],
+			foreignColumns: [papInstitutions.id, papInstitutions.tenantId],
+			name: "school_lists_institution_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.sectionId, table.tenantId],
+			foreignColumns: [papSections.id, papSections.tenantId],
+			name: "school_lists_section_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Service role can do all on school_lists", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
+export const papListItems = pgTable("pap_list_items", {
+	id: uuid().defaultRandom().notNull(),
+	listId: uuid("list_id").notNull(),
+	itemDescription: text("item_description").notNull(),
+	qty: integer().default(1).notNull(),
+	notes: text(),
+	sortOrder: integer("sort_order").default(0).notNull(),
+	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
+}, (table) => [
+	index("school_list_items_list_idx").using("btree", table.listId.asc().nullsLast().op("uuid_ops")),
+	index("school_list_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "school_list_items_tenant_fk"
+		}),
+	foreignKey({
+			columns: [table.listId, table.tenantId],
+			foreignColumns: [papLists.id, papLists.tenantId],
+			name: "school_list_items_list_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
+]);
+
+export const papListItemBrands = pgTable("pap_list_item_brands", {
 	id: uuid().defaultRandom().notNull(),
 	itemId: uuid("item_id").notNull(),
 	productId: uuid("product_id").notNull(),
@@ -1240,7 +1326,7 @@ export const schoolListItemBrands = pgTable("school_list_item_brands", {
 		}),
 	foreignKey({
 			columns: [table.itemId, table.tenantId],
-			foreignColumns: [schoolListItems.id, schoolListItems.tenantId],
+			foreignColumns: [papListItems.id, papListItems.tenantId],
 			name: "school_list_item_brands_item_id_fkey"
 		}).onDelete("cascade"),
 	foreignKey({
@@ -1249,92 +1335,6 @@ export const schoolListItemBrands = pgTable("school_list_item_brands", {
 			name: "school_list_item_brands_product_id_fkey"
 		}).onDelete("cascade"),
 	pgPolicy("Service role can do all on school_list_item_brands", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const schoolListItems = pgTable("school_list_items", {
-	id: uuid().defaultRandom().notNull(),
-	listId: uuid("list_id").notNull(),
-	itemDescription: text("item_description").notNull(),
-	qty: integer().default(1).notNull(),
-	notes: text(),
-	sortOrder: integer("sort_order").default(0).notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_list_items_list_idx").using("btree", table.listId.asc().nullsLast().op("uuid_ops")),
-	index("school_list_items_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_list_items_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.listId, table.tenantId],
-			foreignColumns: [schoolLists.id, schoolLists.tenantId],
-			name: "school_list_items_list_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_list_items", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const schoolLists = pgTable("school_lists", {
-	id: uuid().defaultRandom().notNull(),
-	institutionId: uuid("institution_id").notNull(),
-	gradeId: uuid("grade_id").notNull(),
-	sectionId: uuid("section_id").notNull(),
-	year: integer().default(sql`EXTRACT(year FROM now())`).notNull(),
-	active: boolean().default(true).notNull(),
-	notes: text(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_lists_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_lists_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.gradeId, table.tenantId],
-			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
-			name: "school_lists_grade_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.institutionId, table.tenantId],
-			foreignColumns: [institutions.id, institutions.tenantId],
-			name: "school_lists_institution_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.sectionId, table.tenantId],
-			foreignColumns: [schoolSections.id, schoolSections.tenantId],
-			name: "school_lists_section_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_lists", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const schoolSections = pgTable("school_sections", {
-	id: uuid().defaultRandom().notNull(),
-	gradeId: uuid("grade_id").notNull(),
-	name: text().notNull(),
-	active: boolean().default(true).notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("school_sections_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "school_sections_tenant_fk"
-		}),
-	foreignKey({
-			columns: [table.gradeId, table.tenantId],
-			foreignColumns: [schoolGrades.id, schoolGrades.tenantId],
-			name: "school_sections_grade_id_fkey"
-		}).onDelete("cascade"),
-	pgPolicy("Service role can do all on school_sections", { as: "permissive", for: "all", to: ["service_role"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);

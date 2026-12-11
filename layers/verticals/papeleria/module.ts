@@ -1,6 +1,7 @@
 import { defineModule } from '../../core/server/shared/modules/defineModule'
 
-// Stationery vertical (school lists and supplies), F8-T2: menu and pages. Its data and API move here in F8-T10.
+// Stationery vertical (school lists and supplies): menu, pages, pap_* tables and API (F8-T10). Its routes check the
+// school_* permissions; the menu keeps the permissions each entry had before.
 export default defineModule({
   id: 'papeleria',
   name: 'Papelería escolar',
@@ -10,5 +11,5 @@ export default defineModule({
     { to: '/stock-ai', label: 'Compra Escolar', hint: 'Reporte de compra urgente por stock', group: 'operation', order: 80, permission: 'purchases.register' },
     { to: '/school-lists', label: 'Listas Escolares', hint: 'Colegios, grados y útiles', group: 'management', order: 70, permission: 'settings.manage' }
   ],
-  routes: { pages: ['/utiles', '/stock-ai', '/school-lists'] }
+  routes: { api: ['/api/school', '/api/reports/school-restock'], pages: ['/utiles', '/stock-ai', '/school-lists'] }
 })

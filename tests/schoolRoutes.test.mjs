@@ -8,15 +8,16 @@ delete process.env.SUPABASE_URL
 delete process.env.NUXT_PUBLIC_SUPABASE_URL
 
 
-const load = name => import(`../server/api/school/${name}`).then(m => m.default)
+// F8-T10: the routes live in the papelería vertical, one file per method.
+const load = name => import(`../layers/verticals/papeleria/server/api/school/${name}`).then(m => m.default)
 
 const READ_WRITE = {
-  'institutions.ts': ['GET', 'POST'],
-  'grades.ts': ['GET', 'POST'],
-  'sections.ts': ['GET', 'POST'],
-  'lists.ts': ['GET', 'POST', 'PATCH'],
-  'list-items.ts': ['POST', 'DELETE'],
-  'item-brands.ts': ['GET', 'POST', 'DELETE']
+  institutions: ['GET', 'POST'],
+  grades: ['GET', 'POST'],
+  sections: ['GET', 'POST'],
+  lists: ['GET', 'POST', 'PATCH'],
+  'list-items': ['POST', 'DELETE'],
+  'item-brands': ['GET', 'POST', 'DELETE']
 }
 const READ_ONLY = ['all-lists-stock.get.ts', 'stock-analysis.get.ts']
 
@@ -53,10 +54,10 @@ const call = async (handler, method, token) => {
 
 const passedGuard = r => r.statusCode === 500 && r.message === 'Falta SUPABASE_URL'
 
-for (const [file, methods] of Object.entries(READ_WRITE)) {
-  test(`${file}: sin sesión 401; cajero lee pero no escribe; dueño y encargado escriben`, async () => {
-    const handler = await load(file)
+for (const [route, methods] of Object.entries(READ_WRITE)) {
+  test(`${route}: sin sesión 401; cajero lee pero no escribe; dueño y encargado escriben`, async () => {
     for (const method of methods) {
+      const handler = await load(`${route}.${method.toLowerCase()}.ts`)
       assert.equal((await call(handler, method, null)).statusCode, 401, `${method} sin cookie`)
       assert.equal((await call(handler, method, 'tok-falso')).statusCode, 401, `${method} token inválido`)
 

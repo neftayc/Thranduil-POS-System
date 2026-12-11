@@ -1,6 +1,6 @@
 // Permission matrix (architecture §10.1, D45) as data. Permissions are enforced in the domain and in
 // defineApiHandler; the frontend only uses them to show or hide things.
-// Modules add their own permissions in their manifest (e.g. `school_lists.edit`); this file is the core set.
+// Module and vertical permissions (kits.plan, school_*) are listed here too, so the matrix stays in one place.
 
 export const ROLES = ['owner', 'manager', 'cashier'] as const
 export type Role = (typeof ROLES)[number]
@@ -26,7 +26,11 @@ export const PERMISSIONS = [
   'reports.sales',
   'reports.costs',
   'users.manage',
-  'settings.manage'
+  'settings.manage',
+  // Papelería vertical (F8-T10): enforced only on its routes; inert for a business without the vertical.
+  'school_lists.view',
+  'school_lists.edit',
+  'school_stock.view'
 ] as const
 export type Permission = (typeof PERMISSIONS)[number]
 
@@ -35,7 +39,9 @@ const CASHIER: readonly Permission[] = [
   'cash.operate',
   'products.view',
   'inventory.count',
-  'customers.edit'
+  'customers.edit',
+  'school_lists.view',
+  'school_stock.view'
 ]
 
 const MANAGER: readonly Permission[] = [
@@ -51,7 +57,8 @@ const MANAGER: readonly Permission[] = [
   'purchases.register',
   'inventory.apply',
   'suppliers.edit',
-  'reports.sales'
+  'reports.sales',
+  'school_lists.edit'
 ]
 
 // The owner has everything the manager has plus the owner-only permissions.

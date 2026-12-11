@@ -38,17 +38,19 @@ const status = async (handler, token) => {
 
 const allowed = s => s !== 401 && s !== 403
 
+const CORE = '../layers/core/server/api/reports'
 const CASES = {
   'financial-summary.get.ts': ['owner'],
   'product-profitability.get.ts': ['owner'],
   'executive-profitability.get.ts': ['owner'],
   'sales-restock.get.ts': ['owner', 'manager'],
-  'school-restock.get.ts': ['owner', 'manager']
+  // F8-T10: the school restock report moved to the papelería vertical.
+  '../layers/verticals/papeleria/server/api/reports/school-restock.get.ts': ['owner', 'manager']
 }
 
 for (const [file, roles] of Object.entries(CASES)) {
   test(`${file}: solo ${roles.join(' y ')}`, async () => {
-    const handler = (await import(`../layers/core/server/api/reports/${file}`)).default
+    const handler = (await import(file.startsWith('../') ? file : `${CORE}/${file}`)).default
     assert.equal(await status(handler, null), 401, 'sin sesión')
     for (const [token, role] of Object.entries(ROLES)) {
       const s = await status(handler, token)

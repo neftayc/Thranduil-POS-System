@@ -1,7 +1,7 @@
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import stockAnalysis from '../../../server/api/school/stock-analysis.get'
+import stockAnalysis from '../../../layers/verticals/papeleria/server/api/school/stock-analysis.get'
 import resolvePricing from '../../../layers/core/server/api/sales/resolve-pricing.post'
 import { callRoute, enabled, type Route } from '../../characterization/http'
 
@@ -17,12 +17,12 @@ describe.skipIf(!enabled || !process.env.SUPABASE_SERVICE_ROLE)('school lists pr
   let item = ''
   beforeAll(async () => {
     product = (await db`select id from public.products where tenant_id = ${A} and sku = 'SEED-006'`)[0]!.id
-    item = (await db`insert into public.school_list_items (tenant_id, list_id, item_description, qty, sort_order)
+    item = (await db`insert into public.pap_list_items (tenant_id, list_id, item_description, qty, sort_order)
                      values (${A}, ${LIST}, 'Ítem T9', 12, 999) returning id`)[0]!.id
-    await db`insert into public.school_list_item_brands (tenant_id, item_id, brand, is_default, product_id) values (${A}, ${item}, 'T9', true, ${product})`
+    await db`insert into public.pap_list_item_brands (tenant_id, item_id, brand, is_default, product_id) values (${A}, ${item}, 'T9', true, ${product})`
   })
   afterAll(async () => {
-    await db`delete from public.school_list_items where id = ${item}`
+    await db`delete from public.pap_list_items where id = ${item}`
     await db.end({ timeout: 5 })
   })
 

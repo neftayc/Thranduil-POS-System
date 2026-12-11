@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 
-import type { Tx } from '../../../shared/infrastructure/unitOfWork'
+import type { Tx } from '../../../../core/server/shared/infrastructure/unitOfWork'
 
 type Summary = { suggested_products: number; stockouts_now: number; total_buy_units: string; estimated_investment: string }
 

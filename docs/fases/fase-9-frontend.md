@@ -100,6 +100,18 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
   5. Tema claro y oscuro: `composables/useTheme.ts` se reemplaza por el modo de color de Nuxt UI si cubre lo mismo.
 - **Terminado cuando:** la carga inicial se comparte entre componentes y el test con dos negocios demuestra que una respuesta tardía, un borrador anterior y un cambio en otra pestaña no mezclan usuarios, negocios ni ubicaciones.
 
+- **Avance (2026-12-11):**
+  - **Hecho:**
+    - **Pasos 1 y 3:** `app.vue` pasa de 790 a 11 líneas. Quedan el layout `default` y el `blank`, que usan login, `/vincular`, la selección de negocio y el cambio de clave. Los componentes `layout/AppSidebar`, `AppHeader`, `UserMenu` y `ThemeSettings`, y los composables `useAppSession` y `useNavItems`, viven en `app/`.
+    - **Permisos de página:** `owner.ts` y `owner-or-manager.ts` pasan a ser el middleware global `permission.global.ts`. Cada página declara `definePageMeta({ permission })`.
+    - **Corrección:** compras, combos y listas escolares no tenían permiso de página. El menú mostraba «Compras» al cajero aunque sus datos exigen `purchases.register` desde la Fase 5; ahora el menú y la página piden ese permiso.
+    - **Comprobado en el navegador:** dueño y cajero ven las mismas entradas que antes, en el mismo orden. Un cajero que entra a una página sin permiso vuelve al inicio. Login no muestra el marco de la aplicación.
+  - **Pendiente:**
+    - Paso 2: revalidación de la sesión.
+    - Paso 4: adoptar `format.ts` en 12 archivos.
+    - Paso 5: tema con Nuxt UI.
+    - El test con dos negocios.
+
 #### F9-T2 — `pages/sales.vue` (2655 líneas) · después de la Fase 6
 - **Hoy:** `SalesTab` reúne POS, historial, cobro y reportes. Caracterizar atajos (`handlePosHotkeys`), búsqueda (`handleSearchKeydown`), comprobante e impresión antes de extraerlos.
 - **División propuesta:**

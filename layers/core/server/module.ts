@@ -8,7 +8,7 @@ export default defineModule({
   menu: [
     { to: '/', label: 'Dashboard', hint: 'Resumen del negocio', group: 'operation', order: 10 },
     { to: '/sales', label: 'Caja y TPV', hint: 'Venta directa en caja', group: 'operation', order: 20, permission: 'sales.register' },
-    { to: '/purchases', label: 'Compras', hint: 'Ingreso de mercaderia', group: 'operation', order: 50, permission: 'products.view' },
+    { to: '/purchases', label: 'Compras', hint: 'Ingreso de mercaderia', group: 'operation', order: 50, permission: 'purchases.register' },
     { to: '/inventory', label: 'Inventario', hint: 'Control de stock', group: 'operation', order: 60, permission: 'inventory.count' },
     { to: '/products', label: 'Productos', hint: 'Catalogo y precios', group: 'operation', order: 70, permission: 'products.view' },
     { to: '/customers', label: 'Clientes', hint: 'Base comercial', group: 'management', order: 10, permission: 'customers.edit' },

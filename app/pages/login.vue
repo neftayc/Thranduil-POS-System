@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Full-screen page without the app shell.
+definePageMeta({ layout: 'blank' })
 const brandName = 'THRANDUIL'
 
 const email = ref('')

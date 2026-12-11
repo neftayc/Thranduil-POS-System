@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { matchesTokensAndFuzzy } from '~/utils/productSearch'
 
-definePageMeta({ middleware: ['owner'], permission: 'pricing.edit' })
+definePageMeta({ permission: 'pricing.edit' })
 
 const loading = ref(false)
 const saving = ref(false)

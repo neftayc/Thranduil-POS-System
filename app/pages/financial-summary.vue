@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'], permission: 'reports.costs' });
+definePageMeta({ permission: 'reports.costs' });
 
 type ProductProfitabilityPeriodCode =
   | "recovery_2025_to_2026_03_08"

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { matchesTokensAndFuzzy } from "~/utils/productSearch"
 
+definePageMeta({ permission: 'kits.plan' })
+
 type ProductItem = {
   id: string
   sku: string | null

@@ -18,9 +18,6 @@ export const checkAccess = async (permission?: Permission): Promise<AccessCheck>
   return { status: 'ok' }
 }
 
-export const pagePermission = (meta: Record<string, unknown>, fallback: Permission): Permission =>
-  typeof meta.permission === 'string' ? (meta.permission as Permission) : fallback
-
 // Recoverable error page (error.vue offers «Reintentar») without discarding the session cookies.
 // `fatal` makes Nuxt render it on the first navigation too.
 export const sessionUnavailableError = () =>

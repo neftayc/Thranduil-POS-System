@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Full-screen page without the app shell.
+definePageMeta({ layout: 'blank' })
 // New password (F2): invitation and recovery links land here already signed in (/api/auth/confirm).
 const password = ref('')
 const confirm = ref('')

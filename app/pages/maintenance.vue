@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: ['owner'], permission: 'settings.manage' })
+definePageMeta({ permission: 'settings.manage' })
 
 const loading = ref(false)
 const saving = ref(false)

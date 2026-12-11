@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Full-screen page without the app shell.
+definePageMeta({ layout: 'blank' })
 // Seller identification for Claude (Yachay connector). Public page: the seller signs in
 // here with HIS/HER own POS user, never in the chat.
 useHead({ title: 'Vincular Claude · THRANDUIL' })

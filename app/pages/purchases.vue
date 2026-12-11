@@ -1,4 +1,5 @@
 <script setup lang="ts">
+definePageMeta({ permission: 'purchases.register' })
 const { canManage } = useSessionRole();
 const suppliers = ref<any[]>([]);
 const products = ref<any[]>([]);

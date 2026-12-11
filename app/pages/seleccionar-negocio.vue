@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// Full-screen page without the app shell.
+definePageMeta({ layout: 'blank' })
 // Business selector (D64): shown when the person belongs to several businesses and this terminal has none
 // selected, or from «Cambiar negocio». The choice belongs to this terminal's session only.
 const session = useSessionStore()

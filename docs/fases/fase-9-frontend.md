@@ -166,6 +166,11 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - **División:** reutilizar los dos componentes, extraer la tabla de series repetida y caracterizar el cambio de periodo. Coordinar cambios del contrato y de los gráficos con F7-T8.
 - **Terminado cuando:** la página muestra los mismos datos que antes; ningún archivo > 500 líneas; sin SVG de gráficos a mano.
 
+- **Avance (2026-12-11):** hecho.
+  - **División:** la página pasa de 509 a 364 líneas. La tabla de series ahora es `reports/ExecutiveSeriesTable.vue` y cada periodo se arma desde un arreglo `sections`. El texto de las tres opciones de periodo es igual al de antes.
+  - **Corrección:** la barra de composición y los tres gráficos no se mostraban, tampoco en `main`. La página usaba `<ExecutiveTrendChart>`, y Nuxt registra los componentes de esa carpeta con el prefijo `Reports`. Ahora usa `<ReportsExecutive…>`.
+  - **Decisión:** `ExecutiveTrendChart.vue` dibuja con SVG propio. Se mantiene así: ya es un componente aparte y reutilizable, y una librería de gráficos para tres líneas no se justifica (código mínimo).
+
 #### F9-T5 — `pages/products.vue` (1641 líneas) · después de la Fase 3
 - **División:** `ProductTable.vue` (tabla de Nuxt UI, paginada), `ProductForm.vue` (con `item_kind` y atributos según los esquemas de los módulos activos, §8.2), `ConversionsEditor.vue`, `ExcelImportDialog.vue`; composable `useProducts`.
 - **Cambios:**

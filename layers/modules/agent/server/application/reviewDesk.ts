@@ -49,7 +49,7 @@ export const REASON_LABELS: Record<ReviewReasonCode, string> = {
 export type ReviewOption = { product_id: string; name: string }
 export type ReviewCaseLine = {
   n: number
-  /** What the seller said for this line (consolidated phrase or legacy query). */
+  /** What the seller said for this line (consolidated phrase or sale-draft/1 query). */
   phrase: string
   product_id: string | null
   name: string | null

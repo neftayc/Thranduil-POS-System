@@ -223,6 +223,18 @@
     - `posAgentSelector` y `posAgentModel`.
   - **También se tocan:** los casos legacy de `tests/agent.test.mjs`, `tests/contextSelection.test.mjs` y `tests/productSearch.test.mjs`, y los scripts `agent-dry-run-e2e.mjs` y `selector-benchmark.mjs`.
 
+- **Hecho (2026-12-11):** con saldo en OpenAI se corrió el benchmark con los dos selectores sobre los mismos 27 dictados.
+  - **Resultado:** `llm` (gpt-5.4 con revisor) supera a `legacy` (gpt-4o-mini) en todo. Líneas correctas 75/88 frente a 60/88, ventas perfectas 18/27 frente a 7/27, equivocados con alta 1 frente a 9, robustez 5/7 frente a 2/7.
+  - **Compuerta:** ninguno pasa la compuerta estricta, y el dueño aprobó borrar `legacy` igual.
+  - **Borrado:**
+    - `draftBuilder.ts`, `priceReview.ts`, `openaiOrderInterpreter.ts` y `openaiProductSelector.ts`;
+    - `contextSelection.ts` y `sellerChoice.ts`, que quedaron sin referencias;
+    - `makeSalePreparer`, la rama `legacy` de `getAgentHandler`, `SelectorMode`, `resolveSelectorMode` y `selectorMode`;
+    - `posAgentSelector` y `posAgentModel`, con sus variables en `.env.example`;
+    - los casos `legacy` de los tests y de los scripts.
+  - **Después de borrar:** el benchmark dio 76/88 líneas, 17/27 ventas perfectas y 1 equivocado con alta (D12, cantidad), sin excepciones.
+    - **Robustez:** salió 1/7. Entre corridas sin cambios de código ya había variado de 3/7 a 5/7, y el camino `llm` no se tocó, así que se atribuye al modelo.
+
 ### F8-T7 — Módulo `agent`: mover a su capa
 - **Pasos:**
   1. Mover `server/modules/agent` a `layers/modules/agent/server/` (ya es hexagonal: `app/` → `application/`, `infra/` → `infrastructure/`, `contracts.ts` → `domain/`).

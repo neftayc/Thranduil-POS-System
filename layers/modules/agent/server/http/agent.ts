@@ -3,15 +3,12 @@ import { join } from 'node:path'
 import { createError, getHeader, getRequestURL, setHeader, type H3Event } from 'h3'
 import { makeSalesAgent } from '../application/salesAgent'
 import { makeDraftValidator } from '../application/validateDraft'
-import { makeHybridDraftBuilder } from '../application/draftBuilder'
 import { credentialTenant, identificationTenant } from '../infrastructure/agentCredentials'
 import { makeAgentQuote, makeFallbackTenant } from '../infrastructure/agentQuote'
 import { makeSealer, makeSellerSessions, SellerRejectedError, type ActiveSeller, type SellerSessions } from '../application/sellerSessions'
 import { makeFileAgentStore } from '../infrastructure/fileAgentStore'
 import { makeDrizzleAgentStore } from '../infrastructure/drizzleAgentStore'
 import { makeDrizzleSellerSessionStore } from '../infrastructure/drizzleSellerSessionStore'
-import { makeOpenAIOrderInterpreter } from '../infrastructure/openaiOrderInterpreter'
-import { makeOpenAIProductSelector } from '../infrastructure/openaiProductSelector'
 import { reservedFromOperations } from '../application/reservations'
 import { embeddingModelName, makeOpenAIEmbedder } from '../infrastructure/openaiEmbeddings'
 import { makeSupabaseAgentCatalog, searchAutoindexIntervalMs } from '../infrastructure/supabaseAgentCatalog'
@@ -19,7 +16,7 @@ import { makeDomainSaleExecutor } from '../infrastructure/domainSaleExecutor'
 import { makeSupabaseSellerAuth } from '../infrastructure/supabaseSellerAuth'
 import { getSupabaseAdminClient } from '../../../../core/server/utils/supabase'
 import { SaleNotCommittedError } from '../application/contracts'
-import { memoizeByKey, resolveAgentModes, resolveSelectorMode } from '../application/runtimeModes'
+import { memoizeByKey, resolveAgentModes } from '../application/runtimeModes'
 import { makeConsolidatedRegistrar } from '../application/registrar'
 import { makeLlmSalesSelector } from '../infrastructure/llmSalesSelector'
 import { makeCatalogAnswerer } from '../application/catalogAnswers'
@@ -141,23 +138,14 @@ export const getAgentHandler = (event: H3Event, seller: ActiveSeller) => {
   const catalog = { ...getCatalog(tenantId, key, embeddingModel, autoindex, dryRun), quote: makeAgentQuote(seller.user_id, tenant) }
   // Real state lives in the database (D18). Dry-run keeps its own records in local files, apart from the real ones.
   const store = dryRun ? makeFileAgentStore(join(String(config.posAgentStorageDir), 'dry-run')) : makeDrizzleAgentStore(tenant)
-  // POS_AGENT_SELECTOR=llm: step 2 = selector agent (Agent 1, salesSelector.ts) → sale-consolidated/1 →
-  // step 3 = simplified registrar. Until the selector is wired here, llm falls back to the current
-  // builder (logged); the registrar is only active with llm. legacy: everything as before.
-  const selectorMode = resolveSelectorMode(config)
-  const selectorBuildDraft: null | ((messages: string[], previous: unknown) => Promise<unknown>) = selectorMode === 'llm' ? makeLlmSalesSelector({ apiKey: key, model: String(config.posAgentSelectorModel || ''), store, storeKey: dryRun ? 'dry-run' : 'real', answer: makeCatalogAnswerer(catalog, { reservedStock: async () => reservedFromOperations(await store.listOperations(), Date.now()) }) }) : null // ← Agent 1: sales selector (salesSelector.ts)
-  if (selectorMode === 'llm' && !selectorBuildDraft) console.warn('[agente de ventas] POS_AGENT_SELECTOR=llm sin selector conectado: se usa el camino actual (legacy).')
+  // Answers «¿cuántos quedan?» discounting units held by ventas por confirmar (same store as process 2).
+  const answer = makeCatalogAnswerer(catalog, { reservedStock: async () => reservedFromOperations(await store.listOperations(), Date.now()) })
   const agent = makeSalesAgent({
     store,
-    ...(selectorMode === 'llm' ? { registrar: makeConsolidatedRegistrar(catalog) } : {}),
-    // Agent 1 (AI): interpretation + hybrid search (vectors + text + exact attributes) → sale-draft/1.
-    // Catalog questions are answered by process 2 as information (completed, kind catalog_answer), never as a sale.
-    // The context selector (same model) only orders equally compatible options; it never invents or upgrades.
-    buildDraft: selectorMode === 'llm' && selectorBuildDraft ? selectorBuildDraft : makeHybridDraftBuilder(makeOpenAIOrderInterpreter(key, String(config.posAgentModel)), catalog, {
-      answerCatalogQuestions: true, selector: makeOpenAIProductSelector(key, String(config.posAgentModel)),
-      // «¿cuántos quedan?» discounts units held by ventas por confirmar (same store as process 2).
-      reservedStock: async () => reservedFromOperations(await store.listOperations(), Date.now())
-    }),
+    // Step 2: the sales selector (Agent 1, salesSelector.ts) builds a sale-consolidated/1; catalog questions are
+    // answered as information (completed, kind catalog_answer), never as a sale. Step 3: the simplified registrar.
+    buildDraft: makeLlmSalesSelector({ apiKey: key, model: String(config.posAgentSelectorModel || ''), store, storeKey: dryRun ? 'dry-run' : 'real', answer }),
+    registrar: makeConsolidatedRegistrar(catalog),
     // Process 2 (deterministic).
     validate: makeDraftValidator(catalog),
     // Second barrier: in dry-run the executor cannot reach create_sale even if called.

@@ -103,11 +103,6 @@ test('catálogo: stock menos reservas, precio por presentación o base × factor
   assert.notEqual(built.version, buildSelectorCatalog(rows).version, 'otra reserva → otra versión')
 })
 
-test('interruptor POS_AGENT_SELECTOR: legacy por defecto; solo «llm» activa el selector nuevo', () => {
-  for (const v of [undefined, '', 'legacy', 'otro', 'LLM ']) assert.equal(sel.selectorMode(v), v === 'LLM ' ? 'llm' : 'legacy')
-  assert.equal(sel.selectorMode('llm'), 'llm')
-})
-
 test('golden-dictados.json: todos los productos esperados existen en el snapshot y las aclaraciones apuntan a un caso previo', () => {
   const names = new Set(catalog.products.map(p => p.name))
   for (const c of golden.cases) {
@@ -206,7 +201,7 @@ test('buildDraft del selector: una pregunta de catálogo nunca es venta; «cance
   assert.equal(other.intent, 'unsupported')
 })
 
-test('buildDraft del selector: en una aclaración recibe el consolidado previo (y descarta un borrador legacy)', async () => {
+test('buildDraft del selector: en una aclaración recibe el consolidado previo (y descarta un sale-draft/1)', async () => {
   const seen = []
   const model = async (_s, user) => { seen.push(JSON.parse(user)); return mockModel(output([line({ phrase: 'dos cuadernos marking cuadriculados', product_ref: ref('Cuaderno Markin # 100 h'), quantity: 2 })]))() }
   const build = sel.makeSelectorBuildDraft({ catalog: async () => catalog, model })

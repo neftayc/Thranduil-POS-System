@@ -48,7 +48,7 @@ export const saleDraftSchema = z.object({
 export type SaleDraftV1 = z.infer<typeof saleDraftSchema>
 
 // ---------------------------------------------------------------------------
-// Plan in 3 steps (owner, 2026-11-15): with POS_AGENT_SELECTOR=llm the SELECTOR agent (step 2)
+// Plan in 3 steps (owner, 2026-11-15): the SELECTOR agent (step 2)
 // delivers the consolidated sale and the simplified REGISTRAR (step 3) validates only what is needed
 // to register it: product id, presentation, quantity, official price, stock, payment and that each
 // phrase is in the dictation. It does not re-interpret the text.
@@ -160,7 +160,7 @@ export type Operation = {
    * needs to approve it at that price later (list and dictated price per line).
    */
   price_review?: PriceReview
-  /** Last consolidated sale from the selector agent (POS_AGENT_SELECTOR=llm). */
+  /** Last consolidated sale from the selector agent. */
   consolidated?: SaleConsolidated
   /** A request is being prepared for this operation (agent 1 runs outside the lock). */
   inflight?: { request_id: string; started_at: number }
@@ -210,7 +210,7 @@ export interface SalesAgentDependencies {
    * or into a CatalogAnswer for questions such as «¿tenemos cuadernos Marking?».
    */
   buildDraft(messages: string[], previous: SaleDraftV1 | SaleConsolidated | null): Promise<unknown>
-  /** Step 3 (POS_AGENT_SELECTOR=llm): validates a sale-consolidated/1 from the selector agent. */
+  /** Step 3: validates a sale-consolidated/1 from the selector agent. */
   registrar?(consolidated: SaleConsolidated, dictation: string, reserved: Map<string, number>, context?: ValidationContext): Promise<DraftDecision>
   /** PROCESS 2 (deterministic): re-verifies the draft and decides direct vs review. */
   validate(draft: SaleDraftV1, reserved: Map<string, number>, context?: ValidationContext): Promise<DraftDecision>

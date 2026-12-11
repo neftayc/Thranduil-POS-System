@@ -9,7 +9,7 @@ import { makeSupabaseSelectorCatalog } from './supabaseSelectorCatalog'
 const catalogs = new Map<string, () => Promise<SelectorCatalog>>()
 
 /**
- * Step 2 with POS_AGENT_SELECTOR=llm: the sales selector agent wired for process 2's
+ * Step 2: the sales selector agent wired for process 2's
  * `buildDraft(messages, previous)`. READ-ONLY catalog (stock minus the reservations of the same
  * store the registrar uses); model = POS_AGENT_SELECTOR_MODEL.
  */

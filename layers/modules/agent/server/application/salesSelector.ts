@@ -257,9 +257,6 @@ export const makeSalesSelector = (deps: { model: SelectorModel; catalog: () => P
   }
 }
 
-/** Step-2 switch: `POS_AGENT_SELECTOR=llm|legacy` (legacy by default: the current system stays as is). */
-export const selectorMode = (value: unknown): 'llm' | 'legacy' => String(value || '').trim().toLowerCase() === 'llm' ? 'llm' : 'legacy'
-
 const isConsolidated = (value: unknown): value is SaleConsolidated => saleConsolidatedSchema.safeParse(value).success
 
 /** A sale-draft/1 without lines, for orders that are not a sale (process 2 handles cancel / unsupported). */

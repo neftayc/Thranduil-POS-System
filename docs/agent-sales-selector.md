@@ -6,8 +6,7 @@ Un solo agente de razonamiento recibe el dictado literal y entrega el **consolid
 
 | Variable | Valor | Efecto |
 |---|---|---|
-| `POS_AGENT_SELECTOR` | `legacy` (por defecto) | El sistema actual, sin cambios |
-| `POS_AGENT_SELECTOR` | `llm` | El selector nuevo y el registrador simplificado del paso 3 |
+| — | — | Desde F8-T6 (2026-12-11) el selector `llm` y el registrador simplificado del paso 3 son el único modo; `POS_AGENT_SELECTOR` y el modo `legacy` ya no existen |
 | `POS_AGENT_SELECTOR_MODEL` | `gpt-5.4` (por defecto) | Modelo del selector; ganó el benchmark con 0 equivocados |
 
 **Conexión:** en `server/utils/agent.ts`, `selectorBuildDraft = makeLlmSalesSelector(...)` (`infra/llmSalesSelector.ts`). Devuelve `buildDraft(messages, previous)` con tres salidas posibles:
@@ -62,7 +61,7 @@ Además, `contradictions()` revisa cada línea «alta»; si encuentra uno de est
 
 Los archivos del benchmark:
 - `node scripts/selector-catalog-snapshot.mjs`: snapshot de solo lectura del catálogo real en `tests/fixtures/selector-catalog.json`.
-- `node scripts/selector-benchmark.mjs [--models a,b] [--no-legacy] [--cases D8,D8b] [-v]`: corre el set y guarda el detalle en `.data/selector-benchmark/`.
+- `node scripts/selector-benchmark.mjs [--models a,b] [--cases D8,D8b] [-v]`: corre el set y guarda el detalle en `.data/selector-benchmark/`.
 - `tests/fixtures/golden-dictados.json`: el set, con las propuestas del supervisor. El dueño lo valida.
 
 **De punta a punta con el paso 3**, 15 nov 2026. El consolidado pasa por el registrador del Proceso 2 y el legacy por el validador actual:

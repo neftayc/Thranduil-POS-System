@@ -230,6 +230,18 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - **Borrar** `pages/stock-suggested.vue` y `pages/supplier-quotes.vue` (redirecciones de 3 líneas) si ya no hay enlaces a ellas.
 - **Terminado cuando:** ninguna pieza > 500 líneas; el menú lleva a cada parte según el módulo activo.
 
+- **Avance (2026-12-11):** hecho.
+  - **Test:** `tests/e2e/stock-ai.spec.ts` cubre tres casos.
+    - Guardar una cotización desde «Alerta inmediata»: proveedor, cantidades, costo y totales en la BD.
+    - Cambiar la unidad a caja y la cantidad: confirma el redondeo y recalcula los totales.
+    - Repetir desde «Sugeridos por ventas»: reusa el mismo borrador. El cajero es redirigido.
+  - **División:** `stock-ai.vue` pasa de 723 a 84 líneas, `QuotesView.vue` de 1.275 a 18 y `SalesSuggestedView.vue` de 564 a 254.
+    - **Componentes:** `SchoolRestockView` y su diálogo, `SupplierQuoteList`, `SupplierQuoteEditor`, `QuoteLineRow` y tres diálogos.
+    - **Composables:** `useSupplierQuotes.ts` y `composables/stockAi/`.
+    - **Comparación:** el texto de 10 estados de la pantalla es igual antes y después.
+  - **Pendiente:** «Compra escolar» sigue en `app/` hasta que la capa papelería tenga `app/`.
+  - **ESLint:** `utiles.vue` es el único archivo excluido de `max-lines` y de la regla de iconos (F9-T3).
+
 #### F9-T10 — `pages/pricing.vue` (833 líneas) · después de la Fase 4
 - **Hoy:** el bloque `try / loading / message` se repite 17 veces.
 - **División:** un componente por tipo de regla: `WholesaleTiersEditor.vue`, `PromotionsEditor.vue`, `PresentationPricesEditor.vue`, `CustomerGroupPricesEditor.vue`; formularios con los esquemas zod compartidos; `useAsyncAction`.

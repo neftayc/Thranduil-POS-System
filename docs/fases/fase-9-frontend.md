@@ -150,6 +150,11 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
   - ningún archivo pasa de 500 líneas;
   - cambiar de cliente con 15 ítems reprecia en una sola llamada.
 
+- **Avance (2026-12-11):** hecho.
+  - **Test:** `tests/e2e/sales-pos.spec.ts`, con el cajero, cubre la venta simple. El total sigue a la cantidad, y un doble clic en «Cobrar» crea una sola venta, que descuenta el stock y sale en el historial. También cubre el pedido guardado con F4 y cobrado después. Pasó antes y después de dividir la página.
+  - **División:** `sales.vue` pasa de 2.464 a 58 líneas. Quedan 6 componentes en `components/sales/`, la composición `useSalesPos.ts` y 8 composables en `composables/sales/`, todos de menos de 500 líneas. La lógica de dinero se movió tal cual; la pantalla se ve igual, según capturas comparadas.
+  - **Sin interfaz hoy, por eso sin test:** el precio manual con motivo, las unidades y el descuento por línea, el cambio de cliente y la impresión del ticket. El código se conserva para CartLine y PosTicketPanel.
+
 #### F9-T3 — `pages/utiles.vue` (1948 líneas) · junto con F8-T11
 - **Hoy:** análisis de stock por lista, consulta de todas las listas, lectura por foto, búsqueda y paso al carrito mediante `localStorage`.
 - **División:** `pages/utiles.vue`, `ListSelector.vue`, `ListStockAnalysis.vue`, `AllListsStock.vue`, `PhotoListReader.vue` y `ListMatchReview.vue` en la capa papelería.

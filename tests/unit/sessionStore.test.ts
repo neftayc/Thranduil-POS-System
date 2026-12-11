@@ -87,6 +87,23 @@ describe('session store', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
+  it('revalidate() reports a business or user switched in another tab, and keeps the context on a 503', async () => {
+    fetchMock.mockResolvedValue(meFor('owner'))
+    const session = useSessionStore()
+    await session.load()
+    expect(await session.revalidate()).toEqual({ status: 'ok' })
+
+    fetchMock.mockRejectedValueOnce(httpError(503))
+    expect(await session.revalidate()).toEqual({ status: 'unavailable' })
+    expect(session.tenantId).toBe('00000000-0000-0000-0000-000000000001')
+
+    fetchMock.mockResolvedValueOnce({ ...meFor('cashier'), tenantId: '00000000-0000-0000-0000-000000000002' })
+    expect(await session.revalidate()).toEqual({ status: 'changed' })
+
+    fetchMock.mockRejectedValueOnce(httpError(401))
+    expect(await session.revalidate()).toEqual({ status: 'login' })
+  })
+
   it('reset() clears the session so the next load asks again', async () => {
     fetchMock.mockResolvedValueOnce(meFor('owner')).mockResolvedValueOnce(meFor('cashier'))
     const session = useSessionStore()

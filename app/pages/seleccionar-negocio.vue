@@ -14,6 +14,7 @@ const choose = async (id: string) => {
   pending.value = id
   try {
     await session.selectTenant(id)
+    announceSessionChange()
     // Full reload: no cart or screen state of the previous business survives the switch.
     reloadNuxtApp({ path: '/' })
   } catch (err: any) {

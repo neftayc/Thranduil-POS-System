@@ -44,6 +44,7 @@ const submit = async () => {
       }
     })
 
+    announceSessionChange()
     await navigateTo('/')
   } catch (err: any) {
     message.value = err?.data?.statusMessage || err?.message || 'Error al iniciar sesion.'

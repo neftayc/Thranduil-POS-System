@@ -70,6 +70,19 @@ export const useSessionStore = defineStore('session', () => {
   const selectTenant = async (id: string) =>
     apply(await $fetch<MeResponse>('/api/auth/tenant', { method: 'POST', body: { tenantId: id } }))
 
+  /**
+   * Asks the server again (another tab switched business or signed out, or this tab comes back after a while).
+   * `changed`: the user or the business is no longer the one this tab shows, so its screens must be discarded.
+   * `unavailable` keeps the current context so the user can retry.
+   */
+  const revalidate = async (): Promise<SessionLoadResult | { status: 'changed' }> => {
+    const before = loaded.value ? `${user.value?.id}|${tenantId.value}` : null
+    const result = await fetchMe()
+    if (result.status === 'unavailable' || before === null) return result
+    if (result.status === 'login') return result
+    return before === `${user.value?.id}|${tenantId.value}` ? result : { status: 'changed' }
+  }
+
   const can = (permission: Permission): boolean => permissions.value.includes(permission)
 
   // Called on sign-out and when landing on /login, so a stale session is never reused.
@@ -85,5 +98,5 @@ export const useSessionStore = defineStore('session', () => {
 
   const isLoaded = computed(() => loaded.value)
 
-  return { user, role, permissions, tenantId, tenants, isLoaded, load, selectTenant, can, reset }
+  return { user, role, permissions, tenantId, tenants, isLoaded, load, revalidate, selectTenant, can, reset }
 })

@@ -45,6 +45,7 @@ const signOut = async () => {
   }
   session.reset()
   modules.reset()
+  announceSessionChange()
   await navigateTo('/login')
 }
 

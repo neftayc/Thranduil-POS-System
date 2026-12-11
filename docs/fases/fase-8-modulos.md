@@ -154,6 +154,24 @@
   - dos instancias en paralelo no procesan la misma operación (test de concurrencia de `exclusive`);
   - las instancias nuevas usan el mismo estado en la base y dejan de escribir archivos. Retirar los adaptadores antiguos tras verificar operaciones y sesiones en curso.
 
+- **Implementado (2026-12-11):**
+  - **Migración `agent_state`:** crea `agent_requests`, `agent_operations`, `agent_identifications` y `agent_seller_sessions`. Cada registro se guarda en `jsonb` con la misma forma que en los puertos, así que la lógica no cambia.
+    - Solo `app_backend` tiene privilegios sobre estas tablas.
+    - Su `tenant_guard` restrictivo compara el negocio sin exigir membresía, porque el conector del agente no tiene sesión de usuario.
+  - **Adaptadores:** `drizzleAgentStore.ts` y `drizzleSellerSessionStore.ts`, en `server/modules/agent/infra/`; pasan a la capa del módulo en F8-T7.
+  - **`exclusive()`:** usa `pg_try_advisory_xact_lock` por negocio en una conexión propia, abierta mientras dura el trabajo.
+    - No se usa un candado de sesión porque Supavisor trabaja en modo transacción, y tampoco el cliente compartido porque tiene una sola conexión.
+    - Una instancia ocupada responde «ocupado» en lugar de esperar, como antes.
+    - Si una venta quedó despachada sin confirmar, el agente sigue ocupado hasta que una persona la concilie, igual que con los archivos.
+  - **Qué usa la base:** el agente, el escritorio de revisión y las sesiones de vendedores. El modo de prueba (`POS_AGENT_DRY_RUN`) sigue en archivos locales, separado del estado real.
+  - **Negocio:** el agente usa el negocio de respaldo hasta F8-T5. El escritorio de revisión usa el negocio del revisor.
+  - **Test `tests/integration/agentStore.test.ts`:** comprueba que cada negocio está separado y que el agente queda ocupado si otra instancia o la misma ya trabajan en ese negocio, o si hay una venta sin confirmar. La suite del agente pasa sin cambios.
+  - **Pendiente:**
+    - los límites de intentos de `/vincular` por correo e IP siguen en memoria de cada instancia; el límite por código ya está en la base;
+    - la rotación del token de los vendedores se serializa solo dentro de cada instancia;
+    - los adaptadores de archivos se quedan para el modo de prueba.
+    - Al publicar no se migran los archivos: hay que publicar sin operaciones abiertas (propuesta del plan).
+
 ### F8-T5 — Módulo `agent`: credenciales y contexto por negocio
 - **Objetivo:** reemplazar el único `POS_AGENT_TOKEN` (`server/utils/agent.ts:31`) por credenciales de cada negocio.
 - **Diseño acordado (D54):**

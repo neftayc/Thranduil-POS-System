@@ -3,6 +3,7 @@ import { createError, setHeader, type H3Event } from 'h3'
 import { getUserIdFromAccessToken, getUserRole, requireAccessToken } from '../../layers/core/server/utils/auth'
 import { getSupabaseUserClient } from '../../layers/core/server/utils/supabase'
 import { getAgentModes } from './agent'
+import { makeDrizzleAgentStore } from '../modules/agent/infra/drizzleAgentStore'
 import { makeFileAgentStore } from '../modules/agent/infra/fileAgentStore'
 import { makeSupabaseAgentCatalog } from '../modules/agent/infra/supabaseAgentCatalog'
 import { makeDomainSaleExecutor } from '../modules/agent/infra/domainSaleExecutor'
@@ -37,7 +38,7 @@ export const getReviewDesk = (event: H3Event, { id, role, accessToken }: Reviewe
     dryRun,
     ttlHours: Number(config.posAgentReviewTtlHours || 48),
     desk: makeReviewDesk({
-      store: makeFileAgentStore(dryRun ? join(dir, 'dry-run') : dir),
+      store: dryRun ? makeFileAgentStore(join(dir, 'dry-run')) : makeDrizzleAgentStore(async () => event.context.tenantId!),
       catalog: { ...catalogFor('review'), quote: makeAgentQuote(id) },
       dryRun,
       reviewTtlMs: Number(config.posAgentReviewTtlHours || 48) * 60 * 60 * 1000,

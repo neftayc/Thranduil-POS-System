@@ -7,7 +7,8 @@ import { makeHybridDraftBuilder } from '../modules/agent/app/draftBuilder'
 import { makeAgentQuote, makeFallbackTenant } from '../modules/agent/infra/agentQuote'
 import { makeSealer, makeSellerSessions, SellerRejectedError, type ActiveSeller, type SellerSessions } from '../modules/agent/app/sellerSessions'
 import { makeFileAgentStore } from '../modules/agent/infra/fileAgentStore'
-import { makeFileSellerSessionStore } from '../modules/agent/infra/fileSellerSessionStore'
+import { makeDrizzleAgentStore } from '../modules/agent/infra/drizzleAgentStore'
+import { makeDrizzleSellerSessionStore } from '../modules/agent/infra/drizzleSellerSessionStore'
 import { makeOpenAIOrderInterpreter } from '../modules/agent/infra/openaiOrderInterpreter'
 import { makeOpenAIProductSelector } from '../modules/agent/infra/openaiProductSelector'
 import { reservedFromOperations } from '../modules/agent/app/reservations'
@@ -37,16 +38,18 @@ export const requireAgentCredential = (event: H3Event) => {
   }
 }
 
-let sessions: { key: string; dir: string; value: SellerSessions } | null = null
+let sessions: { key: string; value: SellerSessions } | null = null
+// Business of the agent: the fallback business until F8-T5 resolves it per connector credential.
+let fallbackTenant: (() => Promise<string>) | undefined
+const agentTenant = () => (fallbackTenant ??= makeFallbackTenant())()
 
 /** Seller sessions (one instance per process: refresh-token rotation is serialized in memory). */
 export const getSellerSessions = (event: H3Event) => {
   const config = useRuntimeConfig(event)
   const key = String(config.posAgentSessionKey || '')
   if (key.length < 32) throw createError({ statusCode: 503, statusMessage: 'Identificación de vendedores no configurada (POS_AGENT_SESSION_KEY)' })
-  const dir = join(String(config.posAgentStorageDir), 'sessions')
-  if (!sessions || sessions.key !== key || sessions.dir !== dir) {
-    sessions = { key, dir, value: makeSellerSessions({ store: makeFileSellerSessionStore(dir), auth: makeSupabaseSellerAuth(), sealer: makeSealer(key) }) }
+  if (!sessions || sessions.key !== key) {
+    sessions = { key, value: makeSellerSessions({ store: makeDrizzleSellerSessionStore(agentTenant), auth: makeSupabaseSellerAuth(), sealer: makeSealer(key) }) }
   }
   return sessions.value
 }
@@ -93,8 +96,8 @@ export const getAgentHandler = (event: H3Event, seller: ActiveSeller) => {
   const embeddingModel = embeddingModelName(String(config.posAgentEmbeddingModel || ''))
   const { dryRun, autoindex } = getAgentModes(event)
   const catalog = { ...getCatalog(key, embeddingModel, autoindex, dryRun), quote: makeAgentQuote(seller.user_id) }
-  // Dry-run keeps its own idempotency records and simulated reservations, apart from the real ones.
-  const store = makeFileAgentStore(dryRun ? join(String(config.posAgentStorageDir), 'dry-run') : String(config.posAgentStorageDir))
+  // Real state lives in the database (D18). Dry-run keeps its own records in local files, apart from the real ones.
+  const store = dryRun ? makeFileAgentStore(join(String(config.posAgentStorageDir), 'dry-run')) : makeDrizzleAgentStore(agentTenant)
   // POS_AGENT_SELECTOR=llm: step 2 = selector agent (Agent 1, salesSelector.ts) → sale-consolidated/1 →
   // step 3 = simplified registrar. Until the selector is wired here, llm falls back to the current
   // builder (logged); the registrar is only active with llm. legacy: everything as before.

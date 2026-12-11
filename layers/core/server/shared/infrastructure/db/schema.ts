@@ -246,6 +246,68 @@ export const cashMovements = pgTable("cash_movements", {
 	check("cash_movements_type_check", sql`type = ANY (ARRAY['sale_cash'::text, 'refund_cash'::text, 'cash_in'::text, 'cash_out'::text])`),
 ]);
 
+export const agentRequests = pgTable("agent_requests", {
+	tenantId: uuid("tenant_id").notNull(),
+	id: uuid().notNull(),
+	data: jsonb().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "agent_requests_tenant_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend"] }),
+]);
+
+export const agentOperations = pgTable("agent_operations", {
+	tenantId: uuid("tenant_id").notNull(),
+	id: uuid().notNull(),
+	data: jsonb().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "agent_operations_tenant_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend"] }),
+]);
+
+export const agentIdentifications = pgTable("agent_identifications", {
+	tenantId: uuid("tenant_id").notNull(),
+	id: uuid().notNull(),
+	userCode: text("user_code").notNull(),
+	data: jsonb().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("agent_identifications_code_idx").using("btree", table.tenantId.asc().nullsLast().op("text_ops"), table.userCode.asc().nullsLast().op("timestamptz_ops"), table.updatedAt.desc().nullsFirst().op("uuid_ops")),
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "agent_identifications_tenant_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend"] }),
+]);
+
+export const agentSellerSessions = pgTable("agent_seller_sessions", {
+	tenantId: uuid("tenant_id").notNull(),
+	id: uuid().notNull(),
+	data: jsonb().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "agent_seller_sessions_tenant_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend"] }),
+]);
+
 export const comboWorkspaces = pgTable("combo_workspaces", {
 	userId: uuid("user_id").notNull(),
 	combos: jsonb().default([]).notNull(),

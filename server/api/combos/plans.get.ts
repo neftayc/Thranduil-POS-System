@@ -1,7 +1,7 @@
 import { createError, defineEventHandler } from 'h3'
 
-import { getUserIdFromAccessToken, requireAccessToken } from '../../utils/auth'
-import { getSupabaseUserClient } from '../../utils/supabase'
+import { getUserIdFromAccessToken, requireAccessToken } from '../../../layers/core/server/utils/auth'
+import { getSupabaseUserClient } from '../../../layers/core/server/utils/supabase'
 
 export default defineEventHandler(async (event) => {
   const accessToken = await requireAccessToken(event)

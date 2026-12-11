@@ -1,7 +1,7 @@
 import { createError, defineEventHandler } from 'h3'
 
 import { isAccountApiPath, isApiPath, isGuardEnforced, isPublicApiPath, normalizeApiPath } from '../shared/http/guardPolicy'
-import { getSessionContext, getUserRole, requireSession } from '../../../../server/utils/auth'
+import { getSessionContext, getUserRole, requireSession } from '../utils/auth'
 import { activeModuleIds } from '../shared/infrastructure/tenantModules'
 import { unitOfWork } from '../shared/infrastructure/unitOfWork'
 import { moduleRegistry } from '../shared/modules/registry'

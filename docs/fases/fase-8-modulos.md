@@ -121,6 +121,25 @@
   4. La raíz conserva configuración, entrada mínima y el plugin de composición. Los contratos que usa el plugin pertenecen al núcleo.
 - **Terminado cuando:** la única importación conjunta de manifiestos concretos está en la composición de la aplicación y `dependency-cruiser`, build y tests pasan.
 
+- **Implementado (2026-12-11), solo el servidor:**
+  - **Rutas:** las del núcleo pasan de `server/api/` a `layers/core/server/api/` (admin, auth, customers, maintenance, products, suppliers y la ruta comodín 404), con las mismas URL.
+  - **Módulos viejos a contextos:**
+    - `auth` y `admin` → `identity`;
+    - `customers` → `customers`;
+    - `suppliers` → `suppliers`;
+    - `maintenance` → `settings`;
+    - la lectura de la página de productos → `catalog`.
+    - Las carpetas `app/` e `infra/` pasan a `application/` e `infrastructure/`. Cada contexto expone lo que usan las rutas en su `index.ts`.
+  - **`server/utils/auth.ts` y `supabase.ts`** pasan a `layers/core/server/utils/`, donde Nitro los sigue importando solo.
+  - **Lint estricto:** se quitaron los `any` explícitos del código movido. En las filas de Supabase y los `catch` se usan `unknown` y tipos concretos.
+  - **Comprobado en el build:** las rutas movidas responden igual. Sin sesión dan 401; con el dueño, `me`, `maintenance`, `customers`, `suppliers`, `products/page`, `products/search` y `admin/users` dan 200; una ruta inexistente da 404.
+  - **Queda en la raíz:**
+    - `server/plugins/` (composición);
+    - el código del agente (`server/modules/agent`, `server/api/agent`, `server/utils/agent*.ts`, `openai.ts`, `aiLogic.ts`), que pasa a su módulo en F8-T7;
+    - el de la papelería (`server/api/school`, `server/api/utiles`, `server/utils/schoolPricing.ts`), en F8-T10;
+    - el de combos (`server/api/combos`), en F8-T9.
+  - **Diferencia con el plan:** las páginas, los componentes y los composables siguen en `app/`. Son 16.500 líneas que el lint y el typecheck estrictos de `layers/` rechazarían. Se mueven cuando la Fase 9 las parta en componentes. El manifiesto `core` (paso 3) ya se hizo en F8-T2.
+
 ### F8-T4 — Módulo `agent`: estado en la base de datos (D18)
 - **Objetivo:** que el agente funcione en Vercel y por negocio. Hoy guarda todo en archivos (`.data/agent`).
 - **Origen:** `server/modules/agent/infra/fileAgentStore.ts` (implementa `AgentStore`, `contracts.ts:177`: requests, operations, `exclusive`) y `fileSellerSessionStore.ts` (implementa `SellerSessionStore`, `sellerSessions.ts:70`: identifications, sessions).

@@ -1,6 +1,6 @@
 import { makePricingPorts, resolvePrices } from '../../layers/core/server/contexts/pricing'
 import type { ApiHandlerContext } from '../../layers/core/server/shared/http/defineApiHandler'
-import { getSupabaseAdminClient } from './supabase'
+import { getSupabaseAdminClient } from '../../layers/core/server/utils/supabase'
 
 type SchoolItem = { qty?: number | string | null; brands?: { product?: { id: string; sale_price?: unknown; stock_on_hand?: unknown } | null }[] | null }
 

@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, setHeader } from 'h3'
-import { getUserRole } from '../../../utils/auth'
+import { getUserRole } from '../../../../layers/core/server/utils/auth'
 import { getSellerSessions } from '../../../utils/agent'
 
 // Seller sessions opened for Claude. Owner or manager, with their normal POS login.

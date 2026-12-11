@@ -53,7 +53,7 @@ const RESTRICTED = {
 
 for (const [file, method] of Object.entries(RESTRICTED)) {
   test(`${file}: cajero 403; encargado y dueño pasan`, async () => {
-    const handler = (await import(file.startsWith('../') ? file : `../server/api/${file}`)).default
+    const handler = (await import(file.startsWith('../') ? file : `../layers/core/server/api/${file}`)).default
     assert.equal(await status(handler, method, null), 401, 'sin sesión')
     assert.equal(await status(handler, method, 'tok-cashier'), 403, 'cajero')
     for (const token of ['tok-manager', 'tok-owner']) {

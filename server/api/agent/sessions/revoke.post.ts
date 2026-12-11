@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, readBody } from 'h3'
-import { getUserRole } from '../../../utils/auth'
+import { getUserRole } from '../../../../layers/core/server/utils/auth'
 import { getSellerSessions } from '../../../utils/agent'
 
 export default defineEventHandler(async (event) => {

@@ -1,6 +1,6 @@
 import { defineEventHandler, getQuery, readBody, createError } from 'h3'
-import { getSupabaseAdminClient } from '../../utils/supabase'
-import { requireSessionOrRoleForWrite, requireTenantId } from '../../utils/auth'
+import { getSupabaseAdminClient } from '../../../layers/core/server/utils/supabase'
+import { requireSessionOrRoleForWrite, requireTenantId } from '../../../layers/core/server/utils/auth'
 
 const SCHOOL_EDIT_ROLES = ['owner', 'manager'] as const
 

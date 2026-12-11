@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient, getSupabaseAnonClient, getSupabaseUserClient } from '../../../utils/supabase'
+import { getSupabaseAdminClient, getSupabaseAnonClient, getSupabaseUserClient } from '../../../../layers/core/server/utils/supabase'
 import type { AuthTokens, SellerAuthGateway } from '../app/sellerSessions'
 
 // The seller signs in with HIS/HER own credentials on the POS page; the POS keeps a dedicated

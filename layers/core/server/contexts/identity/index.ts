@@ -1,0 +1,10 @@
+// Public API of the context: the only file other code imports from it (arquitectura §4).
+export { createUser } from './application/createUser'
+export { listUsers } from './application/listUsers'
+export type { AuthRepository, AuthSession, AuthUser, SessionContext } from './application/ports'
+export { isSessionFailure, makeRefreshCoalescer, resolveSession, signOutSession } from './application/session'
+export type { SignOutResult } from './application/session'
+export { signIn } from './application/signIn'
+export { updateUserRole } from './application/updateRole'
+export { makeSupabaseAdminRepository } from './infrastructure/supabaseAdminRepository'
+export { makeSupabaseAuthRepository } from './infrastructure/supabaseAuthRepository'

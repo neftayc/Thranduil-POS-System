@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 
 
 test('el catch-all de /api responde 404', async () => {
-  const handler = (await import('../server/api/[...].ts')).default
+  const handler = (await import('../layers/core/server/api/[...].ts')).default
   assert.throws(() => handler({ method: 'POST', path: '/api/webhook/send-message' }), { statusCode: 404 })
 })
 
@@ -29,7 +29,7 @@ test('las rutas y utilidades de WhatsApp ya no existen', () => {
 // F0-T4 (S3): public sign-up is closed; the owner creates users from /users.
 test('el registro público está cerrado (ruta, caso de uso y config de Supabase)', async () => {
   const { readFile } = await import('node:fs/promises')
-  for (const file of ['server/api/auth/sign-up.post.ts', 'server/modules/auth/app/signUp.ts']) {
+  for (const file of ['layers/core/server/api/auth/sign-up.post.ts', 'layers/core/server/contexts/identity/application/signUp.ts']) {
     assert.equal(existsSync(new URL(`../${file}`, import.meta.url)), false, file)
   }
   const config = await readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8')

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { getSupabaseAdminClient } from '../../../utils/supabase'
+import { getSupabaseAdminClient } from '../../../../layers/core/server/utils/supabase'
 import type { AgentCatalog } from '../app/prepareSale'
 import type { ValidationCatalog } from '../app/validateDraft'
 import type { Product, StockLevel } from '../contracts'

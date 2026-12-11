@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { makePricingPorts, resolvePrices } from '../../../../layers/core/server/contexts/pricing'
 import { unitOfWork } from '../../../../layers/core/server/shared/infrastructure/unitOfWork'
-import { getSupabaseAdminClient } from '../../../utils/supabase'
+import { getSupabaseAdminClient } from '../../../../layers/core/server/utils/supabase'
 import type { ValidationCatalog } from '../app/validateDraft'
 
 // The official price for the agent (F4-T9): pricing.resolvePrices instead of the resolve_sale_item_pricing RPC. The

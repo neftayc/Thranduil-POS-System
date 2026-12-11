@@ -1,5 +1,5 @@
 import { getQuery, createError } from 'h3'
-import { getSupabaseAdminClient } from '../../utils/supabase'
+import { getSupabaseAdminClient } from '../../../layers/core/server/utils/supabase'
 import { defineApiHandler } from '../../../layers/core/server/shared/http/defineApiHandler'
 import { pickDefaultBrand, priceSchoolItems } from '../../utils/schoolPricing'
 

@@ -194,6 +194,12 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - **Eliminar:** el respaldo en `localStorage` (`LOCAL_COMBO_STORAGE_KEY`, :483-493), igual que el modo local del POS.
 - **Terminado cuando:** guardar, recargar y convertir en kit funcionan; ningún archivo > 500 líneas.
 
+- **Avance (2026-12-11):** hecho.
+  - **Test:** `tests/e2e/combos.spec.ts` arma un combo con 2 componentes y comprueba el precio plus10. Luego guarda, recarga y vuelve a comprobar. Al final convierte el combo en kit: queda `item_kind` 'kit', con su `sale_price` y `kit_components` de 2 y 1.
+  - **División:** `combos.vue` pasa de 1.577 a 184 líneas. Quedan `ComboList`, `ComboEditor`, `ComboPricing` y `ComboLineRow`, más `useKitWorkspace.ts` y `composables/combos/`.
+  - **Comprobado:** el respaldo en `localStorage` ya no existía desde F8-T9.
+  - **Base local:** el test deja un kit y un plan guardado, que hay que borrar en local.
+
 #### F9-T7 — `pages/school-lists.vue` (1398 líneas) · junto con F8-T10
 - **División:** `SchoolHierarchyPicker.vue` (institución → grado → sección), `ListHeaderForm.vue`, `ListItemsEditor.vue`, `BrandVariantsEditor.vue`; composable `useSchoolLists`.
 - **Terminado cuando:** crear y editar una lista con variantes de marca funciona igual; Playwright en verde.
@@ -202,6 +208,14 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - **División:** `PurchaseList.vue`, `PurchaseForm.vue` (hoy un modal en :897), `PurchaseLineRow.vue`, `PurchaseCorrectionDialog.vue` (corrección de ítems, `correctPurchase`); composable `usePurchases`.
 - **Permisos:** `purchases.register`.
 - **Terminado cuando:** registrar y corregir una compra funciona; Playwright en verde.
+
+- **Avance (2026-12-11):** hecho.
+  - **Test:** `tests/e2e/purchases.spec.ts` cubre tres casos.
+    - Registrar 2 líneas con doble clic: una sola compra de 5.40, con su stock, movimientos y capas a costo.
+    - Corregir la unidad de una línea: el stock y la capa se recalculan.
+    - El cajero es redirigido.
+  - **División:** `purchases.vue` pasa de 1.051 a 16 líneas. Quedan `PurchaseList`, `PurchaseForm`, `PurchaseLineRow` y `PurchaseCorrectionDialog`, más `usePurchases.ts` y `composables/purchases/`.
+  - **Corrección:** «Compra registrada correctamente.» nunca se mostraba, porque `loadData()` borraba el mensaje. Ahora se muestra después de recargar.
 
 #### F9-T9 — Reposición y cotizaciones a proveedores (`stock-ai.vue` 743, `QuotesView.vue` 1299, `SalesSuggestedView.vue` 585) · después de F7-T9 y F8-T11
 - **Separación por capa:**

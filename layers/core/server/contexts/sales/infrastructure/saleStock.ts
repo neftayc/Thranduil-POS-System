@@ -1,8 +1,8 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 
-import { assertAvailable, consumeReservation, issue, makeReservationPorts, receive, releaseReservation, reserveStock } from '../../inventory'
+import { assertAvailable, closeReservationsOf, issue, makeReservationPorts, receive, reserveStock } from '../../inventory'
 import { Quantity } from '../../../shared/domain/quantity'
-import { kitComponents, saleCostAllocations, stockReservations } from '../../../shared/infrastructure/db/schema'
+import { kitComponents, saleCostAllocations } from '../../../shared/infrastructure/db/schema'
 import type { Tx } from '../../../shared/infrastructure/unitOfWork'
 import type { ItemKind, SalesPorts } from '../application/ports'
 
@@ -63,14 +63,7 @@ export const makeSaleStock = (tx: Tx): SalesPorts['stock'] => ({
     }
   },
 
-  async closeOrderReservations(orderId, status) {
-    const rows = await tx.select({ id: stockReservations.id }).from(stockReservations).where(and(
-      eq(stockReservations.tenantId, tenant), eq(stockReservations.sourceType, 'sales_order'), eq(stockReservations.sourceId, orderId),
-      eq(stockReservations.status, 'active')
-    ))
-    const ports = makeReservationPorts(tx)
-    for (const r of rows) await (status === 'consumed' ? consumeReservation : releaseReservation)(ports, r.id)
-  },
+  closeOrderReservations: (orderId, status) => closeReservationsOf(makeReservationPorts(tx), 'sales_order', orderId, status),
 
   async giveBack(sale, line, alreadyBase, qtyBase, ref) {
     // The line's allocations, most recent layer first; a kit line holds one group per component.

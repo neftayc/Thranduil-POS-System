@@ -399,7 +399,14 @@ Si cualquier paso falla, no queda nada (ni número consumido, ni stock, ni caja)
   - El negocio es el de respaldo de la plataforma, igual que `agentQuote`; `makeFallbackTenant` es compartido. Los permisos salen del rol (`effectivePermissions`).
   - Se borran el ejecutor RPC, sus 4 tests y `salesAttribution.test.mjs`. Test de integración: una venta del agente con número y su reintento sin duplicar, más un rechazo.
   - El modo de prueba (dry-run) no cambia: nunca llama al ejecutor.
-  - **Pendiente (pasos 3 y 4):** las reservas «por confirmar» del agente siguen en su almacén de archivos (`reservedFromOperations`) y no pasan aún a `stock_reservations`. Tampoco se aplican los permisos dados por usuario (D57).
+- **Avance (2026-12-13), pasos 3 y 4:**
+  - Las ventas por confirmar reservan en `stock_reservations` con `source_type = 'agent_operation'`, `source_id` = id de la operación y el vencimiento de la operación (`infrastructure/stockHolds.ts`, cada llamada en la unidad de trabajo del negocio). Una venta del POS ya no puede tomar ese stock (INV4). No hizo falta migración: el valor ya estaba permitido.
+  - Reservar de nuevo la misma operación libera antes su reserva activa, así que nunca queda doble. Una línea que no se puede reservar (kit, servicio o stock tomado entretanto) queda sin reserva.
+  - Al confirmar (el agente o la revisión), el ejecutor consume la reserva dentro de la transacción de `registerSale`; si la venta se rechaza, la reserva sigue. Cancelar, anular en revisión o vencer la operación la libera; el barrido del minuto marca las vencidas.
+  - Se elimina `reservedFromOperations`: el validador, el registrador, la revisión, el catálogo del selector y las respuestas de catálogo leen las reservas compartidas (pedidos incluidos). Inventario expone `closeReservationsOf` y `reservedByProduct`; los pedidos usan el mismo cierre.
+  - El modo de prueba (dry-run) lee las reservas reales y no reserva nada.
+  - Test de integración: la reserva bloquea la venta del POS, confirmar la vende y cancelar la libera; repetir la reserva deja una sola activa.
+  - **Pendiente:** los permisos dados por usuario (D57).
 
 ### F6-T11 — Eventos de venta
 - **Archivos:** emisión dentro de los casos de uso; prueba del despachador de la Fase 1.

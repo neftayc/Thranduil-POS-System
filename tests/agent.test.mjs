@@ -10,6 +10,7 @@ const { makeSalesAgent } = await import('../layers/modules/agent/server/applicat
 const { makeDraftValidator } = await import('../layers/modules/agent/server/application/validateDraft.ts')
 const { parseAgentDraft } = await import('../layers/modules/agent/server/application/proposalAdapter.ts')
 const { makeFileAgentStore } = await import('../layers/modules/agent/server/infrastructure/fileAgentStore.ts')
+const { makeMemoryHolds } = await import('./stubs/agentHolds.mjs')
 const {
   instructionSchema, saleDraftSchema, AgentConflictError, AgentForbiddenError, SaleNotCommittedError, SaleRejectedByPosError
 } = await import('../layers/modules/agent/server/application/contracts.ts')
@@ -74,12 +75,15 @@ async function setup(t, { drafts = [draftOf()], ...overrides } = {}) {
   const counts = { build: 0, execute: 0 }
   const sent = []
   const queue = [...drafts]
+  const holds = makeMemoryHolds(() => clock.now)
   const dependencies = {
     store: makeFileAgentStore(dir),
+    holds,
     buildDraft: async () => { counts.build++; return queue.length > 1 ? queue.shift() : queue[0] },
     validate: makeDraftValidator(catalog),
-    execute: async (sale, beforeCommit) => {
+    execute: async (sale, beforeCommit, operationId) => {
       await beforeCommit()
+      await holds.release(operationId) // the sale consumes the operation's reservation
       counts.execute++
       sent.push(sale)
       for (const item of sale.items) state.products.get(item.product_id).stock -= item.qty * item.factor

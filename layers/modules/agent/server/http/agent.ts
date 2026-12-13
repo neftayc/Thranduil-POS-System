@@ -9,7 +9,7 @@ import { makeSealer, makeSellerSessions, SellerRejectedError, type ActiveSeller,
 import { makeFileAgentStore } from '../infrastructure/fileAgentStore'
 import { makeDrizzleAgentStore } from '../infrastructure/drizzleAgentStore'
 import { makeDrizzleSellerSessionStore } from '../infrastructure/drizzleSellerSessionStore'
-import { reservedFromOperations } from '../application/reservations'
+import { makeStockHolds } from '../infrastructure/stockHolds'
 import { embeddingModelName, makeOpenAIEmbedder } from '../infrastructure/openaiEmbeddings'
 import { makeSupabaseAgentCatalog, searchAutoindexIntervalMs } from '../infrastructure/supabaseAgentCatalog'
 import { makeDomainSaleExecutor } from '../infrastructure/domainSaleExecutor'
@@ -138,13 +138,16 @@ export const getAgentHandler = (event: H3Event, seller: ActiveSeller) => {
   const catalog = { ...getCatalog(tenantId, key, embeddingModel, autoindex, dryRun), quote: makeAgentQuote(seller.user_id, tenant) }
   // Real state lives in the database (D18). Dry-run keeps its own records in local files, apart from the real ones.
   const store = dryRun ? makeFileAgentStore(join(String(config.posAgentStorageDir), 'dry-run')) : makeDrizzleAgentStore(tenant)
-  // Answers «¿cuántos quedan?» discounting units held by ventas por confirmar (same store as process 2).
-  const answer = makeCatalogAnswerer(catalog, { reservedStock: async () => reservedFromOperations(await store.listOperations(), Date.now()) })
+  // The business's shared reservations (orders and ventas por confirmar); dry-run reads them but holds nothing.
+  const holds = makeStockHolds(async () => ({ tenantId, userId: seller.user_id }), { dryRun })
+  // Answers «¿cuántos quedan?» discounting the reserved units (same rule process 2 applies to sell).
+  const answer = makeCatalogAnswerer(catalog, { reservedStock: () => holds.reserved(null) })
   const agent = makeSalesAgent({
     store,
+    holds,
     // Step 2: the sales selector (Agent 1, salesSelector.ts) builds a sale-consolidated/1; catalog questions are
     // answered as information (completed, kind catalog_answer), never as a sale. Step 3: the simplified registrar.
-    buildDraft: makeLlmSalesSelector({ apiKey: key, model: String(config.posAgentSelectorModel || ''), store, storeKey: dryRun ? 'dry-run' : 'real', answer }),
+    buildDraft: makeLlmSalesSelector({ apiKey: key, model: String(config.posAgentSelectorModel || ''), reserved: () => holds.reserved(null), storeKey: `${dryRun ? 'dry-run' : 'real'}:${tenantId}`, answer }),
     registrar: makeConsolidatedRegistrar(catalog),
     // Process 2 (deterministic).
     validate: makeDraftValidator(catalog),

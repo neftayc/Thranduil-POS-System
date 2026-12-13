@@ -51,6 +51,7 @@ for (const [name, text, consolidated, expected, check] of step3) {
   try {
     const agent = makeSalesAgent({
       store: makeFileAgentStore(dir), buildDraft: async () => consolidated,
+      holds: { reserved: async () => new Map(), hold: async (_id, reservations) => reservations, release: async () => {} },
       validate: makeDraftValidator(catalog), registrar: makeConsolidatedRegistrar(catalog),
       execute: async () => { sales++; throw new Error('create_sale NO debe llamarse') },
       stockLevels: catalog.stockLevels, dryRun: true

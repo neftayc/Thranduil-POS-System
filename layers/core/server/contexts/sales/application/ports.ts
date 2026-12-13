@@ -52,6 +52,8 @@ export interface SaleHeader {
 
 export interface SalesRepository {
   findByClientRequest(clientRequestId: string): Promise<SaleResult | null>
+  /** Product, unit and quantity (in that unit) of each line, to compare a retried request with the sale it replays. */
+  saleLines(saleId: string): Promise<readonly { productId: string; unitName: string; isBase: boolean; qty: Quantity }[]>
   activePaymentMethods(): Promise<ReadonlySet<string>>
   isActiveMember(userId: string): Promise<boolean>
   cashSessionsRequired(): Promise<boolean>

@@ -6,6 +6,7 @@ import { effectivePermissions } from '../../../../core/server/shared/domain/perm
 import { Quantity } from '../../../../core/server/shared/domain/quantity'
 import { unitOfWork, type UnitOfWork } from '../../../../core/server/shared/infrastructure/unitOfWork'
 import { SaleNotCommittedError, SaleRejectedByPosError, type SaleDraft } from '../application/contracts'
+import { closeOperationHolds } from './stockHolds'
 
 /** The same operation always maps to the same client request id, so a retry after a lost answer returns its sale. */
 export const operationRequestId = (operationId: string) => {
@@ -39,17 +40,21 @@ export const makeDomainSaleExecutor = ({ user, authorize, tenantId, uow = unitOf
     const can = effectivePermissions(user.role)
     await beforeCommit()
     try {
-      const sale = await uow.run({ tenantId: tenant, userId: user.id }, (tx) => registerSale(makeSalesPorts(tx, tenant), {
-        userId: user.id,
-        can: { adjust: can.has('sales.manual_discount'), onBehalf: can.has('sales.on_behalf'), approve: can.has('sales.approve') },
-        clientRequestId: operationId ? operationRequestId(operationId) : null,
-        customerId: draft.customer_id, soldBy: draft.sold_by ?? null, approvedBy: draft.approved_by ?? null, source: 'agent',
-        sourceId: null, paymentMethod: draft.payment_method,
-        lines: draft.items.map((i) => ({
-          productId: i.product_id, unitName: i.unit_name, qty: Quantity.of(String(i.qty)), priceUnit: String(i.price_unit),
-          reason: i.manual_reason ?? null
-        }))
-      }))
+      const sale = await uow.run({ tenantId: tenant, userId: user.id }, async (tx) => {
+        // The confirmed operation takes the stock it held: its reservation is consumed in the sale's transaction.
+        if (operationId) await closeOperationHolds(tx, operationId, 'consumed')
+        return registerSale(makeSalesPorts(tx, tenant), {
+          userId: user.id,
+          can: { adjust: can.has('sales.manual_discount'), onBehalf: can.has('sales.on_behalf'), approve: can.has('sales.approve') },
+          clientRequestId: operationId ? operationRequestId(operationId) : null,
+          customerId: draft.customer_id, soldBy: draft.sold_by ?? null, approvedBy: draft.approved_by ?? null, source: 'agent',
+          sourceId: null, paymentMethod: draft.payment_method,
+          lines: draft.items.map((i) => ({
+            productId: i.product_id, unitName: i.unit_name, qty: Quantity.of(String(i.qty)), priceUnit: String(i.price_unit),
+            reason: i.manual_reason ?? null
+          }))
+        })
+      })
       return { saleId: sale.id, total: draft.total }
     } catch (err) {
       if (!(err instanceof DomainError)) throw err

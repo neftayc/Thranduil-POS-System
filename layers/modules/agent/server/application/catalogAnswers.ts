@@ -15,7 +15,7 @@ const round = (value: number) => Number(value.toFixed(4))
 export const makeCatalogAnswerer = (catalog: AgentCatalog, options: { reservedStock?: () => Promise<Map<string, number>> } = {}) => {
   const match = makeProductMatcher(catalog)
   return async (input: Interpretation) => {
-    // Units held by ventas por confirmar are not available (same rule process 2 applies to sell).
+    // Reserved units (orders, ventas por confirmar) are not available (same rule process 2 applies to sell).
     let reserved = new Map<string, number>()
     let reservationsUnknown = false
     try { if (options.reservedStock) reserved = await options.reservedStock() } catch { reservationsUnknown = true }
@@ -47,8 +47,8 @@ export const makeCatalogAnswerer = (catalog: AgentCatalog, options: { reservedSt
         const held = reserved.get(product.id) || 0
         const available = stock === null ? null : round(stock - held)
         const stockText = available === null ? 'stock no disponible'
-          : held > 0 ? `${available > 0 ? `quedan ${available} ${product.unit} disponibles` : 'sin unidades disponibles'} (${stock} en stock, ${round(held)} reservadas en ventas por confirmar)`
-            : available > 0 ? `quedan ${available} ${product.unit}${reservationsUnknown ? ' en stock (sin descontar ventas por confirmar)' : ''}` : 'agotado'
+          : held > 0 ? `${available > 0 ? `quedan ${available} ${product.unit} disponibles` : 'sin unidades disponibles'} (${stock} en stock, ${round(held)} reservadas en pedidos o ventas por confirmar)`
+            : available > 0 ? `quedan ${available} ${product.unit}${reservationsUnknown ? ' en stock (sin descontar reservas)' : ''}` : 'agotado'
         parts.push(`${product.name}${product.brand ? ` (${product.brand})` : ''}: ${price ? `${money(price.price)} por ${price.unit_name}` : 'precio no disponible'}, ${stockText}`)
         found.push({ product_id: product.id, name: product.name, sku: product.sku, brand: product.brand, unit: product.unit, stock, reserved: round(held), available, price: price?.price ?? null, price_unit: price?.unit_name ?? null, exact: decision.best?.doc.id === product.id && decision.confidence === 'high' })
       }

@@ -6,6 +6,7 @@ export const insufficientCashReceived = () => new ValidationError('El efectivo r
 export const cashSessionRequired = (action = 'cobrar') => new ConflictError(`Abre la caja antes de ${action} en efectivo`, 'cash_session_required') // SV9
 export const cashSessionAlreadyOpen = () => new ConflictError('Ya tienes una caja abierta en esta ubicación', 'cash_session_open') // SV13
 export const returnExceedsSold = () => new ValidationError('La cantidad devuelta supera lo vendido pendiente') // SV11
+export const requestReused = () => new ConflictError('Esta venta ya se registró con otro contenido; actualiza la pantalla antes de cobrar de nuevo', 'request_reused') // SV14
 export const emptySale = () => new ValidationError('Agrega productos a la venta')
 export const sellerNotAllowed = () => new ForbiddenError('No puedes registrar ventas a nombre de otro vendedor') // SV7
 export const sellerInactive = () => new ValidationError('El vendedor no es un miembro activo del negocio') // SV7

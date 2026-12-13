@@ -7,6 +7,7 @@ import { makeDrizzleAgentStore } from '../infrastructure/drizzleAgentStore'
 import { makeFileAgentStore } from '../infrastructure/fileAgentStore'
 import { makeSupabaseAgentCatalog } from '../infrastructure/supabaseAgentCatalog'
 import { makeDomainSaleExecutor } from '../infrastructure/domainSaleExecutor'
+import { makeStockHolds } from '../infrastructure/stockHolds'
 import { makeAgentQuote } from '../infrastructure/agentQuote'
 import { memoizeByKey } from '../application/runtimeModes'
 import {
@@ -42,6 +43,7 @@ export const getReviewDesk = (event: H3Event, { id, role, accessToken }: Reviewe
     ttlHours: Number(config.posAgentReviewTtlHours || 48),
     desk: makeReviewDesk({
       store: dryRun ? makeFileAgentStore(join(dir, 'dry-run')) : makeDrizzleAgentStore(tenant),
+      holds: makeStockHolds(async () => ({ tenantId, userId: id }), { dryRun }),
       catalog: { ...catalogFor(tenantId), quote: makeAgentQuote(id, tenant) },
       dryRun,
       reviewTtlMs: Number(config.posAgentReviewTtlHours || 48) * 60 * 60 * 1000,

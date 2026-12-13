@@ -1,5 +1,5 @@
 import { Money } from '../../../shared/domain/money'
-import { parseBig, type Quantity } from '../../../shared/domain/quantity'
+import { parseBig, Quantity } from '../../../shared/domain/quantity'
 import { insufficientCashReceived, paymentsMismatch, returnExceedsSold } from './errors'
 
 export const CASH = 'efectivo'
@@ -40,3 +40,28 @@ export const refundAmount = (line: { total: Money; refunded: Money; sold: Quanti
   line.returned.plus(qty).equals(line.sold)
     ? line.total.minus(line.refunded)
     : Money.of(parseBig(line.total.toNumericString()).times(qty.toBig()).div(line.sold.toBig()).toString()).round()
+
+/**
+ * SV14: whether a request sells the same quantity of each product and unit as a registered sale, whatever the order or
+ * split of its lines. A requested line without unit is in the product's base unit.
+ */
+export const sameLines = (
+  sold: readonly { productId: string; unitName: string; isBase: boolean; qty: Quantity }[],
+  requested: readonly { productId: string; unitName?: string | null; qty: Quantity }[]
+): boolean => {
+  const unit = (name: string | null | undefined) => (name ?? '').trim().toLowerCase()
+  const baseUnit = new Map(sold.filter((l) => l.isBase).map((l) => [l.productId, unit(l.unitName)]))
+  const totals = (lines: readonly { productId: string; unit: string; qty: Quantity }[]) => {
+    const map = new Map<string, Quantity>()
+    for (const l of lines) {
+      const key = `${l.productId}|${l.unit}`
+      map.set(key, (map.get(key) ?? Quantity.zero()).plus(l.qty))
+    }
+    return map
+  }
+  const x = totals(sold.map((l) => ({ productId: l.productId, unit: unit(l.unitName), qty: l.qty })))
+  const y = totals(requested.map((l) => ({
+    productId: l.productId, unit: l.unitName?.trim() ? unit(l.unitName) : (baseUnit.get(l.productId) ?? ''), qty: l.qty
+  })))
+  return x.size === y.size && [...x].every(([id, qty]) => y.get(id)?.equals(qty) ?? false)
+}

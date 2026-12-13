@@ -141,6 +141,10 @@ export interface ReservationRepository {
   insert(reservation: ReservationWrite): Promise<string>
   /** Moves an active reservation to `status`; false if it was not active. */
   close(id: string, status: 'released' | 'consumed'): Promise<boolean>
+  /** Ids of the active reservations of a source (an order, an agent operation). */
+  activeOf(sourceType: ReservationSource, sourceId: string): Promise<string[]>
+  /** Live reservations per product at the location, without those of `except` (same rule as `reserved`). */
+  reservedByProduct(locationId: string, except: { sourceType: ReservationSource; sourceId: string } | null): Promise<Map<string, Quantity>>
 }
 
 export interface ReservationPorts extends InventoryPorts {

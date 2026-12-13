@@ -3,7 +3,7 @@ import { reservationUnavailable } from '../domain/errors'
 import { assertAvailable, assertStockItem } from '../domain/stock'
 import type { ReservationPorts, ReservationSource, ReservationSweepPorts } from './ports'
 
-// Persistent reservations (F5-T10): they replace the agent's in-memory ones in F6-T10.
+// Persistent reservations (F5-T10): orders and the agent's ventas por confirmar hold their stock here.
 
 export interface ReserveStockInput {
   productId: string
@@ -32,6 +32,17 @@ const close = (status: 'released' | 'consumed') => async (ports: ReservationPort
 export const releaseReservation = close('released')
 /** The sale consumes its own reservation (F6). */
 export const consumeReservation = close('consumed')
+
+/** Closes every active reservation of a source: an order paid or cancelled, an agent operation confirmed or dropped. */
+export const closeReservationsOf = async (
+  ports: ReservationPorts, sourceType: ReservationSource, sourceId: string, status: 'released' | 'consumed'
+) => {
+  for (const id of await ports.reservations.activeOf(sourceType, sourceId)) await close(status)(ports, id)
+}
+
+/** Live reservations per product at the main location, without those of `except` (the source being replaced). */
+export const reservedByProduct = async (ports: ReservationPorts, except: { sourceType: ReservationSource; sourceId: string } | null = null) =>
+  ports.reservations.reservedByProduct(await ports.repo.defaultLocation(), except)
 
 /** Called by the minute sweep: marks the due reservations expired and publishes `ReservationExpired`. */
 export const expireReservations = async (ports: ReservationSweepPorts) => {

@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
 import { quantityFitsUnit } from './grounding'
-import { reservedFromOperations } from './reservations'
 import { PRICE_TOLERANCE, type ValidationCatalog } from './validateDraft'
 import {
   AgentBusyError, SaleNotCommittedError, SaleRejectedByPosError,
@@ -118,6 +117,7 @@ export class ReviewPendingError extends Error {}
 
 export type ReviewDeskDependencies = {
   store: SalesAgentDependencies['store']
+  holds: SalesAgentDependencies['holds']
   catalog: ValidationCatalog
   /** Same executor the agent uses (create_sale), bound to the REVIEWER's token. Not called in dry-run. */
   execute?: SalesAgentDependencies['execute']
@@ -279,7 +279,7 @@ export const makeReviewDesk = (deps: ReviewDeskDependencies) => {
     }
 
     // Stock net of OTHER live reservations (this operation's own reservation is being converted).
-    const reserved = reservedFromOperations(await store.listOperations(), now(), op.id)
+    const reserved = await deps.holds.reserved(op.id)
     const needed = new Map<string, number>()
     for (const item of checked) if (item) needed.set(item.product_id, (needed.get(item.product_id) || 0) + item.qty * item.factor)
     for (const [id, qty] of needed) {
@@ -363,6 +363,7 @@ export const makeReviewDesk = (deps: ReviewDeskDependencies) => {
 
     if (deps.dryRun) {
       // Validation only: create_sale is never called; the simulated reservation is released.
+      await deps.holds.release(op.id)
       op.state = 'simulated'
       op.draft = sale
       delete op.reservations
@@ -424,6 +425,7 @@ export const makeReviewDesk = (deps: ReviewDeskDependencies) => {
     const previous = guard(op, input.version, 'annul')
     if (previous) return previous
     const note = String(input.note || '').trim().slice(0, 500) || undefined
+    await deps.holds.release(op.id)
     op.state = 'cancelled'
     delete op.reservations
     op.review = { decision: 'annulled', reviewer_id: reviewer.id, reviewer_role: reviewer.role, at: new Date(now()).toISOString(), ...(note ? { note } : {}) }

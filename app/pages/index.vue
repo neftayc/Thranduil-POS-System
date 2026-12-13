@@ -17,7 +17,7 @@ const stats = reactive({
   cogsTotal: 0 as number | null,
   grossProfit: 0 as number | null,
   netBalance: 0 as number | null,
-  marginPct: 0,
+  marginPct: 0 as number | null,
   avgTicket: 0
 })
 /** Money, or a dash when the role cannot see costs. */
@@ -39,10 +39,14 @@ const balanceStatus = computed(() => {
 })
 
 const marginStatus = computed(() => {
+  if (stats.marginPct === null) return { label: 'Sin acceso a costos', tone: 'text-slate-400' }
   if (stats.marginPct >= 35) return { label: 'Margen saludable', tone: 'text-emerald-500' }
   if (stats.marginPct >= 20) return { label: 'Margen moderado', tone: 'text-amber-500' }
   return { label: 'Margen bajo', tone: 'text-rose-500' }
 })
+
+/** Margin clamped to 0–100 for the card, or null when the role cannot see costs. */
+const marginBar = computed(() => (stats.marginPct === null ? null : Math.max(0, Math.min(100, stats.marginPct))))
 
 const loadStats = async () => {
   loading.value = true
@@ -65,7 +69,7 @@ const loadStats = async () => {
     stats.cogsTotal = num(data.costOfSales)
     stats.grossProfit = stats.cogsTotal === null ? null : stats.salesTotal - stats.cogsTotal
     stats.netBalance = stats.purchasesTotal === null ? null : stats.salesTotal - stats.purchasesTotal
-    stats.marginPct = stats.grossProfit !== null && stats.salesTotal > 0 ? (stats.grossProfit / stats.salesTotal) * 100 : 0
+    stats.marginPct = stats.grossProfit === null ? null : stats.salesTotal > 0 ? (stats.grossProfit / stats.salesTotal) * 100 : 0
     stats.avgTicket = stats.salesCount > 0 ? stats.salesTotal / stats.salesCount : 0
   } catch (err: any) {
     errorMessage.value = err?.message || 'No se pudo cargar el dashboard.'
@@ -129,11 +133,11 @@ onMounted(() => {
             <UIcon name="i-lucide-plus" class="h-6 w-6 text-white" />
           </div>
           <p class="mb-1 text-xs font-bold uppercase tracking-wider text-indigo-100">Objetivo mensual</p>
-          <h3 class="text-3xl font-bold tracking-tight">{{ loading ? '...' : `${Math.max(0, Math.min(100, stats.marginPct)).toFixed(1)}%` }}</h3>
+          <h3 class="text-3xl font-bold tracking-tight">{{ loading ? '...' : marginBar === null ? '—' : `${marginBar.toFixed(1)}%` }}</h3>
           <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/20">
             <div
               class="h-full rounded-full bg-white"
-              :style="{ width: `${Math.max(0, Math.min(100, stats.marginPct))}%` }"
+              :style="{ width: `${marginBar ?? 0}%` }"
             />
           </div>
         </div>

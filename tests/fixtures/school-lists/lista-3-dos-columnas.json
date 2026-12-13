@@ -1,0 +1,40 @@
+{
+  "title": "I.E.P. Los Andes — 5.° de primaria — Lista escolar",
+  "style": "columns",
+  "sections": [
+    {
+      "heading": "Útiles personales",
+      "lines": [
+        "1 caja de colores x 24 Faber-Castell",
+        "1 estuche de plumones gruesos x 12",
+        "2 resaltadores amarillos",
+        "1 corrector líquido",
+        "1 compás escolar"
+      ]
+    },
+    {
+      "heading": "Material para el aula (entregar a la tutora)",
+      "lines": [
+        "1 paquete de papel bond A4 x 500",
+        "1 paquete de papel bond A3 x 100",
+        "3 cartulinas blancas",
+        "2 cintas adhesivas transparentes (Scotch)",
+        "5 fólderes manila A4",
+        "1 engrapador"
+      ]
+    }
+  ],
+  "expected": [
+    { "description": "caja de colores x24", "quantity": 1, "keyword": "colores", "sku": "SEED-009" },
+    { "description": "plumones gruesos x12", "quantity": 1, "keyword": "plumon", "sku": "SEED-010" },
+    { "description": "resaltador amarillo", "quantity": 2, "keyword": "resaltador", "sku": "SEED-014" },
+    { "description": "corrector líquido", "quantity": 1, "keyword": "corrector", "sku": "SEED-015" },
+    { "description": "compás escolar", "quantity": 1, "keyword": "compas", "sku": "SEED-025" },
+    { "description": "papel bond A4 x500", "quantity": 1, "keyword": "500", "sku": "SEED-016" },
+    { "description": "papel bond A3 x100", "quantity": 1, "keyword": "a3", "sku": "SEED-017" },
+    { "description": "cartulina blanca", "quantity": 3, "keyword": "cartulina", "sku": "SEED-018" },
+    { "description": "cinta adhesiva transparente", "quantity": 2, "keyword": "cinta", "sku": "SEED-028" },
+    { "description": "fólder manila A4", "quantity": 5, "keyword": "manila", "sku": "SEED-029" },
+    { "description": "engrapador", "quantity": 1, "keyword": "engrap", "sku": "SEED-030" }
+  ]
+}

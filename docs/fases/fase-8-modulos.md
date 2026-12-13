@@ -321,7 +321,26 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
   5. El paso de la lista al carrito del POS (hoy por `localStorage`, `utiles.vue:1195-1220`) usa `useCartStore` cuando exista (F9-T2).
 - **Terminado cuando:** la lectura por foto reconoce una lista de prueba con al menos la misma tasa de acierto que la versión anterior (medida sobre un conjunto de fotos de referencia); `aiLogic.ts` ya no existe.
 
-- **Bloqueada (2026-12-11):** necesita la API de OpenAI para comparar la lectura por foto con la versión anterior antes de borrar `aiLogic.ts`, y la cuenta no tiene saldo (igual que F8-T6). Mover las páginas queda para la Fase 9, como el resto del frontend.
+- **Avance (2026-12-13):** hecho (pasos 2, 3 y 5; las páginas siguen en `app/`, como el resto de la Fase 9).
+  - **Conjunto de referencia:** cuatro fotos sintéticas en `tests/fixtures/school-lists/`, aprobadas por el dueño. Cada una tiene un JSON con lo que debe leerse y salen de `scripts/render-school-lists.mjs`. Son 37 útiles: impresa con cifras, cantidades en palabras («una docena», abreviatura «Cd.»), dos columnas y letra a mano con tres útiles que no están en el catálogo.
+  - **Medición:** `node scripts/eval/school-list-photos.mjs` llama a las dos rutas como lo hace la página. Un útil leído tiene descripción y cantidad correctas; uno emparejado, además, tiene el producto esperado, o ninguno si no está en el catálogo. Para medir la versión anterior en local se calcularon los vectores de `products.embedding` igual que `embed-catalog.mjs`.
+
+    | Lista | Anterior: leídos / emparejados (2 corridas) | Nueva: leídos / emparejados (3 corridas) |
+    |---|---|---|
+    | 1 impresa (9) | 7/9 · 6–7/9 | 9/9 · 9/9 |
+    | 2 en palabras (9) | 7–8/9 · 7–8/9 | 9/9 · 9/9 |
+    | 3 dos columnas (11) | 10/11 · 10/11 | 10–11/11 · 10–11/11 |
+    | 4 a mano (8) | 6/8 · 2–3/8 | 7/8 · 7/8 |
+    | **Total (37)** | **30–31 · 26–27** | **35–36 · 35–36** |
+
+    La versión anterior ofrecía productos equivocados para lo que no hay en el catálogo (calculadora → compás). La nueva devuelve «sin producto». El fallo que queda es de lectura: «media docena» en letra a mano.
+  - **Nueva lectura:**
+    - **Puerto `ProveedorIA`:** `AiProvider` en `shared/domain/aiProvider.ts`. El adaptador OpenAI está en `shared/infrastructure/openaiProvider.ts`. El modelo sale de `AI_MODEL` (`runtimeConfig.aiModel`, por defecto `gpt-4o-mini`) y los vectores usan el modelo del índice (`POS_AGENT_EMBEDDING_MODEL`).
+    - **Puerto `BuscadorProductos`:** `ProductSearch` en el contexto `catalog` (`makeHybridProductSearch`). Usa `search_products_hybrid` en el negocio de la transacción y toma el precio y el stock de `product_catalog_lite`.
+    - **Vertical:** `layers/verticals/papeleria/server/application/schoolListReading.ts` y las rutas `api/utiles/{analyze-image,match}.post.ts`. Las URL son las mismas y ahora usan `defineApiHandler` con `products.view`. `/api/utiles` pasa al manifiesto de la vertical.
+    - **Prompts:** no tienen reglas de idioma. La IA lee la foto y elige entre los candidatos de cada línea. El código verifica la forma, las cantidades enteras de 1 o más y que la elección sea un candidato de esa misma línea (test `tests/unit/papeleria/schoolListReading.test.ts`).
+  - **Borrado:** `server/utils/aiLogic.ts`, `server/utils/openai.ts` (solo lo usaba `aiLogic`), `scripts/embed-catalog.mjs` y las rutas de `server/api/utiles/`. La migración `20261213195829_drop_legacy_photo_reading` (con rollback) borra `match_products`, `image_cache`, `match_cache`, `products.embedding` y `products_embedding_idx`. Antes se revisó que ningún código, script, test ni vista los usara.
+  - **Paso al POS:** sigue por el borrador de `localStorage` (`DRAFT_STORAGE_KEY`), porque todavía no hay `useCartStore` (F9-T2 dejó `useSaleCart` local a la página).
 
 ### F8-T12 — Plantillas de giro
 - **Objetivo:** que crear un negocio deje todo listo según su giro (§8.5).
@@ -408,6 +427,7 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
 
 | Fecha | Cambio |
 |---|---|
+| 2026-12-13 | F8-T11 hecha: la lectura de listas por foto usa los puertos compartidos de IA y de búsqueda y supera a la anterior en el conjunto de referencia (35–36 de 37 frente a 26–27); se borraron `aiLogic.ts` y lo que solo usaba. |
 | 2026-12-11 | Requisito de las ramas del agente cumplido: tres ya estaban fusionadas y se borraron (la copia remota de `supervisor-integracion` apuntaba a un commit que ya está en `main`); dos no existen. |
 | 2026-12-11 | Heredado del cierre de F7: (1) el catálogo del agente (`supabaseAgentCatalog.ts`) lee productos, clientes y métodos de pago de todos los negocios con el cliente admin y debe pasar a uno por negocio; (2) las rutas con cliente de usuario (productos, clientes, proveedores, cotizaciones, combos, útiles) deben pasar a Drizzle para poder retirar los privilegios de `authenticated`. Detalle en el [anexo de F7](anexos/fase-7-acceso-directo.md). |
 | 2026-11-18 | Se alinearon la composición de módulos, las dependencias de búsqueda e IA y el alcance de kits y cotizaciones con D50, D54, D63 y D67. |

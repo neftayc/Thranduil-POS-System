@@ -532,32 +532,6 @@ export const customers = pgTable("customers", {
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 ]);
 
-export const matchCache = pgTable("match_cache", {
-	hash: text().notNull(),
-	responseJson: jsonb("response_json").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
-	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
-}, (table) => [
-	index("match_cache_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
-	foreignKey({
-			columns: [table.tenantId],
-			foreignColumns: [tenants.id],
-			name: "match_cache_tenant_fk"
-		}),
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("match_cache_auth", { as: "permissive", for: "all", to: ["authenticated"] }),
-	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-]);
-
-export const imageCache = pgTable("image_cache", {
-	hash: text().notNull(),
-	responseJson: jsonb("response_json").notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).default(sql`timezone('utc'::text, now())`).notNull(),
-}, (table) => [
-	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
-	pgPolicy("image_cache_auth", { as: "permissive", for: "all", to: ["authenticated"] }),
-]);
-
 export const inventoryBalances = pgTable("inventory_balances", {
 	productId: uuid("product_id").notNull(),
 	stockOnHand: numeric("stock_on_hand", { precision: 12, scale:  3 }).default('0').notNull(),
@@ -1881,7 +1855,6 @@ export const products = pgTable("products", {
 	taxCode: text("tax_code"),
 	taxable: boolean().default(true).notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	embedding: vector({ dimensions: 1536 }),
 	categoryId: uuid("category_id"),
 	tenantId: uuid("tenant_id").default(sql`tenant_for_insert()`).notNull(),
 	itemKind: text("item_kind").default('stock_item').notNull(),
@@ -1889,7 +1862,6 @@ export const products = pgTable("products", {
 	taxCategory: text("tax_category").default('taxed').notNull(),
 }, (table) => [
 	index("idx_products_category_id").using("btree", table.categoryId.asc().nullsLast().op("uuid_ops")),
-	index("products_embedding_idx").using("ivfflat", table.embedding.asc().nullsLast().op("vector_cosine_ops")).with({lists: "50"}),
 	index("products_name_trgm_idx").using("gin", table.name.asc().nullsLast().op("gin_trgm_ops")),
 	index("products_tenant_idx").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({

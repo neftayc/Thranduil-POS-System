@@ -1,0 +1,31 @@
+{
+  "title": "Colegio Santa Rosa — 1.° de primaria — Materiales",
+  "style": "printed",
+  "sections": [
+    {
+      "heading": "Lista de materiales",
+      "lines": [
+        "Dos cuadernos A5 rayados de 80 hojas marca Loro",
+        "Un block de dibujo A4 Artesco",
+        "Una docena de lápices HB",
+        "Tres lapiceros azules Pilot",
+        "Un lapicero rojo",
+        "Cinco pliegos de papel crepé",
+        "Diez pliegos de papel lustre",
+        "Un frasco de goma líquida de 250 ml",
+        "1 Cd. espiral universitario"
+      ]
+    }
+  ],
+  "expected": [
+    { "description": "cuaderno A5 rayado 80 hojas", "quantity": 2, "keyword": "a5", "sku": "SEED-003" },
+    { "description": "block de dibujo A4", "quantity": 1, "keyword": "block", "sku": "SEED-005" },
+    { "description": "lápiz HB", "quantity": 12, "keyword": "hb", "sku": "SEED-007" },
+    { "description": "lapicero azul", "quantity": 3, "keyword": "azul", "sku": "SEED-011" },
+    { "description": "lapicero rojo", "quantity": 1, "keyword": "rojo", "sku": "SEED-013" },
+    { "description": "papel crepé", "quantity": 5, "keyword": "crep", "sku": "SEED-019" },
+    { "description": "papel lustre", "quantity": 10, "keyword": "lustre", "sku": "SEED-020" },
+    { "description": "goma líquida 250 ml", "quantity": 1, "keyword": "liquida", "sku": "SEED-027" },
+    { "description": "cuaderno espiral universitario", "quantity": 1, "keyword": "espiral", "sku": "SEED-004" }
+  ]
+}

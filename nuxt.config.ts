@@ -40,6 +40,8 @@ export default defineNuxtConfig({
     // Model of the step-2 sales selector; gpt-5.4 won the benchmark (0 wrong «alta»).
     posAgentSelectorModel: process.env.POS_AGENT_SELECTOR_MODEL || 'gpt-5.4',
     posAgentEmbeddingModel: process.env.POS_AGENT_EMBEDDING_MODEL || 'text-embedding-3-small',
+    // Model of the shared AI provider (reading school lists from a photo, F8-T11).
+    aiModel: process.env.AI_MODEL || 'gpt-4o-mini',
     // Validation-only mode for tests with real reads: never calls create_sale. Off by default.
     posAgentDryRun: ['1', 'true'].includes(String(process.env.POS_AGENT_DRY_RUN || '').trim().toLowerCase()),
     // Background vector indexing during searches WRITES to the database. Off unless explicitly enabled.

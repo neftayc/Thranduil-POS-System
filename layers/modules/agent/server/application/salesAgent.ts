@@ -101,15 +101,8 @@ export const makeSalesAgent = (deps: SalesAgentDependencies) => async (request: 
     }
   }
 
-  /** Base units held by live (not expired) pending sales, excluding `excludeId`. */
-  const reservedTotals = async (excludeId: string | null) => {
-    const totals = new Map<string, number>()
-    for (const op of await deps.store.listOperations()) {
-      if (op.id === excludeId || op.state !== 'review' || op.expires_at <= now()) continue
-      for (const r of op.reservations || []) totals.set(r.product_id, (totals.get(r.product_id) || 0) + r.qty)
-    }
-    return totals
-  }
+  /** Base units held by live reservations (orders and other pending sales), excluding `excludeId`'s. */
+  const reservedTotals = (excludeId: string | null) => deps.holds.reserved(excludeId)
 
   const alertsFor = async (productIds: string[], own: Reservation[] = [], excludeId: string | null = null): Promise<StockAlert[]> => {
     if (!deps.stockLevels || !productIds.length) return []
@@ -147,16 +140,19 @@ export const makeSalesAgent = (deps: SalesAgentDependencies) => async (request: 
       await deps.store.saveRequest(request.request_id, { fingerprint, operation_id: id, seller_id: seller.id, response })
       return response
     }
-    const cancel = (message: string) => {
+    const cancel = async (message: string) => {
+      await deps.holds.release(op.id)
       op.state = 'cancelled'
       delete op.reservations
       return finish({ status: 'rejected', operation_id: id, message })
     }
-    const review = async (reasons: ReviewReason[], items: DraftItem[], reservations: Reservation[], extra: DecisionNotes = NO_NOTES) => {
+    const review = async (reasons: ReviewReason[], items: DraftItem[], wanted: Reservation[], extra: DecisionNotes = NO_NOTES) => {
       op.state = 'review'
       op.reasons = reasons
-      op.reservations = reservations
       op.expires_at = now() + reviewTtl
+      // Held in the shared reservations (replacing this operation's previous ones): what a POS sale cannot take.
+      const reservations = await deps.holds.hold(op.id, wanted, op.expires_at)
+      op.reservations = reservations
       op.price_review = priceReviewFor(items, extra, null, seller.id, now())
       if (!op.price_review) delete op.price_review
       const alerts = await alertsFor(items.map(i => i.product_id), reservations, op.id)
@@ -301,6 +297,7 @@ export const makeSalesAgent = (deps: SalesAgentDependencies) => async (request: 
       delete op.price_review
       if (deps.dryRun) {
         // Validation only: create_sale is never called. Alerts are computed as if the sale had happened.
+        await deps.holds.release(op.id)
         op.state = 'simulated'
         const alerts = await alertsFor(op.draft.items.map(i => i.product_id), holdAll(op.draft.items), op.id)
         return finish({

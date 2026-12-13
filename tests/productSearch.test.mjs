@@ -145,12 +145,12 @@ test('corrección stock: «¿cuántos quedan?» descuenta las unidades reservada
   const base = catalogFrom(snapshot)
   const five = { ...base, getProducts: async ids => (await base.getProducts(ids)).map(p => ({ ...p, stock: p.id === markin.id ? 5 : p.stock })) }
   const held = await makeCatalogAnswerer(five, { reservedStock: async () => new Map([[markin.id, 3]]) })(ask)
-  assert.match(held.message, /Cuaderno Markin # 100 h \(Layconsa\): S\/ 4\.50 por unidad, quedan 2 unidad disponibles \(5 en stock, 3 reservadas en ventas por confirmar\)/)
+  assert.match(held.message, /Cuaderno Markin # 100 h \(Layconsa\): S\/ 4\.50 por unidad, quedan 2 unidad disponibles \(5 en stock, 3 reservadas en pedidos o ventas por confirmar\)/)
   const row = held.result.answers[0].products.find(p => p.product_id === markin.id)
   assert.deepEqual([row.stock, row.reserved, row.available], [5, 3, 2])
   const all = await makeCatalogAnswerer(five, { reservedStock: async () => new Map([[markin.id, 5]]) })(ask)
   assert.match(all.message, /sin unidades disponibles \(5 en stock, 5 reservadas/)
   // If the reservations cannot be read, it says the number does not discount them (never overstates silently).
   const unknown = await makeCatalogAnswerer(five, { reservedStock: async () => { throw new Error('store') } })(ask)
-  assert.match(unknown.message, /quedan 5 unidad en stock \(sin descontar ventas por confirmar\)/)
+  assert.match(unknown.message, /quedan 5 unidad en stock \(sin descontar reservas\)/)
 })

@@ -9,6 +9,7 @@ import {
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { SaleRejectedByPosError } from '../../../layers/modules/agent/server/application/contracts'
 import { makeDomainSaleExecutor } from '../../../layers/modules/agent/server/infrastructure/domainSaleExecutor'
+import { makeStockHolds } from '../../../layers/modules/agent/server/infrastructure/stockHolds'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
 import { createDb } from '../../../layers/core/server/shared/infrastructure/db/client'
 import { createUnitOfWork } from '../../../layers/core/server/shared/infrastructure/unitOfWork'
@@ -245,5 +246,36 @@ describe.skipIf(!url)('registerSale', () => {
     const [s] = await admin`select source, series, total::text from public.sales where id = ${first.saleId}`
     expect([{ ...s }, await onHand(id)]).toEqual([{ source: 'agent', series: 'T001', total: '10.00' }, '18.000'])
     await expect(execute({ ...draft, payment_method: 'bitcoin' }, async () => {}, crypto.randomUUID())).rejects.toBeInstanceOf(SaleRejectedByPosError)
+  })
+
+  it('F6-T10: a venta por confirmar holds its stock against the POS; confirming sells it, cancelling releases it', async () => {
+    const id = await product()
+    const holds = makeStockHolds(async () => ({ tenantId: A, userId: OWNER }), { uow })
+    const execute = makeDomainSaleExecutor({ user: { id: OWNER, role: 'owner' }, authorize: async () => null, tenantId: async () => A, uow, log: () => {} })
+    const statuses = async (op: string) =>
+      (await admin`select status from public.stock_reservations where source_type = 'agent_operation' and source_id = ${op} order by status`).map((r) => r.status)
+    const expiresAt = Date.now() + 3_600_000
+
+    // Held twice (a retry or a correction): one active reservation.
+    const op = crypto.randomUUID()
+    await holds.hold(op, [{ product_id: id, qty: 15 }], expiresAt)
+    expect(await holds.hold(op, [{ product_id: id, qty: 15 }], expiresAt)).toEqual([{ product_id: id, qty: 15 }])
+    expect(await statuses(op)).toEqual(['active', 'released'])
+    expect([(await holds.reserved(null)).get(id), (await holds.reserved(op)).get(id)]).toEqual([15, undefined])
+    await expect(sell({ lines: [line(id, '6')] })).rejects.toThrow('Stock insuficiente para Venta')
+
+    // Confirmed: the sale consumes the operation's reservation in its own transaction.
+    await execute({ customer_id: null, payment_method: 'yape', currency: 'PEN', total: 75, items: [
+      { product_id: id, name: 'Venta', qty: 15, unit_name: 'unidad', price_unit: 5, factor: 1, total: 75 }
+    ] }, async () => {}, op)
+    expect([await onHand(id), await statuses(op)]).toEqual(['5.000', ['consumed', 'released']])
+
+    // Cancelled: the units go back to the POS.
+    const other = crypto.randomUUID()
+    await holds.hold(other, [{ product_id: id, qty: 5 }], expiresAt)
+    await expect(sell({ lines: [line(id, '5')] })).rejects.toThrow('Stock insuficiente para Venta')
+    await holds.release(other)
+    await sell({ lines: [line(id, '5')] })
+    expect([await onHand(id), await statuses(other)]).toEqual(['0.000', ['released']])
   })
 })

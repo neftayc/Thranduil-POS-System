@@ -203,8 +203,20 @@ export class AgentBusyError extends Error {}
 export class AgentConflictError extends Error {}
 export class AgentForbiddenError extends Error {}
 export type AgentSeller = { id: string; role?: string | null }
+/**
+ * Stock held by ventas por confirmar, in the business's shared reservations (F6-T10): a POS sale cannot take it.
+ * Confirming the operation consumes its reservation in the same transaction as the sale (the executor).
+ */
+export interface StockHolds {
+  /** Base units held by every live reservation (orders, other operations), per product, without this operation's. */
+  reserved(exceptOperationId: string | null): Promise<Map<string, number>>
+  /** Replaces the operation's reservation with `reservations` until `expiresAt`; returns what could be held. */
+  hold(operationId: string, reservations: Reservation[], expiresAt: number): Promise<Reservation[]>
+  release(operationId: string): Promise<void>
+}
 export interface SalesAgentDependencies {
   store: AgentStore
+  holds: StockHolds
   /**
    * AGENT 1 (AI): turns the conversation into a draft with product IDs (sale-draft/1 or SaleProposal),
    * or into a CatalogAnswer for questions such as «¿tenemos cuadernos Marking?».
@@ -222,7 +234,7 @@ export interface SalesAgentDependencies {
   now?(): number
   /**
    * Validation-only mode (POS_AGENT_DRY_RUN=1): real reads and the real decision, but execute() is
-   * NEVER called. Use it with a separate store: its reservations are simulated.
+   * NEVER called. Use it with a separate store; its `holds` read the real reservations and hold nothing.
    */
   dryRun?: boolean
 }

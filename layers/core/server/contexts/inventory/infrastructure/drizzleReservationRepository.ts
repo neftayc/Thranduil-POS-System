@@ -9,10 +9,10 @@ const tenant = sql`public.current_tenant()`
 const user = sql`nullif(current_setting('app.user_id', true), '')::uuid`
 const r = stockReservations
 const live = and(eq(r.tenantId, tenant), eq(r.status, 'active'))
+const counts = sql`status = 'active' and (expires_at is null or expires_at > now())`
 const reservedSql = (productId: string, locationId: string) => sql`(
   select coalesce(sum(qty_base), 0) from public.stock_reservations
-  where tenant_id = ${tenant} and product_id = ${productId} and location_id = ${locationId}
-    and status = 'active' and (expires_at is null or expires_at > now()))`
+  where tenant_id = ${tenant} and product_id = ${productId} and location_id = ${locationId} and ${counts})`
 
 export const makeDrizzleReservationRepository = (tx: Tx): ReservationRepository => ({
   async reserved(productId, locationId) {
@@ -39,5 +39,19 @@ export const makeDrizzleReservationRepository = (tx: Tx): ReservationRepository 
   async close(id, status) {
     const rows = await tx.update(r).set({ status, updatedAt: sql`now()` }).where(and(live, eq(r.id, id))).returning({ id: r.id })
     return rows.length > 0
+  },
+
+  async activeOf(sourceType, sourceId) {
+    const rows = await tx.select({ id: r.id }).from(r).where(and(live, eq(r.sourceType, sourceType), eq(r.sourceId, sourceId)))
+    return rows.map((row) => row.id)
+  },
+
+  async reservedByProduct(locationId, except) {
+    const rows = await tx.execute<{ product_id: string; qty: string }>(sql`
+      select product_id, sum(qty_base)::text as qty from public.stock_reservations
+      where tenant_id = ${tenant} and location_id = ${locationId} and ${counts}
+        ${except ? sql`and not (source_type = ${except.sourceType} and source_id = ${except.sourceId})` : sql``}
+      group by product_id`)
+    return new Map(rows.map((row) => [row.product_id, Quantity.of(row.qty)]))
   }
 })

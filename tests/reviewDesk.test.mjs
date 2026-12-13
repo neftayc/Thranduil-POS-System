@@ -10,7 +10,7 @@ const { makeSalesAgent } = await import('../layers/modules/agent/server/applicat
 const { makeConsolidatedRegistrar } = await import('../layers/modules/agent/server/application/registrar.ts')
 const { makeDraftValidator } = await import('../layers/modules/agent/server/application/validateDraft.ts')
 const { makeFileAgentStore } = await import('../layers/modules/agent/server/infrastructure/fileAgentStore.ts')
-const { reservedFromOperations } = await import('../layers/modules/agent/server/application/reservations.ts')
+const { makeMemoryHolds } = await import('./stubs/agentHolds.mjs')
 const {
   makeReviewDesk, ReviewConflictError, ReviewInvalidError, ReviewPendingError, ReviewNotFoundError
 } = await import('../layers/modules/agent/server/application/reviewDesk.ts')
@@ -57,19 +57,26 @@ const setup = async ({ dryRun = false, execute } = {}) => {
   const now = () => clock
   const calls = { agent: 0, desk: [] }
   let next = null
+  const holds = makeMemoryHolds(now)
   const agent = makeSalesAgent({
-    store, now, dryRun, reviewTtlMs: 48 * 3600_000,
+    store, holds, now, dryRun, reviewTtlMs: 48 * 3600_000,
     buildDraft: async () => next,
     registrar: makeConsolidatedRegistrar(catalog),
     validate: makeDraftValidator(catalog),
     execute: async () => { calls.agent++; throw new Error('el agente no debe registrar en estos tests') }
   })
-  const deskExecute = execute || (async (draft, beforeCommit) => {
+  const register = execute || (async (draft, beforeCommit) => {
     await beforeCommit()
     calls.desk.push(draft)
     return { saleId: `sale-${calls.desk.length}`, total: draft.total }
   })
-  const desk = makeReviewDesk({ store, catalog, dryRun, reviewTtlMs: 48 * 3600_000, now, execute: deskExecute })
+  // Like the real executor: the registered sale consumes the operation's reservation.
+  const deskExecute = async (draft, beforeCommit, operationId) => {
+    const result = await register(draft, beforeCommit, operationId)
+    await holds.release(operationId)
+    return result
+  }
+  const desk = makeReviewDesk({ store, holds, catalog, dryRun, reviewTtlMs: 48 * 3600_000, now, execute: deskExecute })
   const dictate = async (text, sale) => {
     next = sale
     return agent({ protocol: 'yachay-agent/1', type: 'instruction', request_id: randomUUID(), input: { text } }, SELLER)
@@ -81,7 +88,7 @@ const setup = async ({ dryRun = false, execute } = {}) => {
   return {
     dir, store, state, catalog, desk, calls, dictate, followUp,
     tick: ms => { clock += ms },
-    reserved: async () => reservedFromOperations(await store.listOperations(), now()),
+    reserved: () => holds.reserved(null),
     cleanup: () => rm(dir, { recursive: true, force: true })
   }
 }

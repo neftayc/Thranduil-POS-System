@@ -42,7 +42,7 @@ export const readSelectorRows = async (db: SupabaseClient): Promise<Rows> => {
   return { products, conversions, presentationPrices, tiers, payments }
 }
 
-/** Builds the compact selector catalog. `reserved` = base units held by live ventas por confirmar. */
+/** Builds the compact selector catalog. `reserved` = base units held by live reservations (orders, ventas por confirmar). */
 export const buildSelectorCatalog = (rows: Rows, reserved: Map<string, number> = new Map()): SelectorCatalog => {
   const num = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0
   const presentationPrice = new Map<string, number>()

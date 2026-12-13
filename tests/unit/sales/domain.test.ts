@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { assertReturnable, closeCash, refundAmount, settlePayments } from '../../../layers/core/server/contexts/sales'
+import { assertReturnable, closeCash, refundAmount, sameLines, settlePayments } from '../../../layers/core/server/contexts/sales'
 import { Money } from '../../../layers/core/server/shared/domain/money'
 import { Quantity } from '../../../layers/core/server/shared/domain/quantity'
 
@@ -38,5 +38,25 @@ describe('sales domain', () => {
     const second = refundAmount({ ...line, refunded: first, returned: q('1') }, q('1'))
     const last = refundAmount({ ...line, refunded: first.plus(second), returned: q('2') }, q('1'))
     expect([first, second, last].map(String)).toEqual(['3.33', '3.33', '3.34'])
+  })
+})
+
+describe('sameLines (SV14)', () => {
+  const q = (v: string) => Quantity.of(v)
+  const sold = [
+    { productId: 'p1', unitName: 'unidad', isBase: true, qty: q('3') },
+    { productId: 'p2', unitName: 'docena', isBase: false, qty: q('2') }
+  ]
+
+  it('the same request in any order, split or with the base unit omitted is the same sale', () => {
+    expect(sameLines(sold, [
+      { productId: 'p2', unitName: 'Docena', qty: q('1') }, { productId: 'p1', qty: q('3') }, { productId: 'p2', unitName: 'docena', qty: q('1') }
+    ])).toBe(true)
+  })
+
+  it('another quantity, product or unit is a different sale', () => {
+    expect(sameLines(sold, [{ productId: 'p1', qty: q('3') }, { productId: 'p2', unitName: 'docena', qty: q('3') }])).toBe(false)
+    expect(sameLines(sold, [{ productId: 'p1', qty: q('3') }])).toBe(false)
+    expect(sameLines(sold, [{ productId: 'p1', qty: q('3') }, { productId: 'p2', unitName: 'unidad', qty: q('2') }])).toBe(false)
   })
 })

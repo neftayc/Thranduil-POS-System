@@ -19,8 +19,9 @@ export const makeDrizzleSalesRepository = (tx: Tx): SalesRepository => ({
   },
 
   async saleLines(saleId) {
-    const rows = await tx.select({ productId: saleItems.productId, qty: saleItems.qtyUom }).from(saleItems).where(eq(saleItems.saleId, saleId))
-    return rows.map((r) => ({ productId: r.productId, qty: Quantity.of(r.qty) }))
+    const rows = await tx.select({ productId: saleItems.productId, unitName: saleItems.unitName, factor: saleItems.factorToBase, qty: saleItems.qtyUom })
+      .from(saleItems).where(eq(saleItems.saleId, saleId))
+    return rows.map((r) => ({ productId: r.productId, unitName: r.unitName, isBase: Quantity.of(r.factor).equals(Quantity.of('1')), qty: Quantity.of(r.qty) }))
   },
 
   async activePaymentMethods() {

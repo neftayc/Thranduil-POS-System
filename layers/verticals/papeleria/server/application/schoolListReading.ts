@@ -68,7 +68,8 @@ const MATCH_SCHEMA = {
   }
 }
 
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+// Each line is capped like the agent's matchQuery, to bound the embeddings cost.
+const text = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 300) : '')
 const count = (value: unknown) => (Number.isInteger(value) && (value as number) >= 1 ? (value as number) : 1)
 
 /** Lines the AI or the client sent, verified: a product text, a whole quantity ≥ 1, at most MAX_ITEMS. */

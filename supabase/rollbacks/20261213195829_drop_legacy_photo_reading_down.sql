@@ -1,3 +1,5 @@
+-- Note: products.embedding comes back empty. The lost vectors were filled by scripts/embed-catalog.mjs, deleted in
+-- F8-T11; restore it from git history (git show ecee313^:scripts/embed-catalog.mjs) to recompute them.
 -- Rollback of 20261213195829_drop_legacy_photo_reading.sql: restores the structures (empty). The caches start empty
 -- and the vectors of products.embedding must be computed again; the code that used them is in git history (F8-T11).
 alter table public.products add column embedding public.vector(1536);

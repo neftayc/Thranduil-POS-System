@@ -81,3 +81,22 @@ export type CatalogPorts = {
   /** Random suffix for automatic SKUs. */
   skuSuffix: () => string
 }
+
+/** A product found by the search, with its live price and stock. */
+export type ProductHit = {
+  id: string
+  sku: string | null
+  name: string
+  brand: string | null
+  unit: string
+  salePrice: Money
+  stockOnHand: Quantity
+}
+
+/**
+ * Port `BuscadorProductos` (arquitectura §6.2, §9): products of the business that best fit each text, best first.
+ * Retrieval only proposes candidates; whoever uses them decides.
+ */
+export interface ProductSearch {
+  search(texts: readonly string[], limit: number): Promise<ProductHit[][]>
+}

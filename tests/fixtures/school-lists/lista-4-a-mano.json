@@ -1,0 +1,29 @@
+{
+  "title": "2.° de secundaria — sección B",
+  "style": "handwritten",
+  "sections": [
+    {
+      "heading": "Útiles para el año",
+      "lines": [
+        "6 cuadernos cuadriculados A4 x 100 hjs. Standford",
+        "2 lapiceros negros punta fina",
+        "1 lapicero azul",
+        "1 calculadora científica",
+        "1 diccionario de la lengua española",
+        "1 regla 30cm",
+        "1 transportador",
+        "media docena de lápices 2B"
+      ]
+    }
+  ],
+  "expected": [
+    { "description": "cuaderno A4 cuadriculado 100 hojas", "quantity": 6, "keyword": "cuadricul", "sku": "SEED-001" },
+    { "description": "lapicero negro punta fina", "quantity": 2, "keyword": "negro", "sku": "SEED-012" },
+    { "description": "lapicero azul", "quantity": 1, "keyword": "azul", "sku": "SEED-011" },
+    { "description": "calculadora científica", "quantity": 1, "keyword": "calculadora", "sku": null },
+    { "description": "diccionario", "quantity": 1, "keyword": "diccionario", "sku": null },
+    { "description": "regla 30 cm", "quantity": 1, "keyword": "regla", "sku": "SEED-023" },
+    { "description": "transportador", "quantity": 1, "keyword": "transportador", "sku": null },
+    { "description": "lápiz 2B", "quantity": 6, "keyword": "2b", "sku": "SEED-006" }
+  ]
+}

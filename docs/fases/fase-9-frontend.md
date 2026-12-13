@@ -1,6 +1,6 @@
 # Fase 9 — Frontend (páginas, componentes y estado)
 
-> **Estado:** Terminada en desarrollo el 2026-12-11, salvo F9-T3 (`utiles.vue`) y F9-T9 (reposición), que esperan saldo en OpenAI junto con F8-T6 y F8-T11 · **Detalle:** por página · Escrito el 2026-11-18.
+> **Estado:** Terminada en desarrollo el 2026-12-13 (F9-T3 `utiles.vue`, junto con F8-T11, fue la última) · **Detalle:** por página · Escrito el 2026-11-18.
 > Arquitectura de referencia: [`../arquitectura.md`](../arquitectura.md) §11 (frontend y regla de Pinia), D29 (Nuxt UI + VueUse), D30 (gráficos), D31 (zod compartido), D34 (Nuxt 4), D36, D45 (permisos).
 
 ---
@@ -160,6 +160,22 @@ Esta fase **no espera** a las anteriores. Avanza **página por página desde la 
 - **División:** `pages/utiles.vue`, `ListSelector.vue`, `ListStockAnalysis.vue`, `AllListsStock.vue`, `PhotoListReader.vue` y `ListMatchReview.vue` en la capa papelería.
 - **Cambios:** el paso al carrito usa `useCartStore().addItems`. Preservar la preparación actual de listas. Las cotizaciones a clientes quedan para después de F9 (D63).
 - **Terminado cuando:** Playwright cubre analizar una lista, leer una foto de referencia y enviar la lista al POS.
+
+- **Avance (2026-12-13):** hecho.
+  - **Test:** `tests/e2e/utiles.spec.ts`, escrito antes de dividir, pasa antes y después. Crea su propia lista escolar y la borra al terminar. Cubre tres casos:
+    - analizar la lista: producto vinculado y stock;
+    - enviarla al POS: el ticket muestra los productos y las cantidades;
+    - leer la foto `lista-1-primaria.png`.
+    - La lectura por foto se salta sin `OPENAI_API_KEY`, como en el CI.
+  - **División:** la página pasa de 1929 a 60 líneas. El estado compartido va en `composables/utiles/useSchoolOrder.ts` (provide/inject).
+    - Componentes en `components/utiles/`: `ListSelector`, `AllListsStock`, `ListStockAnalysis`, `PhotoListReader`, `ListMatchReview`, `OrderPackaging` y `OrderPreview`.
+    - Ningún archivo pasa de 205 líneas. Los iconos son `<UIcon>`; la caja dibujada a mano de la vista previa ahora es un icono del color elegido.
+    - `utiles.vue` sale de las excepciones de `papeleria/vue-size` y `papeleria/no-hand-written-icons`.
+  - **Paso al carrito:** sigue por el borrador del POS en `localStorage`, ahora con `DRAFT_STORAGE_KEY`. No existe `useCartStore`.
+  - **Correcciones encontradas al dividir:**
+    - «Pedir esta lista ahora» mandaba al carrito productos sin `product_id`, porque usaba el `id` del producto vinculado.
+    - El botón nunca se desactivaba: leía `metrics.coverage_pct`, que no existe. Ahora usa la cobertura de la variante elegida.
+    - El aviso «No encontramos…» no se mostraba cuando una línea no tenía producto.
 
 #### F9-T4 — `pages/executive-profitability.vue` (527 líneas) · después de F7-T8
 - **Hoy:** la página consume `/api/reports/executive-profitability` y muestra totales, composición y series semanales, mensuales y anuales. `ExecutiveCompositionBar` y `ExecutiveTrendChart` están activos en `main`.

@@ -1,13 +1,14 @@
-// F0-T3 (S11): utiles/analyze-image and utiles/match accept only a verified session.
+// F0-T3 (S11), F8-T11: utiles/analyze-image and utiles/match accept only a verified session.
 // The removed `x-webhook-token` header and arbitrary `Authorization: Bearer` values no longer open them.
-// SUPABASE_URL is unset: reaching getSupabaseUserClient() fails with 500 «Falta SUPABASE_URL», which proves the
-// request passed authentication; a 401 proves it stopped before reading the body or calling OpenAI.
+// With a session the request passes authentication and the permission (any answer but 401/403; OPENAI_API_KEY is
+// unset, so nothing reaches OpenAI); a 401 proves it stopped before reading the body or calling OpenAI.
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 
 delete process.env.SUPABASE_URL
 delete process.env.NUXT_PUBLIC_SUPABASE_URL
 delete process.env.OPENAI_API_KEY
+globalThis.useRuntimeConfig = () => ({ openaiApiKey: '' })
 
 
 const provider = {
@@ -49,7 +50,7 @@ const call = async (handler, opts) => {
 
 for (const route of ['analyze-image.post.ts', 'match.post.ts']) {
   test(`${route}: x-webhook-token y Bearer arbitrario responden 401 sin leer el cuerpo`, async () => {
-    const handler = (await import(`../server/api/utiles/${route}`)).default
+    const handler = (await import(`../layers/verticals/papeleria/server/api/utiles/${route}`)).default
 
     for (const headers of [{ 'x-webhook-token': 'x' }, { authorization: 'Bearer cualquiera' }, {}]) {
       const r = await call(handler, { headers })
@@ -62,9 +63,8 @@ for (const route of ['analyze-image.post.ts', 'match.post.ts']) {
   })
 
   test(`${route}: con sesión verificada pasa la autenticación`, async () => {
-    const handler = (await import(`../server/api/utiles/${route}`)).default
+    const handler = (await import(`../layers/verticals/papeleria/server/api/utiles/${route}`)).default
     const r = await call(handler, { cookie: 'tok-cashier', headers: { 'x-webhook-token': 'ignorado' } })
-    assert.equal(r.statusCode, 500)
-    assert.equal(r.message, 'Falta SUPABASE_URL')
+    assert.ok(![401, 403].includes(r.statusCode), `${r.statusCode} ${r.message}`)
   })
 }

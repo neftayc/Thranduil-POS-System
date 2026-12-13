@@ -62,10 +62,9 @@ export default createConfigForNuxt({
       rules: Object.fromEntries([...errorRules].filter((name) => !name.includes('/')).map((name) => [name, 'warn']))
     },
     {
-      // F9-T14: after the legacy blocks so it stays an error in app/ as well. utiles.vue leaves this list in F9-T3.
+      // F9-T14: after the legacy blocks so it stays an error in app/ as well.
       name: 'papeleria/vue-size',
       files: ['app/**/*.vue', 'layers/**/*.vue'],
-      ignores: ['app/pages/utiles.vue'],
       rules: {
         'max-lines': ['error', { max: 500, skipBlankLines: false, skipComments: false }]
       }
@@ -76,8 +75,7 @@ export default createConfigForNuxt({
       files: ['app/**/*.vue', 'layers/**/*.vue'],
       ignores: [
         'app/components/BrandLogo.vue',
-        'app/components/reports/ExecutiveTrendChart.vue',
-        'app/pages/utiles.vue'
+        'app/components/reports/ExecutiveTrendChart.vue'
       ],
       rules: {
         'vue/no-restricted-html-elements': ['error', { element: 'svg', message: 'Usa <UIcon> (F9-T14).' }]

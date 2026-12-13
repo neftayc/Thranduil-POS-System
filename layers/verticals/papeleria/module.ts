@@ -11,5 +11,5 @@ export default defineModule({
     { to: '/stock-ai', label: 'Compra Escolar', hint: 'Reporte de compra urgente por stock', group: 'operation', order: 80, permission: 'purchases.register' },
     { to: '/school-lists', label: 'Listas Escolares', hint: 'Colegios, grados y útiles', group: 'management', order: 70, permission: 'school_lists.edit' }
   ],
-  routes: { api: ['/api/school', '/api/reports/school-restock'], pages: ['/utiles', '/stock-ai', '/school-lists'] }
+  routes: { api: ['/api/school', '/api/utiles', '/api/reports/school-restock'], pages: ['/utiles', '/stock-ai', '/school-lists'] }
 })

@@ -1,0 +1,31 @@
+{
+  "title": "I.E. San Martín de Porres — 3.° de primaria — Lista de útiles 2027",
+  "style": "printed",
+  "sections": [
+    {
+      "heading": "Útiles",
+      "lines": [
+        "2 cuadernos A4 cuadriculados de 100 hojas (forro azul)",
+        "3 cuadernos A4 rayados de 100 hojas",
+        "1 caja de colores de 12",
+        "3 lápices 2B",
+        "2 borradores blancos",
+        "1 tajador metálico",
+        "1 regla de 30 cm",
+        "1 tijera punta roma",
+        "2 gomas en barra"
+      ]
+    }
+  ],
+  "expected": [
+    { "description": "cuaderno A4 cuadriculado 100 hojas", "quantity": 2, "keyword": "cuadricul", "sku": "SEED-001" },
+    { "description": "cuaderno A4 rayado 100 hojas", "quantity": 3, "keyword": "rayad", "sku": "SEED-002" },
+    { "description": "caja de colores x12", "quantity": 1, "keyword": "colores", "sku": "SEED-008" },
+    { "description": "lápiz 2B", "quantity": 3, "keyword": "2b", "sku": "SEED-006" },
+    { "description": "borrador blanco", "quantity": 2, "keyword": "borrador", "sku": "SEED-021" },
+    { "description": "tajador metálico", "quantity": 1, "keyword": "tajador", "sku": "SEED-022" },
+    { "description": "regla 30 cm", "quantity": 1, "keyword": "regla", "sku": "SEED-023" },
+    { "description": "tijera punta roma", "quantity": 1, "keyword": "tijera", "sku": "SEED-024" },
+    { "description": "goma en barra", "quantity": 2, "keyword": "barra", "sku": "SEED-026" }
+  ]
+}

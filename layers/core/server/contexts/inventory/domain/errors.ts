@@ -9,4 +9,5 @@ export const purchaseLayerConsumed = () =>
 export const countSessionUnavailable = () => new ValidationError('Sesión no disponible')
 export const countReasonRequired = () => new ValidationError('Motivo obligatorio')
 export const reservationUnavailable = () => new ConflictError('La reserva ya no está activa', 'reservation_unavailable')
+export const invalidMovement = () => new ValidationError('La cantidad debe ser mayor que 0 y el costo no puede ser negativo')
 export const invalidTransfer = () => new ValidationError('Elige dos ubicaciones activas y distintas')

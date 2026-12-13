@@ -1,5 +1,5 @@
-import { Quantity } from '../../../shared/domain/quantity'
-import { purchaseLayerConsumed } from '../domain/errors'
+import { parseBig, Quantity } from '../../../shared/domain/quantity'
+import { invalidMovement, purchaseLayerConsumed } from '../domain/errors'
 import { applyInbound, applyOutbound, assertStockItem, consumeFifo, reverseInbound } from '../domain/stock'
 import { crossesMinStock } from '../domain/stockLow'
 import type { InventoryPorts, Issued, LayerWrite, LockedBalance, MovementWrite, PurchaseLayer } from './ports'
@@ -15,6 +15,7 @@ export const receive = async (
   layer: Pick<LayerWrite, 'source' | 'layerDate' | 'purchaseId' | 'purchaseItemId'>
 ) => {
   assertStockItem(balance.kind)
+  if (qty.isZero() || parseBig(unitCost).lt(0)) throw invalidMovement()
   await repo.appendLayer({ ...layer, productId: balance.productId, locationId, qty, unitCost })
   await repo.appendMovement({ ...ref, productId: balance.productId, locationId, qty, unitCost })
   Object.assign(balance, applyInbound(balance, qty, unitCost))
@@ -24,6 +25,7 @@ export const receive = async (
 /** Outbound: never below zero (INV3), consumes layers in FIFO order (INV5) and records the movement at the FIFO cost. */
 export const issue = async ({ repo, events }: InventoryPorts, balance: LockedBalance, locationId: string, qty: Quantity, ref: Ref): Promise<Issued> => {
   assertStockItem(balance.kind)
+  if (qty.isZero()) throw invalidMovement()
   const next = applyOutbound(balance, qty, balance.name)
   const layers = await repo.lockLayers(balance.productId, locationId)
   const issued = consumeFifo(layers, qty, balance.name)

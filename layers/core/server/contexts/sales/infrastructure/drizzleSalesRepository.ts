@@ -18,6 +18,11 @@ export const makeDrizzleSalesRepository = (tx: Tx): SalesRepository => ({
     return row ? { id: row.id, series: row.series, number: row.number === null ? null : String(row.number) } : null
   },
 
+  async saleLines(saleId) {
+    const rows = await tx.select({ productId: saleItems.productId, qty: saleItems.qtyUom }).from(saleItems).where(eq(saleItems.saleId, saleId))
+    return rows.map((r) => ({ productId: r.productId, qty: Quantity.of(r.qty) }))
+  },
+
   async activePaymentMethods() {
     const rows = await tx.select({ code: paymentMethodCatalog.code }).from(paymentMethodCatalog)
       .where(and(eq(paymentMethodCatalog.tenantId, tenant), eq(paymentMethodCatalog.active, true)))

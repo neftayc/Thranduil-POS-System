@@ -1,5 +1,5 @@
 import { Money } from '../../../shared/domain/money'
-import { parseBig, type Quantity } from '../../../shared/domain/quantity'
+import { parseBig, Quantity } from '../../../shared/domain/quantity'
 import { insufficientCashReceived, paymentsMismatch, returnExceedsSold } from './errors'
 
 export const CASH = 'efectivo'
@@ -40,3 +40,16 @@ export const refundAmount = (line: { total: Money; refunded: Money; sold: Quanti
   line.returned.plus(qty).equals(line.sold)
     ? line.total.minus(line.refunded)
     : Money.of(parseBig(line.total.toNumericString()).times(qty.toBig()).div(line.sold.toBig()).toString()).round()
+
+/** SV14: whether two sets of lines sell the same quantity of each product, whatever their order or split. */
+export const sameLines = (
+  a: readonly { productId: string; qty: Quantity }[], b: readonly { productId: string; qty: Quantity }[]
+): boolean => {
+  const totals = (lines: typeof a) => {
+    const map = new Map<string, Quantity>()
+    for (const l of lines) map.set(l.productId, (map.get(l.productId) ?? Quantity.zero()).plus(l.qty))
+    return map
+  }
+  const [x, y] = [totals(a), totals(b)]
+  return x.size === y.size && [...x].every(([id, qty]) => y.get(id)?.equals(qty) ?? false)
+}

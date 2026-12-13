@@ -1,8 +1,8 @@
 import { Money } from '../../../shared/domain/money'
 import {
-  approvalNotAllowed, cashSessionRequired, emptySale, sellerInactive, sellerNotAllowed, unknownPaymentMethod
+  approvalNotAllowed, cashSessionRequired, emptySale, requestReused, sellerInactive, sellerNotAllowed, unknownPaymentMethod
 } from '../domain/errors'
-import { CASH, settlePayments, type PaymentInput } from '../domain/sale'
+import { CASH, sameLines, settlePayments, type PaymentInput } from '../domain/sale'
 import type { PricedLine, SaleLineInput, SaleResult, SaleSource, SalesPorts } from './ports'
 
 export interface RegisterSaleInput {
@@ -28,7 +28,12 @@ export interface RegisterSaleInput {
  */
 export const registerSale = async (ports: SalesPorts, input: RegisterSaleInput): Promise<SaleResult & { replayed: boolean }> => {
   const { repo } = ports
-  const replay = async () => ({ ...(await repo.findByClientRequest(input.clientRequestId!))!, replayed: true })
+  const replay = async () => {
+    const sale = (await repo.findByClientRequest(input.clientRequestId!))!
+    // SV14: a retry with other products or quantities is a different sale, not the same one sent again.
+    if (!input.frozenLines && !sameLines(await repo.saleLines(sale.id), input.lines)) throw requestReused()
+    return { ...sale, replayed: true }
+  }
   if (input.clientRequestId && (await repo.findByClientRequest(input.clientRequestId))) return replay()
 
   const soldBy = input.soldBy ?? input.userId

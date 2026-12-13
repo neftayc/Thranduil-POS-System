@@ -107,6 +107,9 @@ describe.skipIf(!url)('registerSale', () => {
     // F6-T11: one SaleRegistered per confirmed sale, none for the replay.
     const [e] = await admin`select count(*)::int as n from public.outbox_events where type = 'SaleRegistered' and payload->>'saleId' = ${a.id}`
     expect(e!.n).toBe(1)
+    // The same id with another quantity is a different sale: rejected, and nothing else leaves stock.
+    await expect(sell({ clientRequestId, lines: [line(id, '4')] })).rejects.toThrow('otro contenido')
+    expect(await onHand(id)).toBe('17.000')
   })
 
   it('INV4: a sale cannot take reserved stock; nothing is left behind when it fails', async () => {

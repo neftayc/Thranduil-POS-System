@@ -70,6 +70,11 @@ export const reviewerUser = (messages: string[], consolidated: SaleConsolidated,
  * references. A flagged line goes to «baja» with the question (its product stays as the first
  * option); a missing article becomes a question line without product. Nothing else changes.
  */
+// Two questions of the AI that differ only in case, signs or an «s» («¿qué cuaderno serían?» / «¿Qué cuadernos
+// serían?») are the same question: it is shown once. The seller's text is not read here.
+const questionKey = (text: string) => text.toLowerCase().replace(/[^a-záéíóúüñ]|s/g, '')
+const sameQuestion = (a: string, b: string) => questionKey(a) === questionKey(b)
+
 export const applyReview = (consolidated: SaleConsolidated, review: ReviewerOutput, catalog: SelectorCatalog): SaleConsolidated => {
   const { toId } = referencesFor(catalog.products)
   const real = (refs: string[]) => [...new Set(refs.map(r => toId.get(String(r).trim().toLowerCase())).filter((id): id is string => Boolean(id)))]
@@ -82,7 +87,8 @@ export const applyReview = (consolidated: SaleConsolidated, review: ReviewerOutp
     if (index >= 0 && index < lines.length) {
       const line = lines[index]!
       line.confidence = 'baja'
-      line.question = line.question && line.question !== question ? clip(`${line.question} ${question}`, 300) : question
+      line.question = line.question && sameQuestion(line.question, question) ? line.question
+        : line.question ? clip(`${line.question} ${question}`, 300) : question
       line.options = [...new Set([...(line.product_id ? [line.product_id] : []), ...line.options, ...options])].slice(0, 5)
       line.reason = clip(`${line.reason} · revisión: ${issue.kind}`, 300)
     } else if (issue.line === null || index >= lines.length) {

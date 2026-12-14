@@ -187,10 +187,13 @@ const selected = computed(() => cases.value.find(c => c.id === selectedId.value)
 // A line still needs the reviewer: no product, or a doubt of the agent not answered yet.
 const isPending = (l: EditLine) => !l.product_id || (l.reasons.length > 0 && !l.resolved)
 const pendingCount = (c: ReviewCase) => edits[c.id]?.lines.filter(isPending).length ?? 0
-// The agent's question without its «Artículo N («…»):» prefix: the phrase is already on the note.
-const questionOf = (c: ReviewCase, l: EditLine) =>
-  l.reasons.map(ri => c.reasons[ri]?.message.replace(/^Artículo \d+ \(«.*?»\):\s*/, '')).filter(Boolean).join(' ')
-  || (l.product_id ? '¿Es este el producto?' : '¿Qué producto es?')
+// The agent's first question without its «Artículo N («…»):» prefix (the phrase is already on the note);
+// several reasons of one line often repeat the same question.
+const questionOf = (c: ReviewCase, l: EditLine) => {
+  const first = l.reasons.map(ri => c.reasons[ri]?.message.replace(/^Artículo \d+ \(«.*?»\):\s*/, '')).find(Boolean)
+  if (!first) return l.product_id ? '¿Es este el producto?' : '¿Qué producto es?'
+  return first.replace(/^¿?\s*([a-záéíóúñ])/, (m, ch: string) => m.slice(0, -1) + ch.toUpperCase())
+}
 const priceOf = (l: EditLine) => (String(l.price_unit).trim() === '' ? l.list_price : Number(l.price_unit))
 const checkedLine = (c: ReviewCase, index: number) => (previewFresh(c) ? edits[c.id].preview!.lines[index] : null)
 // Shown while the server has not verified the sale; the amount that counts comes from the preview.

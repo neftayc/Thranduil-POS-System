@@ -98,9 +98,22 @@ export const useSalesPos = () => {
     }
     if (event.key === "F8") {
       event.preventDefault();
-      if (!sale.loading.value && !sale.pricingLoading.value && sale.cart.value.length) {
-        void sale.submitSale();
-      }
+      askSaleConfirmation();
+    }
+  };
+
+  // «Cobrar» and F8 open a confirmation with the total and the payment method; the sale is registered on confirm.
+  const confirmingSale = ref(false);
+  const askSaleConfirmation = () => {
+    if (!sale.loading.value && !sale.pricingLoading.value && sale.cart.value.length) confirmingSale.value = true;
+  };
+  // The dialog stays open (button disabled) until the sale is registered, so a second click cannot reach the cart.
+  const confirmSale = async () => {
+    if (sale.loading.value) return;
+    try {
+      await sale.submitSale();
+    } finally {
+      confirmingSale.value = false;
     }
   };
 
@@ -151,6 +164,9 @@ export const useSalesPos = () => {
   });
 
   return {
+    confirmingSale,
+    askSaleConfirmation,
+    confirmSale,
     ...catalog,
     ...search,
     ...sale,

@@ -14,7 +14,7 @@ const {
   startEditingPrice,
   stopEditingPrice,
   removeFromCart,
-  submitSale,
+  askSaleConfirmation,
 } = useSalesPosContext();
 </script>
 
@@ -156,7 +156,7 @@ const {
       <button
         class="w-full rounded-xl bg-indigo-600 px-4 py-4 text-xl font-bold text-white shadow-lg shadow-indigo-500/30 transition-all hover:bg-indigo-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         :disabled="!cart.length || loading"
-        @click="submitSale"
+        @click="askSaleConfirmation"
       >
         {{ loading ? "Procesando..." : "Cobrar" }}
       </button>

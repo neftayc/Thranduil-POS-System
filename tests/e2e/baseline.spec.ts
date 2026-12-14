@@ -41,6 +41,7 @@ test('venta: el cajero cobra 2 lápices por S/ 3.00 y baja el stock', async ({ p
   await page.getByRole('button', { name: new RegExp(PRODUCTS.pencil.name) }).click()
   await expect(page.getByText('S/ 3.00').first()).toBeVisible()
   await page.getByRole('button', { name: 'Cobrar' }).click()
+  await page.getByRole('button', { name: 'Confirmar cobro' }).click()
   // The success message is cleared right away by loadData() (known UI issue, F9); the empty ticket confirms it.
   await expect(page.getByText('Agrega productos para iniciar la venta.')).toBeVisible()
 

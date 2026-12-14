@@ -195,6 +195,9 @@ test('buildDraft del selector: una pregunta de catálogo nunca es venta; «cance
   const reply = await ask(['¿tienen colores faber?'], null)
   assert.equal(reply.kind, 'catalog_answer')
   assert.equal(answered[0].items[0].query, 'colores faber')
+  // An identified product is searched by its catalog name, not by the question's literal words.
+  await sel.makeSelectorBuildDraft({ catalog: async () => catalog, answer, model: mockModel(output([line({ phrase: '¿cuánto cuesta la caja de colores grande?', product_ref: ref('Caja de Colores Grande x12') })], { intent: 'pregunta' })) })(['¿cuánto cuesta la caja de colores grande?'], null)
+  assert.equal(answered[1].items[0].query, 'Caja de Colores Grande x12')
   const cancel = await sel.makeSelectorBuildDraft({ catalog: async () => catalog, model: mockModel(output([], { intent: 'cancelar' })) })(['cancela todo'], null)
   assert.deepEqual([cancel.version, cancel.intent, cancel.items.length], ['sale-draft/1', 'cancel', 0])
   const other = await sel.makeSelectorBuildDraft({ catalog: async () => catalog, model: mockModel(output([], { intent: 'otro' })) })(['¿cuánto vendimos hoy?'], null)

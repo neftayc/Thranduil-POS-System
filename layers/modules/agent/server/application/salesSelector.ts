@@ -278,7 +278,11 @@ export const makeSelectorBuildDraft = (deps: { model: SelectorModel; catalog: ()
     const sourceText = messages.join('\n')
     if (intent === 'pregunta') {
       if (!deps.answer || !consolidated.lines.length) return nonSale('unsupported', sourceText)
-      const reply = await deps.answer({ intent: 'catalog_query', items: consolidated.lines.slice(0, 10).map(l => ({ query: l.phrase, sku: null, quantity: null, unit: null, product_id: null })), payment_method: null, customer_query: null, question: null })
+      // The literal phrase of a question carries its question words («¿cuánto cuesta el lápiz 2B…?»): when the AI
+      // identified the product, the catalog is searched by that product's name; otherwise by the phrase.
+      const names = new Map((await deps.catalog()).products.map(p => [p.id, p.name]))
+      const query = (l: (typeof consolidated.lines)[number]) => (l.product_id && l.confidence !== 'baja' && names.get(l.product_id)) || l.phrase
+      const reply = await deps.answer({ intent: 'catalog_query', items: consolidated.lines.slice(0, 10).map(l => ({ query: query(l), sku: null, quantity: null, unit: null, product_id: null })), payment_method: null, customer_query: null, question: null })
       return { kind: 'catalog_answer' as const, ...reply }
     }
     if (intent === 'cancelar') return nonSale('cancel', sourceText)

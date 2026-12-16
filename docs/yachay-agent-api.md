@@ -92,8 +92,8 @@ enviar secretos al modelo ni al contexto.
   dentro de su `selection_token` cifrado, la referencia opaca que emite el POS y la
   envía en `X-Yachay-Session` junto con `Authorization: Bearer <POS_AGENT_TOKEN>`.
 - En `/vincular` el POS abre una sesión **propia del vendedor** con
-  `signInWithPassword`. Se guardan solo hashes y tokens cifrados en
-  `.data/agent/sessions` (archivos 0600). No se usa la clave de servicio para
+  `signInWithPassword`. Se guardan solo hashes y tokens cifrados en la base
+  (`agent_identifications` y `agent_seller_sessions`). No se usa la clave de servicio para
   actuar como el vendedor; solo para cerrar su sesión al revocarla.
 - En **cada** contexto con sesión e instrucción, el POS comprueba que la sesión no
   esté vencida ni revocada, renueva el token si hace falta, y verifica con Supabase
@@ -110,6 +110,9 @@ enviar secretos al modelo ni al contexto.
   y 30 por IP cada 10 minutos (quien conozca el correo de un vendedor no puede
   bloquearlo desde otra red; el mensaje no revela si el correo existe). Peticiones sin código válido no cuentan. Aprobar un código y entregar la
   sesión son transiciones atómicas: un código crea una sola sesión y se entrega una vez.
+  Los contadores y los turnos están en la base, así que valen aunque el servidor tenga
+  varias instancias. La IP sale de `X-Forwarded-For` solo en Vercel, que sobrescribe ese
+  encabezado; en otro alojamiento se usa la de la conexión, porque podría falsearse.
 - Antiphishing: `/vincular` no acepta el código en la URL (el vendedor lo escribe),
   avisa «Solo aprueba un código que tú mismo pediste en Claude en este momento»,
   muestra la hora en que se pidió el código, y Claude

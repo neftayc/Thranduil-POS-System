@@ -167,8 +167,7 @@
   - **Negocio:** el agente usa el negocio de respaldo hasta F8-T5. El escritorio de revisión usa el negocio del revisor.
   - **Test `tests/integration/agentStore.test.ts`:** comprueba que cada negocio está separado y que el agente queda ocupado si otra instancia o la misma ya trabajan en ese negocio, o si hay una venta sin confirmar. La suite del agente pasa sin cambios.
   - **Pendiente:**
-    - los límites de intentos de `/vincular` por correo e IP siguen en memoria de cada instancia; el límite por código ya está en la base;
-    - la rotación del token de los vendedores se serializa solo dentro de cada instancia;
+    - ~~los límites de intentos de `/vincular` por correo e IP y la rotación del token de los vendedores dependen de la memoria de cada instancia~~: resuelto el 2026-12-16; los contadores están en `agent_identification_failures` y los turnos usan un candado de la base (`SellerSessionStore.exclusive`);
     - los adaptadores de archivos se quedan para el modo de prueba.
     - Al publicar no se migran los archivos: hay que publicar sin operaciones abiertas (propuesta del plan).
 

@@ -1,6 +1,6 @@
-import { createError, defineEventHandler, getHeader, getRequestIP, readBody, setHeader } from 'h3'
+import { createError, defineEventHandler, getHeader, readBody, setHeader } from 'h3'
 import { IdentificationError } from '../../../application/sellerSessions'
-import { getSellerSessions, useIdentificationTenant } from '../../../http/agent'
+import { getClientIp, getSellerSessions, useIdentificationTenant } from '../../../http/agent'
 
 // Public endpoint used by /vincular. The password goes only to Supabase Auth and is never
 // stored or logged. JSON-only (blocks cross-site form posts). Failed attempts are limited per
@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   }
   try {
     await useIdentificationTenant(event, field('user_code', 16))
-    const seller = await getSellerSessions(event).approve(field('user_code', 16), field('email', 254), field('password', 256), getRequestIP(event) || 'desconocida')
+    const seller = await getSellerSessions(event).approve(field('user_code', 16), field('email', 254), field('password', 256), getClientIp(event))
     // match_code goes only to the seller's page; it must be typed in the Claude chat.
     return { ok: true, seller: { name: seller.name, role: seller.role }, expires_at: new Date(seller.expires_at).toISOString(), match_code: seller.match_code }
   } catch (error) {

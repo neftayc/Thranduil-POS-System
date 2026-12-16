@@ -1,0 +1,16 @@
+{
+  "systems": [
+    {
+      "id": "pos",
+      "name": "Sistema de ventas (PRUEBA)",
+      "description": "Catálogo, ventas, inventario y reportes; el POS tiene toda la lógica.",
+      "aliases": ["pos", "ventas", "libreria", "tienda"],
+      "enabled": true,
+      "context_url": "https://papeleria-staging.vercel.app/api/agent/context",
+      "instruction_url": "https://papeleria-staging.vercel.app/api/agent/instructions",
+      "identification_url": "https://papeleria-staging.vercel.app/api/agent/identification",
+      "verification_origin": "https://papeleria-staging.vercel.app",
+      "service_token_env": "POS_AGENT_TOKEN"
+    }
+  ]
+}

@@ -91,7 +91,7 @@ export const defineApiHandler = <B = undefined, Q = undefined, R = unknown>(
             published = hasPublished(tx)
             return value
           })
-          if (published) dispatchAfterCommit(event)
+          if (published) dispatchAfterCommit()
           return out
         }
       }

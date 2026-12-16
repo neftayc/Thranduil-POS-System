@@ -9,6 +9,8 @@ import sys
 import httpx
 import pytest
 
+from yachay_connector.connector import ConnectorError
+
 ANA, BETO = "yck_ana_" + "a" * 40, "yck_beto_" + "b" * 40
 SECRET = "s" * 48
 
@@ -95,6 +97,37 @@ async def test_a_key_cannot_reach_another_business_nor_reuse_another_keys_token(
         token = (await call(client, BETO, "select_system", system_id="uno"))["selection_token"]
         assert (await call(client, BETO, "check_identification", selection_token=token))["status"] == "pending_identification"
         assert "Selección inválida" in (await call(client, ANA, "check_identification", selection_token=token))["message"]
+
+
+@pytest.mark.asyncio
+async def test_remote_connector_refuses_calls_that_skipped_the_gate(load):
+    connector = load().connector
+    token, _ = connector.signer.issue("uno", "active", "session")
+    with pytest.raises(ConnectorError, match="no autorizado"):
+        connector.list_systems()
+    with pytest.raises(ConnectorError, match="no autorizado"):
+        await connector.get_system_context(token)
+
+
+@pytest.mark.asyncio
+async def test_only_the_declared_origin_is_accepted_for_the_link(load):
+    # fake_pos answers with a link on the identification_url origin, which is not the declared one.
+    async with running(load(systems=[system("uno", verification_origin="https://tienda.example.com"), system("dos")])) as client:
+        assert "identificación inválida" in (await call(client, ANA, "select_system", system_id="uno"))["message"]
+
+
+@pytest.mark.asyncio
+async def test_oversized_body_is_rejected_with_and_without_content_length(load):
+    async def chunks():
+        for _ in range(100):
+            yield b"a" * 1024
+
+    async with running(load()) as client:
+        headers = {"Authorization": f"Bearer {ANA}", "Content-Type": "application/json"}
+        sized = await client.post("/mcp", headers=headers, content=b"a" * 100 * 1024)
+        chunked = await client.post("/mcp", headers=headers, content=chunks())
+    assert "content-length" not in chunked.request.headers
+    assert (sized.status_code, chunked.status_code) == (413, 413)
 
 
 @pytest.mark.asyncio

@@ -76,7 +76,7 @@ El conector se añade desde la web: instalar conectores desde el celular está e
 | Conector, `systems.json`: las tres URL del agente | `https://<dominio del POS>/api/agent/...` |
 | Conector, `systems.json`: `verification_origin` | `https://<dominio del POS>` |
 
-El conector ya rechaza un enlace de otro origen. En modo remoto, además, `verification_origin` es obligatorio y todas las URL deben ser HTTPS públicas.
+El conector ya rechaza un enlace de otro origen. En modo remoto, además, `verification_origin` es obligatorio, es el **único** origen aceptado y todas las URL deben ser HTTPS públicas.
 
 Cada entorno tendrá su archivo (`systems.staging.json`, `systems.production.json`), copiado de `systems.remote.example.json` y sin secretos. Se elige con `YACHAY_SYSTEMS`. El `systems.json` local no cambia.
 
@@ -101,6 +101,15 @@ Ya en marcha, rechaza toda petición que no haya llegado por HTTPS o que use otr
 
 Los valores son una estimación para dictado humano; se ajustan tras la prueba en staging.
 
+**Peticiones sin clave válida.** El conector no les pone límite de ritmo: responde 401 sin leer el cuerpo ni llamar al POS. Adivinar una clave no es viable (256 bits al azar); el riesgo es que una avalancha consuma recursos o deje sin servicio. Lo que cubre Railway según su documentación:
+
+- protege hasta la capa 4; en la capa 7 tiene límites que «pueden no bastar», sin publicar cifras [15];
+- no documenta un límite por IP. Su modo contra ataques bloquea todo el tráfico de una API, así que **no sirve aquí** [16];
+- permite reglas por IP en los planes que las incluyen [17]: aceptar solo los rangos de Claude [8] descartaría el resto, siempre además de la clave;
+- permite un tope de gasto (mínimo US$ 10) que apaga el servicio al alcanzarlo [18]. Limita el costo, no evita la caída.
+
+**`X-Forwarded-Proto`** solo es fiable si al servicio se llega únicamente por el proxy HTTPS. No se debe activar el *TCP Proxy* de Railway, y otro servicio del mismo entorno podría alcanzarlo por la red privada: conviene un proyecto solo para el conector. La clave se exige siempre, también por esas vías.
+
 - **Se registra:** hora, nombre de la clave, herramienta, sistema, estado, duración y `request_id`.
 - **No se registra:** claves, `selection_token`, sesión, códigos, texto dictado, respuestas del POS ni nombres de vendedores.
 - **IP de Claude:** Anthropic publica sus rangos, pero los comparten todos sus clientes [8]. Filtrar por ellos puede añadirse en el proveedor, nunca como único control. No lo incluyo en esta entrega.
@@ -110,7 +119,7 @@ Los valores son una estimación para dictado humano; se ajustan tras la prueba e
 | Caso | Qué se hace | Efecto |
 |---|---|---|
 | Un vendedor deja el negocio | Desactivar su usuario y revocar su sesión en *Usuarios → Sesiones de Claude*; borrar su clave de acceso | La sesión cae al instante; la clave, al volver a desplegar el conector |
-| Cambiar una clave de acceso | Añadir la nueva, volver a crear el conector en Claude y borrar la anterior | Sin corte para los demás. Claude no permite editar la clave [2] |
+| Cambiar una clave de acceso | Añadir la nueva, volver a crear el conector en Claude y borrar la anterior | Sin corte para los demás. Claude no permite editar la clave [2]. La nueva debe llevar **otro nombre**: los `selection_token` se atan al nombre, y con el mismo seguirían valiendo hasta que venza la sesión del vendedor (máximo 24 horas) |
 | Credencial conector → POS | Crear otra en el POS, cambiarla en el conector y revocar la anterior | Sin corte si se sigue ese orden |
 | `YACHAY_SIGNING_KEY` | Cambiarla y reiniciar | Todos vuelven a vincularse |
 | `POS_AGENT_SESSION_KEY` | Cambiarla en el POS | Todos vuelven a vincularse |
@@ -132,7 +141,7 @@ Lo encontré al revisar el código. No forma parte del conector y conviene resol
 - Tests, solo los que protegen:
   - acceso: sin clave, con clave errónea o revocada, responde 401;
   - aislamiento: una clave no usa el sistema de otro negocio;
-  - identidad: un `selection_token` no sirve con otra clave, y se rechaza un enlace de otro origen;
+  - identidad: un `selection_token` no sirve con otra clave, se rechaza un enlace de otro origen y el conector remoto no responde sin acceso verificado;
   - arranque: se niega si falta HTTPS, acceso o algún secreto;
   - registros: no contienen claves, tokens ni texto dictado.
 - Documentos: `README.md`, `LOCAL.md`, `yachay-agent-api.md` y la decisión D73 en `arquitectura.md`.
@@ -175,3 +184,6 @@ La 2 y la 3 hacen falta para desplegar en staging.
 13. [Railway: configuración como código](https://docs.railway.com/reference/config-as-code)
 14. [Railway: regiones](https://docs.railway.com/reference/regions)
 15. [Railway: especificaciones del proxy](https://docs.railway.com/networking/public-networking/specs-and-limits)
+16. [Railway: WAF](https://docs.railway.com/networking/waf)
+17. [Railway: reglas del proxy](https://docs.railway.com/networking/edge-rules)
+18. [Railway: límites de gasto](https://docs.railway.com/reference/usage-limits)

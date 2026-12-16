@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .access import current_access
+from .access import AccessKey, current_access
 from .registry import System
 from .selection import MAX_REF, Selection, SelectionError, SelectionSigner
 
@@ -50,22 +50,29 @@ def _short_text(value: Any, limit: int = 300) -> str | None:
 
 
 class Connector:
-    def __init__(self, systems: dict[str, System], signer: SelectionSigner, client: httpx.AsyncClient | None = None):
+    def __init__(self, systems: dict[str, System], signer: SelectionSigner, client: httpx.AsyncClient | None = None,
+                 remote: bool = False):
         self.systems = systems
         self.signer = signer
         self.client = client
+        self.remote = remote
 
     def list_systems(self) -> dict[str, Any]:
         return {"systems": [s.public() for s in self.systems.values() if self._permitted(s.id)]}
 
-    @staticmethod
-    def _permitted(system_id: str) -> bool:
+    def _access(self) -> AccessKey | None:
+        """None only in local mode; a remote call that did not pass the gate is refused."""
         access = current_access.get()
+        if self.remote and access is None:
+            raise ConnectorError("Acceso no autorizado")
+        return access
+
+    def _permitted(self, system_id: str) -> bool:
+        access = self._access()
         return access is None or system_id in access.systems
 
-    @staticmethod
-    def _holder() -> str | None:
-        access = current_access.get()
+    def _holder(self) -> str | None:
+        access = self._access()
         return access.id if access else None
 
     def _system(self, system_id: str) -> System:
@@ -183,9 +190,11 @@ class Connector:
         code = _short_text(data.get("user_code"), 32)
         link = data.get("verification_url")
         expires_in = data.get("expires_in")
+        # Remote: only the declared public origin. Local: also the POS's own.
+        origins = (system.verification_origin,) if self.remote else (system.identification_url, system.verification_origin)
         if (data.get("status") != "requires_identification" or not isinstance(handle, str)
                 or not 1 <= len(handle) <= MAX_REF or not code or not isinstance(link, str)
-                or not any(_same_origin(link, allowed) for allowed in filter(None, (system.identification_url, system.verification_origin)))
+                or not any(_same_origin(link, allowed) for allowed in filter(None, origins))
                 or not isinstance(expires_in, int) or not 60 <= expires_in <= 900):
             raise ConnectorError("El sistema devolvió una identificación inválida")
         token, expires_at = self.signer.issue(system.id, "pending", handle, expires_in, self._holder())

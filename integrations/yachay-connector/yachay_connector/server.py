@@ -31,8 +31,13 @@ from .selection import SelectionSigner
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 REGISTRY_PATH = Path(os.getenv("YACHAY_SYSTEMS", str(PROJECT_DIR / "systems.json"))).resolve()
 
+
+def _mode() -> str:
+    return os.getenv("YACHAY_MODE", "local").strip().lower()
+
+
 signing_key = os.getenv("YACHAY_SIGNING_KEY", "")
-connector = Connector(load_registry(REGISTRY_PATH), SelectionSigner(signing_key))
+connector = Connector(load_registry(REGISTRY_PATH), SelectionSigner(signing_key), remote=_mode() == "remote")
 
 mcp = MCPServer(
     "Yachay Connector",
@@ -204,10 +209,6 @@ def _create_remote_app():
     logging.basicConfig(level=logging.WARNING, handlers=[handler], force=True)
     logger.setLevel(logging.INFO)
     return RemoteGate(_mcp_app([public.hostname], "0.0.0.0", max_request_body_size=MAX_REMOTE_BODY), fixed_key_verifier(keys))
-
-
-def _mode() -> str:
-    return os.getenv("YACHAY_MODE", "local").strip().lower()
 
 
 def create_app():

@@ -161,7 +161,7 @@ Hay dos controles: la **clave de acceso** abre el endpoint y limita qué sistema
 |---|---|
 | `YACHAY_MODE` | `remote` (el `Dockerfile` ya lo pone) |
 | `YACHAY_PUBLIC_URL` | `https://<dominio del conector>/mcp` |
-| `YACHAY_SYSTEMS` | Archivo del entorno, copiado de `systems.remote.example.json` (sin secretos) |
+| `SYSTEMS_FILE` | Al construir la imagen: archivo del entorno, copiado de `systems.remote.example.json` (sin secretos). No definas `YACHAY_SYSTEMS` |
 | `YACHAY_SIGNING_KEY` | Secreto de 32 caracteres o más, distinto en cada entorno |
 | `YACHAY_ACCESS_KEYS` | Lista JSON de claves de acceso; guarda solo su SHA-256 |
 | La de cada `service_token_env` | Credencial del negocio creada en el POS (`POST /api/agent/credentials`) |
@@ -177,11 +177,11 @@ python -m yachay_connector.access ana pos
 
 Muestra la clave una sola vez y la entrada que se añade a la lista `YACHAY_ACCESS_KEYS`. No reutilices el nombre de una persona para otra.
 
-**Desplegar (Railway, cuando se autorice):** servicio desde este repositorio con *Root Directory* `integrations/yachay-connector`; usa el `Dockerfile` sin más archivos. Región de Virginia, **una sola réplica** (el límite de uso vive en memoria), *Serverless* apagado, *healthcheck* en `/health`, variables secretas selladas y dominio propio.
+**Desplegar (Railway, cuando se autorice):** servicio desde este repositorio con *Root Directory* `integrations/yachay-connector`; usa el `Dockerfile` sin más archivos y la variable `SYSTEMS_FILE`. Región de Virginia, **una sola réplica** (el límite de uso vive en memoria), *Serverless* apagado, *healthcheck* en `/health`, variables secretas selladas y dominio propio. No actives *TCP Proxy*: la comprobación de HTTPS confía en el encabezado del proxy.
 
 **Añadirlo en Claude:** en claude.ai → Customize → Connectors → Add custom connector, con la URL `https://<dominio>/mcp`, la opción «API key» y el encabezado `Authorization`. Si el formulario no ofrece «Authorization: Bearer», escribe el valor completo: `Bearer yck_…`. Después, abre la app del celular con la misma cuenta.
 
-**Revocar o cambiar una clave:** quita su entrada y vuelve a desplegar. Para cambiarla sin corte, añade antes la nueva con otro nombre; en Claude hay que quitar el conector y añadirlo otra vez.
+**Revocar o cambiar una clave:** quita su entrada y vuelve a desplegar. Para cambiarla sin corte, añade antes la nueva con **otro nombre** (con el mismo, los `selection_token` vigentes seguirían valiendo hasta que venza la sesión, máximo 24 horas); en Claude hay que quitar el conector y añadirlo otra vez.
 
 Documentación de referencia:
 - MCP Python SDK v2: https://py.sdk.modelcontextprotocol.io/
@@ -192,5 +192,5 @@ Documentación de referencia:
 - No hay aplicación Android nativa ni servicio de escucha local.
 - No hay lógica comercial ni modificación al POS.
 - No existe contrato `/api/agent/*` verificado en el POS real: debe implementarse dentro de ese sistema.
-- Testeado: `pytest` para router, contratos, identificación del vendedor, tokens y transporte MCP y acceso remoto (54 pruebas).
+- Testeado: `pytest` para router, contratos, identificación del vendedor, tokens y transporte MCP y acceso remoto (57 pruebas).
 - **Pendiente:** desplegar en staging y probar el modo remoto con el celular y Claude web.

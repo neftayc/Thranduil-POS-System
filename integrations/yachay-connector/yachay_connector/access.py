@@ -34,7 +34,7 @@ class AccessKey:
     systems: frozenset[str]
 
 
-# Set per request by RemoteGate; None means local mode (loopback only, no restriction).
+# Set per request by RemoteGate. In remote mode the connector refuses to work without it.
 current_access: ContextVar[AccessKey | None] = ContextVar("yachay_access", default=None)
 
 
@@ -82,8 +82,10 @@ class RemoteGate:
         return True
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] == "lifespan":
             return await self.app(scope, receive, send)
+        if scope["type"] != "http":
+            return await send({"type": "websocket.close", "code": 1008})
         if scope["path"] == "/health":
             return await PlainTextResponse("ok")(scope, receive, send)
         headers = Headers(scope=scope)

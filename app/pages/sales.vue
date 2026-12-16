@@ -54,5 +54,6 @@ onBeforeUnmount(() => {
     <SalesCheckoutView v-if="activeTab === 'checkout'" />
     <SalesReportsView v-if="activeTab === 'reports'" />
     <SalesSaleDetailModal />
+    <SalesConfirmSaleModal />
   </div>
 </template>

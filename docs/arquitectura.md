@@ -96,6 +96,7 @@ La papelería actual pasa a ser el **primer negocio** y su lógica propia el **p
 | D70 | Las **reservas de un pedido** vencen; por defecto a las 48 h, configurable por negocio (`tenant_settings.order_reservation_hours`, DP6-5) | Aprobada |
 | D71 | El **código del pedido** es una serie correlativa `P001-000123` (`document_series`, D42; DP6-6) | Aprobada |
 | D72 | La **caja** es opcional al inicio: cada negocio la activa con `tenant_settings.cash_sessions_required` cuando su personal esté listo | Aprobada |
+| D73 | **Conector remoto** (Claude web y celular): clave de acceso por persona en el encabezado, separada de la identidad del vendedor, que sigue en `/vincular`. Detalle en [conector-remoto.md](conector-remoto.md) | Programada; alojamiento y despliegue por autorizar |
 
 ### 2.1 Stack tecnológico
 

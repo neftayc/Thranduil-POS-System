@@ -143,7 +143,7 @@ Estados admitidos (los que devuelve el POS): `completed`, `pending_review`, `rej
 
 Si `systems.json` define `identification_url`, el conector llama `POST identification_url` con `{"protocol":"yachay-identification/1","action":"start"}` y espera `requires_identification`, `identification_id` (opaco), `user_code`, `verification_url` (mismo origen que `identification_url`, o que `verification_origin` si el sistema publica `/vincular` en otra URL; ver abajo) y `expires_in` (60–900 s). Luego `{"action":"status","identification_id":...}` devuelve `pending`, `denied`, `expired` o `approved` con `session` (opaca), `seller` (`name`, `role`) y `expires_at`. Desde ese momento envía `X-Yachay-Session` en contexto e instrucciones. Implementación de referencia: `docs/yachay-agent-api.md` del POS.
 
-**URL pública del enlace.** Si el POS define `POS_AGENT_PUBLIC_URL` (fase remota), su `verification_url` usa ese origen y ya no coincide con `identification_url` (que el conector puede seguir llamando por red interna). Declara entonces en `systems.json` el origen público permitido: `"verification_origin": "https://pos.ejemplo.pe"` (HTTPS, o HTTP solo en loopback; sin ruta). El conector acepta solo ese origen o el de `identification_url`; cualquier otro enlace se rechaza como posible phishing. El conector transmite el resultado **sin comprobar ni ejecutar la operación comercial**. El sistema debe validar identidad, permisos, reglas y precios, y **garantizar idempotencia por `request_id`** (reintentos con igual UUID nunca duplican una venta). Si hay timeout, la ejecución queda indeterminada: no afirmar éxito.
+**URL pública del enlace.** Si el POS define `POS_AGENT_PUBLIC_URL` (modo remoto), su `verification_url` usa ese origen y ya no coincide con `identification_url` (que el conector puede seguir llamando por red interna). Declara entonces en `systems.json` el origen público permitido: `"verification_origin": "https://pos.ejemplo.pe"` (HTTPS, o HTTP solo en loopback; sin ruta). El conector acepta solo ese origen o el de `identification_url`; cualquier otro enlace se rechaza como posible phishing. El conector transmite el resultado **sin comprobar ni ejecutar la operación comercial**. El sistema debe validar identidad, permisos, reglas y precios, y **garantizar idempotencia por `request_id`** (reintentos con igual UUID nunca duplican una venta). Si hay timeout, la ejecución queda indeterminada: no afirmar éxito.
 
 ## Instrucciones para Claude
 
@@ -151,11 +151,37 @@ Estas instrucciones base ya están incluidas en la descripción del servidor MCP
 
 > Cuando el usuario diga «vamos a vender», llama a `list_systems` y luego `select_system("pos")`. Si devuelve `requires_identification`, muestra el enlace y el código y pide al vendedor aprobarlo en la página del POS; nunca pidas su contraseña. Cuando diga «listo», llama a `check_identification`. Conserva el `selection_token` definitivo durante esta conversación. Para cada pedido, llama a `send_instruction` con el texto completo y un UUID nuevo. `completed` = venta registrada (da la referencia); `pending_review` = venta por confirmar, NO registrada (da la referencia y lo pendiente). Comunica las alertas de stock. Nunca declares una venta completada si el sistema no respondió `completed`.
 
-## Integración Claude Mobile
+## Modo remoto: Claude web y celular
 
-Claude Mobile utiliza conectores MCP **remotos**, configurados en `claude.ai` → Customize → Connectors → Add custom connector. El endpoint debe estar accesible por **HTTPS público**; `localhost` no funciona en Claude Mobile. Eso es la fase 2: hoy el servidor solo arranca en modo local.
+Claude web y el celular usan conectores MCP **remotos**: necesitan HTTPS público en el puerto 443. Diseño, costos y límites en [docs/conector-remoto.md](../../docs/conector-remoto.md). **Aún no está desplegado.**
 
-La identidad de cada vendedor ya no depende del acceso al conector: la establece cada sistema (enlace + código) y la valida en cada llamada. Aun así, la exposición remota necesitará su propio control de acceso al endpoint MCP; la clave `YACHAY_MCP_KEY` es solo de desarrollo y no debe usarse para eso.
+Hay dos controles: la **clave de acceso** abre el endpoint y limita qué sistemas se ven; la **vinculación** en `/vincular` dice quién es el vendedor. `YACHAY_MCP_KEY` es solo de desarrollo y el modo remoto la rechaza.
+
+| Variable | Valor en modo remoto |
+|---|---|
+| `YACHAY_MODE` | `remote` (el `Dockerfile` ya lo pone) |
+| `YACHAY_PUBLIC_URL` | `https://<dominio del conector>/mcp` |
+| `YACHAY_SYSTEMS` | Archivo del entorno, copiado de `systems.remote.example.json` (sin secretos) |
+| `YACHAY_SIGNING_KEY` | Secreto de 32 caracteres o más, distinto en cada entorno |
+| `YACHAY_ACCESS_KEYS` | Lista JSON de claves de acceso; guarda solo su SHA-256 |
+| La de cada `service_token_env` | Credencial del negocio creada en el POS (`POST /api/agent/credentials`) |
+| `PORT` | La pone el proveedor |
+
+Si algo falta o no es HTTPS público, el servidor no arranca e indica qué corregir.
+
+**Crear una clave** (nombre y sistemas permitidos):
+
+```bash
+python -m yachay_connector.access ana pos
+```
+
+Muestra la clave una sola vez y la entrada que se añade a la lista `YACHAY_ACCESS_KEYS`. No reutilices el nombre de una persona para otra.
+
+**Desplegar (Railway, cuando se autorice):** servicio desde este repositorio con *Root Directory* `integrations/yachay-connector`; usa el `Dockerfile` sin más archivos. Región de Virginia, **una sola réplica** (el límite de uso vive en memoria), *Serverless* apagado, *healthcheck* en `/health`, variables secretas selladas y dominio propio.
+
+**Añadirlo en Claude:** en claude.ai → Customize → Connectors → Add custom connector, con la URL `https://<dominio>/mcp`, la opción «API key» y el encabezado `Authorization`. Si el formulario no ofrece «Authorization: Bearer», escribe el valor completo: `Bearer yck_…`. Después, abre la app del celular con la misma cuenta.
+
+**Revocar o cambiar una clave:** quita su entrada y vuelve a desplegar. Para cambiarla sin corte, añade antes la nueva con otro nombre; en Claude hay que quitar el conector y añadirlo otra vez.
 
 Documentación de referencia:
 - MCP Python SDK v2: https://py.sdk.modelcontextprotocol.io/
@@ -166,5 +192,5 @@ Documentación de referencia:
 - No hay aplicación Android nativa ni servicio de escucha local.
 - No hay lógica comercial ni modificación al POS.
 - No existe contrato `/api/agent/*` verificado en el POS real: debe implementarse dentro de ese sistema.
-- Testeado: `pytest` para router, contratos, identificación del vendedor, tokens y transporte MCP (34 pruebas).
-- **Pendiente:** HTTPS público y control de acceso remoto (fase 2), prueba con Claude web/celular.
+- Testeado: `pytest` para router, contratos, identificación del vendedor, tokens y transporte MCP y acceso remoto (54 pruebas).
+- **Pendiente:** desplegar en staging y probar el modo remoto con el celular y Claude web.

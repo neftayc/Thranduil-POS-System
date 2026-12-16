@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .access import current_access
 from .registry import System
 from .selection import MAX_REF, Selection, SelectionError, SelectionSigner
 
@@ -55,17 +56,27 @@ class Connector:
         self.client = client
 
     def list_systems(self) -> dict[str, Any]:
-        return {"systems": [s.public() for s in self.systems.values()]}
+        return {"systems": [s.public() for s in self.systems.values() if self._permitted(s.id)]}
+
+    @staticmethod
+    def _permitted(system_id: str) -> bool:
+        access = current_access.get()
+        return access is None or system_id in access.systems
+
+    @staticmethod
+    def _holder() -> str | None:
+        access = current_access.get()
+        return access.id if access else None
 
     def _system(self, system_id: str) -> System:
         system = self.systems.get(system_id)
-        if not system:
+        if not system or not self._permitted(system_id):
             raise ConnectorError("Sistema no disponible o deshabilitado")
         return system
 
     def _verify(self, selection_token: str) -> tuple[System, Selection]:
         try:
-            selection = self.signer.verify(selection_token)
+            selection = self.signer.verify(selection_token, self._holder())
         except SelectionError as err:
             raise ConnectorError(str(err)) from err
         return self._system(selection.system), selection
@@ -164,7 +175,7 @@ class Connector:
         system = self._system(system_id)
         if not system.requires_identification:
             context = await self._context(system)  # fail closed: selection only after context retrieval
-            token, expires_at = self.signer.issue(system.id)
+            token, expires_at = self.signer.issue(system.id, holder=self._holder())
             return self._selected_response(system, token, expires_at, context)
 
         data = await self._identification(system, {"action": "start"})
@@ -177,7 +188,7 @@ class Connector:
                 or not any(_same_origin(link, allowed) for allowed in filter(None, (system.identification_url, system.verification_origin)))
                 or not isinstance(expires_in, int) or not 60 <= expires_in <= 900):
             raise ConnectorError("El sistema devolvió una identificación inválida")
-        token, expires_at = self.signer.issue(system.id, "pending", handle, expires_in)
+        token, expires_at = self.signer.issue(system.id, "pending", handle, expires_in, self._holder())
         return {
             "status": "requires_identification", "active_system": system.id, "name": system.name,
             "verification_url": link, "user_code": code, "expires_at": expires_at,
@@ -241,7 +252,7 @@ class Connector:
             raise ConnectorError("La sesión del vendedor vence en menos de un minuto; vuelve a identificarte")
         public_seller = {"name": _short_text(seller["name"], 120), "role": _short_text(seller["role"], 40)}
         context = await self._context(system, session)
-        token, expires_at = self.signer.issue(system.id, "active", session, ttl)
+        token, expires_at = self.signer.issue(system.id, "active", session, ttl, self._holder())
         return self._selected_response(system, token, expires_at, context, public_seller)
 
     async def get_system_context(self, selection_token: str) -> dict[str, Any]:

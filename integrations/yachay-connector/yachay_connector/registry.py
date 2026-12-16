@@ -1,6 +1,7 @@
 """Static allowlisted registry; the LLM cannot supply URLs or credentials."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 from dataclasses import dataclass
@@ -95,3 +96,23 @@ def load_registry(path: str | Path) -> dict[str, System]:
             tuple(aliases), cu, iu, env, ident, vorigin,
         )
     return systems
+
+
+def _public_https(url: str) -> bool:
+    p = urlsplit(url)
+    host = p.hostname or ""
+    try:
+        return p.scheme == "https" and ipaddress.ip_address(host).is_global
+    except ValueError:
+        return p.scheme == "https" and "." in host and not host.endswith((".localhost", ".local", ".internal"))
+
+
+def require_remote_ready(systems: dict[str, System]) -> None:
+    """Remote mode: every system is public HTTPS, identifies its sellers and declares its /vincular origin."""
+    if not systems:
+        raise RuntimeError("No hay sistemas habilitados en systems.json")
+    for s in systems.values():
+        if not s.identification_url or not s.verification_origin:
+            raise RuntimeError(f"{s.id}: el modo remoto exige identification_url y verification_origin")
+        if not all(map(_public_https, (s.context_url, s.instruction_url, s.identification_url, s.verification_origin))):
+            raise RuntimeError(f"{s.id}: el modo remoto exige URLs HTTPS públicas")

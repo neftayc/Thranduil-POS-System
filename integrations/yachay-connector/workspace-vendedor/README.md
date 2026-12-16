@@ -38,4 +38,4 @@ y exporta `YACHAY_MCP_KEY` en el entorno desde el que se abre Claude. Para vende
 
 ## Límites
 
-Solo local (mismo equipo que el POS y el conector). Claude web y celular requieren la fase 2 (HTTPS); allí la carpeta se reemplaza por el conector personalizado de claude.ai y unas instrucciones de proyecto con el mismo contenido de `CLAUDE.md`.
+Solo local (mismo equipo que el POS y el conector). Claude web y celular requieren el modo remoto del conector (HTTPS); allí la carpeta se reemplaza por el conector personalizado de claude.ai y unas instrucciones de proyecto con el mismo contenido de `CLAUDE.md`.

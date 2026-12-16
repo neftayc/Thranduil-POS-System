@@ -13,7 +13,7 @@ La aplicación Nuxt expone HTTP al conector Python. El servidor MCP vive en
    `yachay-pos` (`http://127.0.0.1:8000/mcp`), un `CLAUDE.md` que **abre el sistema
    en cada conversación** y permisos que bloquean terminal, edición y web. Los
    vendedores nunca abren la carpeta del repositorio (código y `.env`). Claude
-   web/celular requiere la fase 2 (HTTPS público).
+   web/celular usa el modo remoto del conector ([conector-remoto.md](conector-remoto.md)).
 3. **Primer mensaje** («hola», «vamos a vender»). Claude ofrece los sistemas
    (`list_systems`) sin que se lo pidan y, al elegir, llama `select_system("pos")`.
    El POS responde con un enlace propio (`/vincular`) y un código corto, por
@@ -56,7 +56,7 @@ POS_AGENT_TOKEN=<secreto independiente de al menos 32 caracteres>
 POS_AGENT_SESSION_KEY=<otro secreto de al menos 32 caracteres>
 POS_AGENT_STORAGE_DIR=.data/agent
 # Opcionales
-POS_AGENT_PUBLIC_URL=            # origen público de /vincular (fase 2); requiere verification_origin en systems.json
+POS_AGENT_PUBLIC_URL=            # origen público de /vincular (modo remoto); requiere verification_origin en systems.json
 POS_AGENT_REVIEW_TTL_HOURS=48    # vigencia de la reserva de una venta por confirmar
 POS_AGENT_DRY_RUN=               # 1 = solo validación: nunca registra ventas (apagado por defecto)
 POS_AGENT_SEARCH_AUTOINDEX=      # 1 = calcular vectores al buscar (ESCRIBE en la base; apagado; nunca con dry-run)

@@ -72,8 +72,10 @@ test('venta: cantidades, total y un solo registro aunque se pulse dos veces «Co
   await expect(line).toContainText(money(unit * 3))
   await expect(ticket(page).locator('footer')).toContainText(`Subtotal${money(unit * 3)}`)
 
-  // Idempotency: a double click sends one sale (same client_request_id until the answer arrives).
-  await ticket(page).getByRole('button', { name: 'Cobrar' }).dblclick()
+  // «Cobrar» asks for confirmation first; a double click on «Confirmar cobro» sends one sale.
+  await ticket(page).getByRole('button', { name: 'Cobrar' }).click()
+  await expect(page.locator('form').filter({ hasText: 'Total a cobrar' })).toContainText(money(unit * 3))
+  await page.getByRole('button', { name: 'Confirmar cobro' }).dblclick()
   await expect(ticket(page).getByText('Agrega productos para iniciar la venta.')).toBeVisible()
   await expect.poll(salesCount).toBe(before + 1)
   await page.waitForLoadState('networkidle')

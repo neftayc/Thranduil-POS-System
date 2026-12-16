@@ -61,9 +61,9 @@ def _reload(monkeypatch, **env):
     return importlib.import_module("yachay_connector.server")
 
 
-def test_only_explicit_local_mode_is_supported(monkeypatch):
-    with pytest.raises(RuntimeError, match="modo local"):
-        _reload(monkeypatch, YACHAY_MODE="remote")
+def test_local_mode_stays_on_loopback(monkeypatch):
+    with pytest.raises(RuntimeError, match="local o remote"):
+        _reload(monkeypatch, YACHAY_MODE="otro")
     with pytest.raises(RuntimeError, match="127.0.0.1"):
         _reload(monkeypatch, YACHAY_HOST="0.0.0.0")
     with pytest.raises(RuntimeError, match="32"):

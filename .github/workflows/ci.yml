@@ -68,6 +68,21 @@ jobs:
       - run: pnpm build
       - run: pnpm test
 
+  conector:
+    name: Tests del conector MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: integrations/yachay-connector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock.txt
+      - run: python -m pytest -q
+
   e2e:
     name: Recorridos E2E (línea base)
     runs-on: ubuntu-latest

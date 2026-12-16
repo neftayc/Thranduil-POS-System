@@ -8,9 +8,9 @@ El conector está integrado con el POS Nuxt de este repositorio. No contiene int
 - Credencial hacia el POS: `POS_AGENT_TOKEN`, igual al valor del `.env` raíz. Autentica al **servicio**, no al vendedor.
 - Identidad del vendedor: la establece el POS en `/vincular` (enlace + código). El conector la guarda cifrada dentro del `selection_token` y la reenvía en `X-Yachay-Session`.
 
-## Modo local de desarrollo (único modo de esta fase)
+## Modo local de desarrollo
 
-`YACHAY_MODE=local` (valor por defecto) exige escuchar en `127.0.0.1`/`localhost`; cualquier otro modo o host se rechaza al iniciar. El acceso remoto HTTPS (Claude web y celular) es la fase 2 y **no** debe reutilizar la clave de desarrollo.
+`YACHAY_MODE=local` (valor por defecto) exige escuchar en `127.0.0.1`/`localhost`; cualquier otro host se rechaza al iniciar. Para Claude web y celular existe `YACHAY_MODE=remote`, con sus propias claves de acceso ([README](README.md#modo-remoto-claude-web-y-celular)); no reutilices secretos entre ambos modos.
 
 `YACHAY_MCP_KEY` es **opcional y solo de desarrollo**: si se define (mínimo 32 caracteres), el endpoint exige el header `x-yachay-connector-key`. No identifica vendedores ni sustituye la vinculación.
 
@@ -63,8 +63,8 @@ Un token provisional, sin vendedor, firmado con otra clave o vencido se rechaza 
 
 ## Límites actuales
 
-- Solo local: Claude web/celular necesita la fase 2 (HTTPS público). El enlace `/vincular` usará entonces `POS_AGENT_PUBLIC_URL`, y `systems.json` debe declarar ese origen en `verification_origin`.
+- Claude web y celular no pueden usar este modo: necesitan el modo remoto, todavía sin desplegar.
 - La validación en lote de ventas por confirmar y los avisos programados son la etapa 2.
-- Sesiones y operaciones se guardan en archivos locales del POS: una sola instancia.
+- Sesiones y operaciones se guardan en la base del POS, pero los bloqueos y límites de `/vincular` viven en memoria: una sola instancia.
 
 Versiones probadas: Python 3.12, MCP SDK 2.3.0, `cryptography` 50. Documentación del SDK: [montaje ASGI](https://py.sdk.modelcontextprotocol.io/run/asgi/) y [MCPServer](https://py.sdk.modelcontextprotocol.io/api/mcp/server/mcpserver/server/).

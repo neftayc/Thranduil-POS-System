@@ -49,6 +49,11 @@ def _unb64(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
+def _aad(holder: str | None) -> bytes:
+    # Remote mode: the token only opens for the access key that requested it.
+    return b"yachay" if holder is None else b"yachay|" + holder.encode("utf-8")
+
+
 class SelectionSigner:
     def __init__(self, key: str, ttl_seconds: int = 3600):
         if len(key.encode("utf-8")) < 32:
@@ -59,7 +64,7 @@ class SelectionSigner:
         self.ttl = ttl_seconds
 
     def issue(self, system_id: str, state: str = "open", ref: str | None = None,
-              ttl_seconds: int | None = None) -> tuple[str, int]:
+              ttl_seconds: int | None = None, holder: str | None = None) -> tuple[str, int]:
         if state not in STATES:
             raise ValueError("Estado de selección inválido")
         if (state == "open") != (ref is None):
@@ -72,15 +77,15 @@ class SelectionSigner:
         expiry = int(time.time()) + ttl
         payload = {"v": VERSION, "sys": system_id, "st": state, "ref": ref, "exp": expiry, "n": secrets.token_hex(8)}
         nonce = os.urandom(12)
-        sealed = self._aead.encrypt(nonce, json.dumps(payload, separators=(",", ":")).encode("utf-8"), b"yachay")
+        sealed = self._aead.encrypt(nonce, json.dumps(payload, separators=(",", ":")).encode("utf-8"), _aad(holder))
         return _b64(nonce + sealed), expiry
 
-    def verify(self, token: str) -> Selection:
+    def verify(self, token: str, holder: str | None = None) -> Selection:
         if not isinstance(token, str) or not 40 <= len(token) <= 1400:
             raise SelectionError(INVALID)
         try:
             raw = _unb64(token)
-            body = json.loads(self._aead.decrypt(raw[:12], raw[12:], b"yachay"))
+            body = json.loads(self._aead.decrypt(raw[:12], raw[12:], _aad(holder)))
         except (InvalidTag, ValueError, UnicodeDecodeError, json.JSONDecodeError) as err:
             raise SelectionError(INVALID) from err
         try:

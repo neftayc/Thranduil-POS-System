@@ -113,6 +113,9 @@ enviar secretos al modelo ni al contexto.
   Los contadores y los turnos están en la base, así que valen aunque el servidor tenga
   varias instancias. La IP sale de `X-Forwarded-For` solo en Vercel, que sobrescribe ese
   encabezado; en otro alojamiento se usa la de la conexión, porque podría falsearse.
+  Detrás de otro proxy esa IP sería la misma para todos y compartirían el cupo de 30
+  fallos: para alojar el POS fuera de Vercel hay que adaptar antes `getClientIp`.
+  Si ya hay un intento en curso con el mismo código, los demás se rechazan sin esperar.
 - Antiphishing: `/vincular` no acepta el código en la URL (el vendedor lo escribe),
   avisa «Solo aprueba un código que tú mismo pediste en Claude en este momento»,
   muestra la hora en que se pidió el código, y Claude

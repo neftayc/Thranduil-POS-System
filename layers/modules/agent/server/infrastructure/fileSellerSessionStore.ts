@@ -11,7 +11,8 @@ const CODE = /^[A-Z0-9]{7}$/
 /** In-process turns per key: enough here, because the files belong to a single process. */
 const makeTurns = () => {
   const tails = new Map<string, Promise<unknown>>()
-  return async <T>(key: string, work: () => Promise<T>): Promise<T> => {
+  return async <T>(key: string, work: () => Promise<T>, ifBusy?: () => T): Promise<T> => {
+    if (ifBusy && tails.has(key)) return ifBusy()
     const turn = (tails.get(key) ?? Promise.resolve()).then(work)
     const tail = turn.catch(() => undefined)
     tails.set(key, tail)

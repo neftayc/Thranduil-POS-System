@@ -38,9 +38,13 @@ export const makeDrizzleSellerSessionStore = (tenant: TenantSource, options: { d
     }),
     listSessions: () => run(async tx => (await tx.execute<{ data: SellerSessionRecord }>(sql`
       select data from public.agent_seller_sessions where tenant_id = public.current_tenant()`)).map(r => r.data)),
-    async exclusive(key, work) {
+    async exclusive(key, work, ifBusy) {
       const name = `seller:${await tenant()}:${key}`
       return (options.lockDb ?? getLockDb('sellers')).transaction(async (tx) => {
+        if (ifBusy) {
+          const [lock] = await tx.execute<{ ok: boolean }>(sql`select pg_try_advisory_xact_lock(hashtextextended(${name}, 0)) as ok`)
+          return lock?.ok ? work() : ifBusy()
+        }
         // A stuck holder must not leave the seller waiting forever.
         await tx.execute(sql`select set_config('lock_timeout', '15s', true)`)
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${name}, 0))`)

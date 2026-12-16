@@ -261,7 +261,10 @@ test('M5: intentos en paralelo cuentan cada fallo y anulan el código a los 5', 
   const { sessions, auth } = await setup(t, undefined, { perEmail: 1000, perIp: 1000 })
   auth.state.signInDelay = 5
   const started = await sessions.start(LINK)
-  const results = await Promise.allSettled(Array.from({ length: 20 }, () => sessions.approve(started.user_code, 'ana@tienda.pe', 'mala')))
+  const results = []
+  for (let round = 0; round < MAX_APPROVAL_FAILURES + 2; round++) {
+    results.push(...await Promise.allSettled([1, 2, 3].map(() => sessions.approve(started.user_code, 'ana@tienda.pe', 'mala'))))
+  }
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 0)
   assert.equal(results.filter(r => /incorrectos|Demasiados/.test(r.reason?.message)).length, MAX_APPROVAL_FAILURES)
   assert.deepEqual(await sessions.status(started.identification_id), { status: 'denied' })

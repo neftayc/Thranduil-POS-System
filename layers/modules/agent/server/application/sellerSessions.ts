@@ -76,9 +76,10 @@ export interface SellerSessionStore {
   listSessions(): Promise<SellerSessionRecord[]>
   /**
    * Runs the work alone for that key, waiting for its turn, across every instance of the server. Not reentrant, and
-   * the work must not ask for a second key: each waiting turn takes a connection.
+   * the work must not ask for a second key: each waiting turn takes a connection. With `ifBusy` it never waits: public
+   * routes use it, so a burst of requests cannot hold the connections that the sellers' sessions need.
    */
-  exclusive<T>(key: string, work: () => Promise<T>): Promise<T>
+  exclusive<T>(key: string, work: () => Promise<T>, ifBusy?: () => T): Promise<T>
   /** Failures of the key in its current window, shared by every instance (successes never count). */
   countFailures(key: string, windowMs: number): Promise<number>
   addFailure(key: string, windowMs: number): Promise<void>
@@ -143,6 +144,7 @@ const NO_ROLE = 'Tu usuario no tiene un rol de vendedor válido en el POS. No se
 const DISABLED = 'Tu usuario está desactivado en el POS. No se puede preparar ni registrar ventas.'
 
 const INVALID_CODE = 'El código no existe o venció. Pide a Claude un código nuevo.'
+const IN_PROGRESS = 'Hay otro intento en curso con este código. Espera unos segundos y vuelve a intentarlo.'
 const TOO_MANY = 'Demasiados intentos fallidos. Espera unos minutos y pide a Claude un código nuevo.'
 
 /** Failed attempts are counted in fixed windows of 10 minutes. */
@@ -367,7 +369,7 @@ export const makeSellerSessions = (deps: {
         })
         // Shown ONLY on the seller's /vincular page; it must be typed in the Claude chat.
         return { name: profile.name, role: profile.role, expires_at: session.expires_at, match_code: matchCode }
-      })
+      }, () => { throw new IdentificationError(IN_PROGRESS) })
     },
 
     /**

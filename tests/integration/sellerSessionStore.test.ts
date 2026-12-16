@@ -85,10 +85,24 @@ describe.skipIf(!url)('seller sessions across instances', () => {
 
   it('counts every wrong password of a code, whichever instance receives it', async () => {
     const started = await start()
-    const results = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => instances[i % 2]!.approve(started.user_code, 'ana@x.pe', 'mala', 'test')))
+    const results: PromiseSettledResult<unknown>[] = []
+    for (let round = 0; round < MAX_APPROVAL_FAILURES + 2; round++) {
+      results.push(...await Promise.allSettled([0, 1, 0, 1].map(i => instances[i]!.approve(started.user_code, 'ana@x.pe', 'mala', 'test'))))
+    }
     const attempts = results.filter(r => r.status === 'rejected' && /incorrectos|Demasiados/.test((r.reason as Error).message))
     expect(attempts).toHaveLength(MAX_APPROVAL_FAILURES)
     expect(await instances[1]!.status(started.identification_id)).toEqual({ status: 'denied' })
+  })
+
+  it('answers at once when the code is taken, so a burst never keeps a seller waiting', async () => {
+    const started = await start()
+    let release!: () => void
+    const held = storeOn(two.db, two.lockDb).exclusive(`code:${started.user_code.replace('-', '')}`, () => new Promise<void>((resolve) => { release = resolve }))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const burst = await Promise.allSettled(Array.from({ length: 12 }, () => instances[0]!.approve(started.user_code, 'ana@x.pe', 'buena', 'test')))
+    expect(burst.every(r => r.status === 'rejected' && /otro intento en curso/.test((r.reason as Error).message))).toBe(true)
+    release()
+    await held
   })
 
   it('shares the failure counters between instances, per business, and restarts them after the window', async () => {

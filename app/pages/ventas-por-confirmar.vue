@@ -96,12 +96,13 @@ const previewFresh = (c: ReviewCase) => {
 
 const verify = async (c: ReviewCase) => {
   const e = edits[c.id]
+  // The preview is only valid for what was sent: an edit made meanwhile must be verified again.
+  const key = keyOf(c)
   e.busy = true
   e.message = ''
   try {
-    const body = payload(c)
-    e.preview = await $fetch<Preview>(`/api/agent/review/${c.id}/preview`, { method: 'POST', body })
-    e.previewKey = keyOf(c)
+    e.preview = await $fetch<Preview>(`/api/agent/review/${c.id}/preview`, { method: 'POST', body: payload(c) })
+    e.previewKey = key
     e.acceptChanges = false
     e.error = !e.preview.ok
     e.message = e.preview.ok ? `Todo verificado. Total ${money(e.preview.total)}.` : 'Corrige lo indicado antes de aprobar.'
@@ -110,6 +111,7 @@ const verify = async (c: ReviewCase) => {
     e.message = errorText(err, 'No se pudo verificar.')
   } finally {
     e.busy = false
+    if (keyOf(c) !== key) autoVerify(c)
   }
 }
 

@@ -85,7 +85,8 @@ export const useSalesPos = () => {
 
   // F2 search, F4 save as order, F8 register the sale.
   const handlePosHotkeys = (event: KeyboardEvent) => {
-    if (activeTab.value !== "pos") return;
+    // With the confirmation open, the shortcuts must not reach the search or the cart behind it.
+    if (activeTab.value !== "pos" || confirmingSale.value) return;
     if (event.key === "F2") {
       event.preventDefault();
       search.focusProductSearch();

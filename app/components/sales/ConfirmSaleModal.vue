@@ -15,6 +15,12 @@ const units = computed(() => cart.value.reduce((sum, item) => sum + Number(item.
 const close = () => {
   if (!loading.value) confirmingSale.value = false;
 };
+
+// Enter confirms. Focus waits a frame because the toaster also listens to F8 and takes the focus.
+const submitButton = useTemplateRef<HTMLButtonElement>("submitButton");
+watch(confirmingSale, (open) => {
+  if (open) requestAnimationFrame(() => submitButton.value?.focus());
+});
 </script>
 
 <template>
@@ -60,8 +66,8 @@ const close = () => {
             Volver
           </button>
           <button
+            ref="submitButton"
             type="submit"
-            autofocus
             class="flex-1 rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
             :disabled="loading"
           >

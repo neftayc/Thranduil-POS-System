@@ -7,9 +7,9 @@ export default defineModule({
   name: 'Papelería escolar',
   kind: 'vertical',
   menu: [
-    { to: '/utiles', label: 'Útiles', hint: 'Pedidos escolares inteligentes', group: 'operation', order: 30, permission: 'products.view' },
-    { to: '/stock-ai', label: 'Compra Escolar', hint: 'Reporte de compra urgente por stock', group: 'operation', order: 80, permission: 'purchases.register' },
-    { to: '/school-lists', label: 'Listas Escolares', hint: 'Colegios, grados y útiles', group: 'management', order: 70, permission: 'school_lists.edit' }
+    { to: '/utiles', label: 'Útiles', hint: 'Pedidos escolares inteligentes', group: 'stationery', order: 100, permission: 'products.view' },
+    { to: '/school-lists', label: 'Listas escolares', hint: 'Colegios, grados y útiles', group: 'stationery', order: 101, permission: 'school_lists.edit' },
+    { to: '/stock-ai', label: 'Compra escolar', hint: 'Reporte de compra urgente por stock', group: 'stationery', order: 102, permission: 'purchases.register' }
   ],
   routes: { api: ['/api/school', '/api/utiles', '/api/reports/school-restock'], pages: ['/utiles', '/stock-ai', '/school-lists'] }
 })

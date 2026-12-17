@@ -112,6 +112,8 @@
   - **Rutas de API:** los manifiestos todavía no las declaran. Cada módulo las suma al moverse a su capa (F8-T7, T9, T10), y desde ese momento sus rutas responden 404 si el módulo está apagado.
   - **Componente `AppSidebar.vue`:** queda para la Fase 9, que parte las páginas en componentes.
 
+- **Menú reorganizado:** Dashboard, Caja, Compras, Inventario, Ventas por confirmar, Productos, Reportes, Mantenimiento, Administración de usuarios y Papelería. Compras enlaza a una sola página. Papelería agrupa Útiles, Listas escolares, Compra escolar y Combos. El acceso a Combos en el menú requiere que Papelería y `kits` estén activos y que el usuario tenga `kits.plan`.
+
 ### F8-T3 — Consolidar el núcleo en `layers/core`
 - **Objetivo:** ubicar la funcionalidad de negocio en su capa y conservar la composición de módulos en la raíz (D36, D67).
 - **Pasos:**

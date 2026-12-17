@@ -3,38 +3,9 @@
 const mobileOpen = defineModel<boolean>('mobileOpen', { default: false })
 const emit = defineEmits<{ 'open-settings': [] }>()
 
-const route = useRoute()
-const navItems = useNavItems()
-
 const brandName = 'THRANDUIL'
 const SIDEBAR_STORAGE_KEY = 'thranduil_sidebar_collapsed_v1'
 const sidebarCollapsed = ref(false)
-
-const operationItems = computed(() => navItems.value.filter((item) => item.group === 'operacion'))
-const managementItems = computed(() => navItems.value.filter((item) => item.group === 'gestion'))
-
-const navItemClass = (to: string) =>
-  route.path === to
-    ? 'ui-nav-link sidebar-item-active flex items-center gap-3'
-    : 'ui-nav-link sidebar-item-inactive flex items-center gap-3'
-
-const desktopNavItemClass = (to: string) => [navItemClass(to), sidebarCollapsed.value ? 'justify-center px-0!' : '']
-
-const NAV_ICONS: Record<string, string> = {
-  '/': 'i-lucide-layout-grid',
-  '/inventory': 'i-lucide-package',
-  '/sales': 'i-lucide-calculator',
-  '/utiles': 'i-lucide-shopping-bag',
-  '/stock-ai': 'i-lucide-chart-column-big',
-  '/combos': 'i-lucide-shopping-basket',
-  '/customers': 'i-lucide-users',
-  '/school-lists': 'i-lucide-book-open',
-  '/product-profitability': 'i-lucide-chart-line',
-  '/financial-summary': 'i-lucide-chart-column',
-  '/executive-profitability': 'i-lucide-chart-column-increasing',
-}
-const DEFAULT_NAV_ICON = 'i-lucide-file-chart-column'
-const navIcon = (to: string) => NAV_ICONS[to] ?? DEFAULT_NAV_ICON
 
 const toggleSidebar = () => {
   sidebarCollapsed.value = !sidebarCollapsed.value
@@ -89,52 +60,11 @@ onMounted(() => {
         </div>
       </div>
 
-      <nav
-        class="flex-1 py-4 space-y-2"
-        :class="[
-          sidebarCollapsed ? 'px-2 overflow-y-hidden' : 'px-6 overflow-y-auto',
-        ]"
-      >
-        <p
-          v-if="!sidebarCollapsed"
-          class="px-2 pb-2 text-[11px] font-extrabold uppercase tracking-widest text-slate-500"
-        >
-          Principal
-        </p>
-        <NuxtLink
-          v-for="item in operationItems"
-          :key="item.to"
-          :to="item.to"
-          :class="desktopNavItemClass(item.to)"
-          :title="sidebarCollapsed ? item.label : undefined"
-        >
-          <UIcon :name="navIcon(item.to)" class="h-5 w-5 shrink-0" />
-          <span v-if="!sidebarCollapsed" class="truncate">{{
-            item.label
-          }}</span>
-        </NuxtLink>
-
-        <template v-if="managementItems.length">
-          <p
-            v-if="!sidebarCollapsed"
-            class="px-2 pt-6 pb-2 text-[11px] font-extrabold uppercase tracking-widest text-slate-500"
-          >
-            Gestion
-          </p>
-          <NuxtLink
-            v-for="item in managementItems"
-            :key="item.to"
-            :to="item.to"
-            :class="desktopNavItemClass(item.to)"
-            :title="sidebarCollapsed ? item.label : undefined"
-          >
-            <UIcon :name="navIcon(item.to)" class="h-5 w-5 shrink-0" />
-            <span v-if="!sidebarCollapsed" class="truncate">{{
-              item.label
-            }}</span>
-          </NuxtLink>
-        </template>
-      </nav>
+      <LayoutAppNavigation
+        class="min-h-0 flex-1 overflow-y-auto py-4"
+        :class="sidebarCollapsed ? 'px-2' : 'px-6'"
+        :collapsed="sidebarCollapsed"
+      />
 
       <div class="p-6" :class="sidebarCollapsed ? 'flex justify-center' : ''">
         <button
@@ -182,41 +112,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <p
-            class="mt-4 px-2 pb-2 text-[11px] font-extrabold uppercase tracking-widest text-slate-500"
-          >
-            Principal
-          </p>
-          <nav class="space-y-2">
-            <NuxtLink
-              v-for="item in operationItems"
-              :key="item.to"
-              :to="item.to"
-              :class="navItemClass(item.to)"
-            >
-              <UIcon :name="navIcon(item.to)" class="h-5 w-5 shrink-0" />
-              <span class="truncate">{{ item.label }}</span>
-            </NuxtLink>
-          </nav>
-
-          <template v-if="managementItems.length">
-            <p
-              class="mt-6 px-2 pb-2 text-[11px] font-extrabold uppercase tracking-widest text-slate-500"
-            >
-              Gestion
-            </p>
-            <nav class="space-y-2">
-              <NuxtLink
-                v-for="item in managementItems"
-                :key="item.to"
-                :to="item.to"
-                :class="navItemClass(item.to)"
-              >
-                <UIcon :name="navIcon(item.to)" class="h-5 w-5 shrink-0" />
-                <span class="truncate">{{ item.label }}</span>
-              </NuxtLink>
-            </nav>
-          </template>
+          <LayoutAppNavigation class="mt-4" />
         </aside>
       </div>
     </transition>

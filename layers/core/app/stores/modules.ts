@@ -1,12 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import type { Permission } from '../../server/shared/domain/permissions'
+import type { ModuleMenuItem } from '../../server/shared/modules/defineModule'
 
 declare const $fetch: <T>(url: string) => Promise<T>
 
-export type ModuleMenuEntry = { to: string; label: string; hint: string; group: 'operation' | 'management'; order: number; permission?: Permission }
-export type TenantModule = { id: string; name: string; kind: string; dependsOn: string[]; active: boolean; menu: ModuleMenuEntry[]; pages: string[] }
+export type TenantModule = { id: string; name: string; kind: string; dependsOn: string[]; active: boolean; menu: ModuleMenuItem[]; pages: string[] }
 
 const owns = (prefixes: readonly string[], path: string) => prefixes.some(p => path === p || path.startsWith(`${p}/`))
 

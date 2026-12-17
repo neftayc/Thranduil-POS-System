@@ -6,7 +6,7 @@ export default defineModule({
   name: 'Agente de ventas',
   kind: 'module',
   menu: [
-    { to: '/ventas-por-confirmar', label: 'Ventas por confirmar', hint: 'Revisa lo que dejó el agente de voz', group: 'operation', order: 90, permission: 'sales.approve' }
+    { to: '/ventas-por-confirmar', label: 'Ventas por confirmar', hint: 'Revisa lo que dejó el agente de voz', order: 50, permission: 'sales.approve' }
   ],
   routes: { api: ['/api/agent'], pages: ['/ventas-por-confirmar', '/vincular'] }
 })

@@ -7,7 +7,7 @@ export default defineModule({
   name: 'Combos',
   kind: 'module',
   menu: [
-    { to: '/combos', label: 'Combos', hint: 'Planifica combos por stock', group: 'operation', order: 40, permission: 'kits.plan' }
+    { to: '/combos', label: 'Combos', hint: 'Planifica combos por stock', group: 'stationery', order: 103, permission: 'kits.plan' }
   ],
   routes: { api: ['/api/combos'], pages: ['/combos'] }
 })

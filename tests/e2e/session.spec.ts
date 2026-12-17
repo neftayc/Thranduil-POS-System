@@ -4,9 +4,9 @@ import { expect, test } from '@playwright/test'
 import { signIn, type Role } from './helpers'
 
 const MENU: Record<Role, { visible: string[]; hidden: string[] }> = {
-  owner: { visible: ['Caja y TPV', 'Compra Escolar', 'Rentabilidad', 'Usuarios', 'Mantenimiento'], hidden: [] },
-  manager: { visible: ['Caja y TPV', 'Compra Escolar', 'Ventas por confirmar'], hidden: ['Rentabilidad', 'Usuarios', 'Mantenimiento'] },
-  cashier: { visible: ['Caja y TPV', 'Inventario'], hidden: ['Compra Escolar', 'Ventas por confirmar', 'Rentabilidad', 'Usuarios'] }
+  owner: { visible: ['Caja', 'Compra escolar', 'Rentabilidad por producto', 'Administración de usuarios', 'Configuración general', 'Combos'], hidden: [] },
+  manager: { visible: ['Caja', 'Compra escolar', 'Ventas por confirmar', 'Clientes'], hidden: ['Rentabilidad por producto', 'Administración de usuarios', 'Configuración general'] },
+  cashier: { visible: ['Caja', 'Inventario', 'Clientes', 'Útiles'], hidden: ['Compras', 'Compra escolar', 'Ventas por confirmar', 'Rentabilidad por producto', 'Administración de usuarios', 'Combos'] }
 }
 
 for (const role of Object.keys(MENU) as Role[]) {
@@ -17,14 +17,29 @@ for (const role of Object.keys(MENU) as Role[]) {
 
     await page.goto('/')
     await page.waitForLoadState('networkidle')
+    const nav = page.getByRole('navigation', { name: 'Menú principal' })
     // Client-side navigations reuse the store: no new call.
-    for (const label of ['Caja y TPV', 'Inventario']) {
-      await page.getByRole('link', { name: label }).first().click()
+    for (const label of ['Caja', 'Inventario']) {
+      await nav.getByRole('link', { name: label, exact: true }).click()
       await page.waitForLoadState('networkidle')
     }
     expect(calls).toBe(1)
 
-    for (const label of MENU[role].visible) await expect(page.getByRole('link', { name: label }).first()).toBeVisible()
-    for (const label of MENU[role].hidden) await expect(page.getByRole('link', { name: label })).toHaveCount(0)
+    for (const group of await nav.locator('details').all()) {
+      if (await group.getAttribute('open') === null) await group.locator('summary').click()
+    }
+
+    for (const label of MENU[role].visible) await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
+    for (const label of MENU[role].hidden) await expect(nav.getByRole('link', { name: label, exact: true })).toHaveCount(0)
+
+    if (role === 'owner') {
+      await expect(nav.locator(':scope > ul > li > a, :scope > ul > li > details > summary')).toHaveText([
+        'Dashboard', 'Caja', 'Compras', 'Inventario', 'Ventas por confirmar', 'Productos', 'Reportes',
+        'Mantenimiento', 'Administración de usuarios', 'Papelería'
+      ])
+      const stationery = nav.locator('details').filter({ has: page.locator('summary', { hasText: 'Papelería' }) })
+      await expect(stationery.getByRole('link')).toHaveText(['Útiles', 'Listas escolares', 'Compra escolar', 'Combos'])
+      await expect(nav.getByRole('link', { name: 'Compras', exact: true })).toHaveCount(1)
+    }
   })
 }

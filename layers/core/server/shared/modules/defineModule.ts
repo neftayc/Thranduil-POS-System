@@ -5,12 +5,13 @@ import type { SubscriberHandler } from '../infrastructure/outbox'
 // imports a module. Extension points and product attributes are added here when the first module needs them.
 
 export type ModuleKind = 'core' | 'module' | 'vertical'
+export type ModuleMenuGroup = 'reports' | 'maintenance' | 'stationery'
 
 export type ModuleMenuItem = {
   to: string
   label: string
   hint: string
-  group: 'operation' | 'management'
+  group?: ModuleMenuGroup
   order: number
   /** Only users with this permission see the entry. */
   permission?: Permission

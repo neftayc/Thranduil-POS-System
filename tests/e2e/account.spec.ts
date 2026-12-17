@@ -37,7 +37,7 @@ test('invitación por correo, enlace de un solo uso y recuperación de contrase�
 
   // The owner starts the invitation from the dashboard. The server rejects invalid email independently of the form.
   await signIn(page, 'owner')
-  await page.getByRole('link', { name: 'Usuarios', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Administración de usuarios', exact: true }).click()
   await expect(page).toHaveURL(/\/users$/)
   const invalidEmail = await page.request.post('/api/admin/create-user', { data: { email: 'sin-dominio', role: 'cashier' } })
   expect(invalidEmail.status()).toBe(400)
@@ -69,7 +69,7 @@ test('invitación por correo, enlace de un solo uso y recuperación de contrase�
   await invited.locator('input[type=password]').nth(1).fill('clave-invitado-1')
   await invited.getByRole('button', { name: 'Guardar y entrar' }).click()
   await expect(invited).toHaveURL(/\/$/)
-  await expect(invited.getByRole('link', { name: 'Caja y TPV' }).first()).toBeVisible()
+  await expect(invited.getByRole('link', { name: 'Caja', exact: true })).toBeVisible()
   await invited.context().close()
   await page.reload()
   await expect(membership.getByRole('cell', { name: 'Activo', exact: true })).toBeVisible()

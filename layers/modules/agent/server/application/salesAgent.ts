@@ -157,11 +157,14 @@ export const makeSalesAgent = (deps: SalesAgentDependencies) => async (request: 
       if (!op.price_review) delete op.price_review
       const alerts = await alertsFor(items.map(i => i.product_id), reservations, op.id)
       const pendingText = reasons.map(r => r.message).join(' ')
+      // The seller corrects once; what is still open goes to the review desk, so the chat never loops.
+      const leftForReview = op.messages.length > 1
       return finish({
         status: 'pending_review', operation_id: id,
-        message: `Venta por confirmar guardada (referencia ${id}). No se registró todavía: se validará en el POS. Motivo: ${pendingText}${reservations.length ? ' Se reservó el stock disponible de los artículos identificados.' : ''}${notesText(extra)}${alertText(alerts)}`,
+        message: `Venta por confirmar guardada (referencia ${id}). No se registró todavía: se validará en el POS. Motivo: ${pendingText}${reservations.length ? ' Se reservó el stock disponible de los artículos identificados.' : ''}${notesText(extra)}${alertText(alerts)}${leftForReview ? ' Ya se usó la corrección: no preguntes más; el encargado la completa en «Ventas por confirmar».' : ''}`,
         result: {
           reference: id,
+          next_step: leftForReview ? 'left_for_review' : 'ask_seller_once',
           // Agent 1's doubt code (ambiguous_product, product_not_found…) and the ungrounded flag are kept.
           reasons: reasons.map(({ code, line, message, detail }) => ({
             code, ...(line ? { line } : {}), message,

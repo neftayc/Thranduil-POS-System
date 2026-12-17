@@ -1427,6 +1427,18 @@ test('orquestador con registrador: consolidado → paso 3 (directo, dry-run y pr
   assert.equal((await makeSalesAgent(d.dependencies)(instruction('vende dos cuadernos A4, efectivo'), ANA)).status, 'completed')
 })
 
+test('una sola corrección: si la duda sigue, queda para el encargado con todas sus líneas y sin venta', async t => {
+  const doubt = () => consolidatedOf({ lines: [cline(), cline({ phrase: 'un plumón jumbo', product_id: null, confidence: 'baja', question: '¿Cuál plumón?' })] })
+  const s = await setup(t, { drafts: [doubt(), doubt()] })
+  s.dependencies.registrar = makeConsolidatedRegistrar(s.catalog)
+  const agent = makeSalesAgent(s.dependencies)
+  const first = await agent(instruction(DICTADO), ANA)
+  assert.equal(first.result.next_step, 'ask_seller_once')
+  const second = await agent(follow(first.operation_id, 'plumón jumbo 123'), ANA)
+  assert.deepEqual([second.status, second.result.next_step, s.counts.execute], ['pending_review', 'left_for_review', 0])
+  assert.equal((await s.dependencies.store.getOperation(first.operation_id)).consolidated.lines.length, 2)
+})
+
 test('orquestador con registrador: el seguimiento recibe el consolidado previo; idempotencia igual', async t => {
   const seen = []
   const queue = [consolidatedOf({ lines: [cline({ confidence: 'baja', question: '¿Cuál?' })] }), consolidatedOf()]

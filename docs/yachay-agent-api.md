@@ -197,7 +197,7 @@ Para completar o anular una venta por confirmar se usa su `operation_id` y un
 | Estado | Significado |
 | --- | --- |
 | `completed` | Venta registrada a nombre del vendedor; `result.reference`, `total`, `items`, `alerts`. |
-| `pending_review` | Venta por confirmar, NO registrada. `result.reference`, `reasons` (códigos), `pending` (texto), `items`, `reservations`, `review_expires_at`, `alerts`. |
+| `pending_review` | Venta por confirmar, NO registrada. `result.reference`, `reasons` (códigos), `pending` (texto), `items`, `reservations`, `review_expires_at`, `alerts` y `next_step`: `ask_seller_once` (el vendedor puede corregir una vez) o `left_for_review` (ya corrigió y sigue la duda: no se pregunta más; la completa el encargado). |
 | `rejected` | Cancelación, petición no soportada, venta por confirmar vencida o vendedor no autorizado al registrar. Leer `message`. |
 | `pending` | Trabajo concurrente o resultado indeterminado; reintentar el mismo `request_id`, no afirmar éxito. |
 

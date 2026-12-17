@@ -1,6 +1,6 @@
 # Fase 2 — Multi-negocio
 
-> **Estado:** Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02 · Pendiente: F2-T6 y la ventana (D21) al publicar, y los ensayos en staging (§9). · **Detalle:** completo (tablas, datos, RLS).
+> **Estado:** Publicada el 2026-12-16, con F2-T6 ([registro](../publicacion-2026-12-16.md)) · Terminada en desarrollo (2026-12-02) · Validada el 2026-12-02. · **Detalle:** completo (tablas, datos, RLS).
 > Referencias de [`../arquitectura.md`](../arquitectura.md): §5.2, §6.3, §6.4, §7, §10 y D4, D7, D20, D21, D37, D42–D45.
 > Las referencias a `baseline.sql` apuntan a `supabase/migrations/20261116120000_baseline.sql` al 2026-11-18.
 

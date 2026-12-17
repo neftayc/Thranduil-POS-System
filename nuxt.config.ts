@@ -57,7 +57,6 @@ export default defineNuxtConfig({
     }
   },
   runtimeConfig: {
-    posAgentToken: process.env.POS_AGENT_TOKEN || '',
     // Encrypts the per-seller Supabase sessions opened from /vincular (min. 32 chars).
     posAgentSessionKey: process.env.POS_AGENT_SESSION_KEY || '',
     // Optional public origin for the /vincular link; defaults to the request origin.

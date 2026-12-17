@@ -52,8 +52,7 @@ Solo `completed` con referencia acredita una venta registrada.
 El POS se inicia como siempre, en `http://127.0.0.1:3000`. Configura en `.env`:
 
 ```dotenv
-POS_AGENT_TOKEN=<secreto independiente de al menos 32 caracteres>
-POS_AGENT_SESSION_KEY=<otro secreto de al menos 32 caracteres>
+POS_AGENT_SESSION_KEY=<secreto de al menos 32 caracteres>
 POS_AGENT_STORAGE_DIR=.data/agent
 # Opcionales
 POS_AGENT_PUBLIC_URL=            # origen público de /vincular (modo remoto); requiere verification_origin en systems.json
@@ -64,7 +63,7 @@ POS_AGENT_SEARCH_AUTOINDEX=      # 1 = calcular vectores al buscar (ESCRIBE en l
 
 Genera cada secreto con `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
 En `nuxt build` + `node .output/server/index.mjs` las variables se leen en
-ejecución con prefijo `NUXT_` (`NUXT_POS_AGENT_TOKEN`, `NUXT_POS_AGENT_SESSION_KEY`, …);
+ejecución con prefijo `NUXT_` (`NUXT_POS_AGENT_SESSION_KEY`, …);
 `nuxt dev` las toma del `.env`.
 
 - **Credencial por negocio (F8-T5, D54):** el dueño la crea con `POST /api/agent/credentials` (`{ "label": "…" }`, permiso `settings.manage`).
@@ -72,7 +71,7 @@ ejecución con prefijo `NUXT_` (`NUXT_POS_AGENT_TOKEN`, `NUXT_POS_AGENT_SESSION_
   - El negocio del agente sale de esa credencial: catálogo, precios, ventas, operaciones y sesiones de vendedores.
   - Con `GET /api/agent/credentials` se listan y con `DELETE /api/agent/credentials/:id` se revocan.
   - En el conector, cada negocio es un «sistema» de `systems.json` con su propio `service_token_env`.
-- `POS_AGENT_TOKEN`: credencial única **conector → POS**, de transición. Mientras exista, apunta al negocio de respaldo; se retira cuando cada negocio tenga la suya. No identifica a ningún vendedor.
+- `POS_AGENT_TOKEN` **ya no se lee en el POS** (retirado el 2026-12-16). Solo es el nombre de la variable con la que el **conector** guarda la credencial de su negocio. No identifica a ningún vendedor.
 - `POS_AGENT_SESSION_KEY`: cifra (AES-256-GCM) las sesiones Supabase que abre cada
   vendedor en `/vincular`. Cambiarla invalida todas las sesiones vigentes.
 - `POS_AGENT_SELLER_ACCESS_TOKEN` **ya no existe**: cada venta se registra con la
@@ -90,7 +89,7 @@ enviar secretos al modelo ni al contexto.
 
 - El conector nunca ve contraseñas ni decide quién es el vendedor. Solo guarda,
   dentro de su `selection_token` cifrado, la referencia opaca que emite el POS y la
-  envía en `X-Yachay-Session` junto con `Authorization: Bearer <POS_AGENT_TOKEN>`.
+  envía en `X-Yachay-Session` junto con `Authorization: Bearer <credencial del negocio>`.
 - En `/vincular` el POS abre una sesión **propia del vendedor** con
   `signInWithPassword`. Se guardan solo hashes y tokens cifrados en la base
   (`agent_identifications` y `agent_seller_sessions`). No se usa la clave de servicio para
@@ -133,7 +132,7 @@ sin configurar.
 
 ## POST /api/agent/identification (`yachay-identification/1`)
 
-Solo para el conector (`Authorization: Bearer <POS_AGENT_TOKEN>`).
+Solo para el conector (`Authorization: Bearer <credencial del negocio>`).
 
 ```json
 { "protocol": "yachay-identification/1", "action": "start" }

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 dotenv.config({ quiet: true })
 const base = (process.env.POS_AGENT_BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
 const key = process.env.POS_AGENT_TOKEN
-if (!key || key.length < 32) throw new Error('Configura POS_AGENT_TOKEN en .env; su valor nunca se imprime')
+if (!key || key.length < 32) throw new Error('Configura POS_AGENT_TOKEN en .env con la credencial del negocio; su valor nunca se imprime')
 const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
 const call = async (path, body, auth = true) => {
   const response = await fetch(base + path, { method: body ? 'POST' : 'GET', headers: auth ? headers : { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) })

@@ -124,7 +124,7 @@ Los valores son una estimación para dictado humano; se ajustan tras la prueba e
 | `YACHAY_SIGNING_KEY` | Cambiarla y reiniciar | Todos vuelven a vincularse |
 | `POS_AGENT_SESSION_KEY` | Cambiarla en el POS | Todos vuelven a vincularse |
 
-En modo remoto se usa la **credencial por negocio** (D54), no el `POS_AGENT_TOKEN` de transición. Cada entorno tiene secretos distintos, guardados en el proveedor y nunca en Git.
+Se usa siempre la **credencial por negocio** (D54); el POS ya no acepta una clave única. Cada entorno tiene secretos distintos, guardados en el proveedor y nunca en Git.
 
 ## 7. Qué falta en el POS antes de abrirlo
 

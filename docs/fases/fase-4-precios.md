@@ -256,6 +256,7 @@ Aplicar la regla de `fases/README.md`. Además:
   - reglas con moneda ≠ la del negocio.
 - **Terminado cuando:** existe un informe revisado con el dueño y los datos corregidos o aceptados. Las reglas con unidad mal escrita **hoy no aplican**: corregirlas **cambia precios**, y el dueño decide cada una.
 - **Implementación (2026-12-05).**
+  - **Resultado con datos reales y decisión del dueño (2026-12-16):** [4 precios con unidad sin configurar](anexos/fase-4-precios-sin-unidad.md); se corrigen al publicar.
   - `scripts/audit/pricing-rules.sql` corre en una transacción de solo lectura: `psql "$DATABASE_ADMIN_URL" -f scripts/audit/pricing-rules.sql`. Devuelve tres resultados:
     - una fila por hallazgo;
     - los clientes de grupos inactivos;

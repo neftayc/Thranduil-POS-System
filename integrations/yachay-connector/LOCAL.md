@@ -5,7 +5,8 @@ El conector está integrado con el POS Nuxt de este repositorio. No contiene int
 - POS: `http://127.0.0.1:3000`
 - Endpoint MCP: `http://127.0.0.1:8000/mcp`
 - Sistema habilitado: `pos` (requiere identificación del vendedor: `identification_url` en `systems.json`)
-- Credencial hacia el POS: `POS_AGENT_TOKEN`, igual al valor del `.env` raíz. Autentica al **servicio**, no al vendedor.
+- Credencial hacia el POS: `POS_AGENT_TOKEN`, con la credencial del negocio creada en el POS (`POST /api/agent/credentials`, [detalle](../../docs/yachay-agent-api.md)).
+  Autentica al **servicio**, no al vendedor.
 - Identidad del vendedor: la establece el POS en `/vincular` (enlace + código). El conector la guarda cifrada dentro del `selection_token` y la reenvía en `X-Yachay-Session`.
 
 ## Modo local de desarrollo

@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { createError, getHeader, getRequestIP, getRequestURL, setHeader, type H3Event } from 'h3'
 import { makeSalesAgent } from '../application/salesAgent'
@@ -28,24 +28,21 @@ export const SELLER_SESSION_HEADER = 'x-yachay-session'
 
 /**
  * Verifies the connector credential and returns its business (F8-T5, D54): the business comes from the credential,
- * never from the request. The single POS_AGENT_TOKEN still maps to the fallback business until every business has
- * its own credential; remove it then.
+ * never from the request.
  */
 export const requireAgentCredential = async (event: H3Event): Promise<string> => {
   setHeader(event, 'Cache-Control', 'no-store')
   const supplied = getHeader(event, 'authorization') || ''
   const token = /^Bearer (\S{32,})$/.exec(supplied)?.[1]
-  const fromCredential = token ? await credentialTenant(token) : null
-  if (fromCredential) return (event.context.agentTenantId = await requireAgentModule(fromCredential))
-  const expected = String(useRuntimeConfig(event).posAgentToken || '')
-  const digest = (value: string) => createHash('sha256').update(value).digest()
-  if (expected.length >= 32 && timingSafeEqual(digest(supplied), digest(`Bearer ${expected}`))) {
-    return (event.context.agentTenantId = await requireAgentModule(await fallbackTenant()))
-  }
-  throw createError({ statusCode: 401, statusMessage: 'Credencial del conector inválida' })
+  const tenant = token ? await credentialTenant(token) : null
+  if (!tenant) throw createError({ statusCode: 401, statusMessage: 'Credencial del conector inválida' })
+  return (event.context.agentTenantId = await requireAgentModule(tenant))
 }
 
-/** /vincular has no credential: the business is the one of the identification code. */
+/**
+ * /vincular has no credential: the business is the one of the identification code. An unknown code goes to the
+ * fallback business only so its failure counts towards the limit per IP; no identification matches it there.
+ */
 export const useIdentificationTenant = async (event: H3Event, userCode: string) => {
   const found = await identificationTenant(userCode.replace('-', '').toUpperCase())
   if (found === 'ambiguous') throw createError({ statusCode: 400, statusMessage: 'Código inválido. Pide uno nuevo en Claude.' })

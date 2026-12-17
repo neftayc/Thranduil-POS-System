@@ -191,7 +191,7 @@
   - **Rutas:** `GET`, `POST` y `DELETE /api/agent/credentials`, con `settings.manage`. El token solo se muestra al crearlo.
   - **Contexto:** `context.get.ts` toma la moneda y el idioma de `tenant_settings`.
   - **Catálogo del agente (heredado de F7):** las 8 consultas filtran por negocio. `search_products_hybrid` busca en todos los negocios, así que sus resultados se limitan a los productos activos del negocio.
-  - **Transición:** `POS_AGENT_TOKEN` sigue aceptándose y apunta al negocio de respaldo hasta que cada negocio tenga su credencial. Se retira después de publicar.
+  - **Transición, terminada (2026-12-16):** el POS ya no acepta la clave única `POS_AGENT_TOKEN`; solo credenciales por negocio.
   - **Test `tests/isolation/agentCredentials.test.ts`:**
     - cada token resuelve a su propio negocio;
     - un token revocado o falso no resuelve a ninguno;
@@ -385,7 +385,7 @@ Número reservado para trazabilidad. El desarrollo se planificará después de F
   - **Bloqueo del agente:** la conexión del bloqueo admite varios negocios a la vez (`POS_AGENT_LOCK_CONNECTIONS`, 10 por defecto). Antes un negocio esperaba al otro en lugar de recibir «ocupado».
   - **Seed:** usa las tablas `pap_*`. El CI fallaba al aplicar las migraciones y el seed.
 - **Antes de publicar:**
-  - Retirar `POS_AGENT_TOKEN` y el negocio de respaldo, que hoy reciben los códigos desconocidos.
+  - ~~Retirar `POS_AGENT_TOKEN`~~: hecho el 2026-12-16. El negocio de respaldo se conserva solo para contar por IP los códigos desconocidos de `/vincular`; antes de dar de alta un segundo negocio, ese contador debe ser común a todos.
   - Comprobar en staging que el turno del agente no choca con `idle_in_transaction_session_timeout`.
 - **Para después:**
   - Cachear por sesión los módulos activos en el guard; hoy cuesta una consulta por petición.

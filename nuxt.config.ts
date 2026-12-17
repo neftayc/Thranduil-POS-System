@@ -30,8 +30,33 @@ export default defineNuxtConfig({
     clientBundle: { scan: true }
   },
   css: ['~/assets/css/main.css'],
+  // Only in the build: the dev server needs eval, web sockets and the DevTools iframe.
+  $production: {
+    routeRules: {
+      '/**': {
+        headers: {
+          // 'unsafe-inline': Nuxt writes its config in an inline script and Vue sets inline styles.
+          'Content-Security-Policy': [
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline'",
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "font-src 'self' data: https://fonts.gstatic.com",
+            "img-src 'self' data: blob:",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'"
+          ].join('; '),
+          'X-Frame-Options': 'DENY',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+          'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()'
+        }
+      }
+    }
+  },
   runtimeConfig: {
-    posAgentToken: process.env.POS_AGENT_TOKEN || '',
     // Encrypts the per-seller Supabase sessions opened from /vincular (min. 32 chars).
     posAgentSessionKey: process.env.POS_AGENT_SESSION_KEY || '',
     // Optional public origin for the /vincular link; defaults to the request origin.

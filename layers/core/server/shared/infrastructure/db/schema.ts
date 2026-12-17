@@ -1389,7 +1389,7 @@ export const stockCostLayers = pgTable("stock_cost_layers", {
 	check("stock_cost_layers_cost_unit_check", sql`cost_unit >= (0)::numeric`),
 	check("stock_cost_layers_qty_in_check", sql`qty_in >= (0)::numeric`),
 	check("stock_cost_layers_qty_remaining_check", sql`qty_remaining >= (0)::numeric`),
-	check("stock_cost_layers_source_check", sql`source = ANY (ARRAY['purchase'::text, 'adjustment'::text, 'return'::text, 'transfer'::text, 'reconciliation'::text, 'auto-balance'::text]))) NOT VALID`),
+	check("stock_cost_layers_source_check", sql`source = ANY (ARRAY['purchase'::text, 'adjustment'::text, 'return'::text, 'transfer'::text, 'reconciliation'::text, 'auto-balance'::text])`),
 ]);
 
 export const supplierQuoteItems = pgTable("supplier_quote_items", {
@@ -1474,7 +1474,7 @@ export const stockMovements = pgTable("stock_movements", {
 	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
 	pgPolicy("stock_movements_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
-	check("stock_movements_movement_type_check", sql`movement_type = ANY (ARRAY['purchase'::text, 'purchase_correction'::text, 'sale'::text, 'sale_void'::text, 'return'::text, 'adjustment_in'::text, 'adjustment_out'::text, 'transfer_out'::text, 'transfer_in'::text, 'reconciliation'::text, 'adjust'::text]))) NOT VALID`),
+	check("stock_movements_movement_type_check", sql`movement_type = ANY (ARRAY['purchase'::text, 'purchase_correction'::text, 'sale'::text, 'sale_void'::text, 'return'::text, 'adjustment_in'::text, 'adjustment_out'::text, 'transfer_out'::text, 'transfer_in'::text, 'reconciliation'::text, 'adjust'::text])`),
 ]);
 
 export const supplierQuotes = pgTable("supplier_quotes", {

@@ -5,9 +5,13 @@ definePageMeta({ layout: 'blank' })
 // here with HIS/HER own POS user, never in the chat.
 useHead({ title: 'Vincular Claude · THRANDUIL' })
 
-// No prefill from the URL: the POS never generates links with ?code=, so a prefilled code
-// could only come from someone else (device-flow phishing). The seller types the code.
-const code = ref('')
+// The link from Claude carries the code (/vincular#ABC-DEFG). A link sent by someone else could too
+// (device-flow phishing): the page shows the code and its time to compare, and nothing is linked until
+// the seller gives the match number to their own chat.
+const route = useRoute()
+const codeFromLink = () => /^#[A-Za-z0-9]{3}-?[A-Za-z0-9]{4}$/.test(route.hash) ? route.hash.slice(1).toUpperCase() : ''
+const code = ref(codeFromLink())
+watch(() => route.hash, () => { code.value = codeFromLink() || code.value })
 const email = ref('')
 const password = ref('')
 const loading = ref(false)

@@ -76,7 +76,7 @@ test('inicia con enlace propio, código corto y vencimiento; queda pendiente has
   const started = await sessions.start(LINK)
   assert.equal(started.status, 'requires_identification')
   assert.match(started.user_code, /^[A-Z2-9]{3}-[A-Z2-9]{4}$/)
-  assert.equal(started.verification_url, LINK)
+  assert.equal(started.verification_url, `${LINK}#${started.user_code}`)
   assert.equal(started.expires_in, 600)
   assert.deepEqual(await sessions.status(started.identification_id), { status: 'pending' })
   assert.deepEqual(await sessions.status(started.identification_id.replace(/.$/, 'x')), { status: 'denied' })

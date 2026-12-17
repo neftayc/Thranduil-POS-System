@@ -270,7 +270,8 @@ export const makeSellerSessions = (deps: {
         status: 'requires_identification' as const,
         identification_id: `${record.id}.${secret}`,
         user_code: code,
-        verification_url: verificationUrl,
+        // In the fragment: the browser never sends it to the server, so it stays out of the logs.
+        verification_url: `${verificationUrl}#${code}`,
         expires_in: IDENTIFICATION_TTL_SECONDS
       }
     },

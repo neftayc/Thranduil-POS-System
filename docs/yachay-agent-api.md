@@ -18,7 +18,7 @@ La aplicación Nuxt expone HTTP al conector Python. El servidor MCP vive en
    (`list_systems`) sin que se lo pidan y, al elegir, llama `select_system("pos")`.
    El POS responde con un enlace propio (`/vincular`) y un código corto, por
    ejemplo `7RX-PXP9`, válido 10 minutos.
-4. **Iniciar sesión en el POS.** El vendedor abre el enlace, escribe el código, su
+4. **Iniciar sesión en el POS.** El vendedor abre el enlace, que ya trae el código, y escribe su
    correo y su contraseña **en la página del POS** (nunca en el chat) y aprueba.
 5. **Emparejar con el número.** Al aprobar, la página muestra un número de 3
    dígitos. El vendedor se lo dice a Claude («472»); Claude llama
@@ -110,8 +110,9 @@ enviar secretos al modelo ni al contexto.
   y 30 por IP cada 10 minutos (quien conozca el correo de un vendedor no puede
   bloquearlo desde otra red; el mensaje no revela si el correo existe). Peticiones sin código válido no cuentan. Aprobar un código y entregar la
   sesión son transiciones atómicas: un código crea una sola sesión y se entrega una vez.
-- Antiphishing: `/vincular` no acepta el código en la URL (el vendedor lo escribe),
-  avisa «Solo aprueba un código que tú mismo pediste en Claude en este momento»,
+- Antiphishing: el enlace lleva el código en el fragmento (`/vincular#7RX-PXP9`), que no llega al
+  servidor ni a sus registros. Un tercero podría enviar un enlace así: la barrera es el número que
+  el vendedor pasa a su propio chat. La página muestra el código para compararlo, avisa «Solo aprueba un código que tú mismo pediste en Claude en este momento»,
   muestra la hora en que se pidió el código, y Claude
   muestra el nombre y el rol del vendedor aprobado y pide confirmar que es él o ella.
 - Revocar es inmediato en el POS y no lo deshace una renovación de token en curso
@@ -130,7 +131,7 @@ Solo para el conector (`Authorization: Bearer <POS_AGENT_TOKEN>`).
 ```json
 { "protocol": "yachay-identification/1", "action": "start" }
 ```
-→ `{ "status": "requires_identification", "identification_id": "<opaco>", "user_code": "7RX-PXP9", "verification_url": "http://127.0.0.1:3000/vincular", "expires_in": 600 }`
+→ `{ "status": "requires_identification", "identification_id": "<opaco>", "user_code": "7RX-PXP9", "verification_url": "http://127.0.0.1:3000/vincular#7RX-PXP9", "expires_in": 600 }`
 
 ```json
 { "protocol": "yachay-identification/1", "action": "status", "identification_id": "<opaco>" }

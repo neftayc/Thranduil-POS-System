@@ -8,6 +8,8 @@ La referencia revisada es `main` en `5b4f612`. La guía de F0-T0 ya está prepar
 
 **Prueba transversal en staging (F6-T13).** Con dos negocios sintéticos, iniciar sesión, elegir B, abrir caja, cobrar un pedido, perder la respuesta después del commit y reintentar el mismo cobro. Debe existir una sola venta, con un solo cobro y una salida de stock por la cantidad vendida en B. El cierre cuadra y los datos de A conservan sus valores iniciales. Los casos de caja, precio pactado y selección de negocio están en las fases 2, 5 y 6.
 
+**Publicado en producción el 2026-12-16:** ver el [registro y los pendientes](../publicacion-2026-12-16.md).
+
 ## Fases
 
 | Fase | Documento | Detalle | Estado |

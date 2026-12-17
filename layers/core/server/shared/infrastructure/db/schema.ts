@@ -1697,6 +1697,7 @@ export const memberships = pgTable("memberships", {
 	role: text().notNull(),
 	active: boolean().default(true).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	invitationPending: boolean("invitation_pending").default(false).notNull(),
 }, (table) => [
 	index("memberships_user_idx").using("btree", table.userId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
@@ -1710,6 +1711,7 @@ export const memberships = pgTable("memberships", {
 			name: "memberships_user_id_fkey"
 		}).onDelete("cascade"),
 	pgPolicy("memberships_read", { as: "permissive", for: "select", to: ["app_backend", "authenticated"], using: sql`((user_id = current_app_user()) OR ((tenant_id = ( SELECT current_tenant() AS current_tenant)) AND has_tenant_role('{owner}'::text[])))` }),
+	check("memberships_pending_inactive", sql`(NOT invitation_pending) OR (NOT active)`),
 ]);
 
 export const membershipPermissions = pgTable("membership_permissions", {

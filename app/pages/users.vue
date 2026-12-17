@@ -1,55 +1,65 @@
 <script setup lang="ts">
+import type { CreateUserResult, UserRole, UserRow } from '../../layers/core/server/contexts/identity'
+
 definePageMeta({ permission: 'users.manage' })
 
-const users = ref<any[]>([])
+const users = ref<UserRow[]>([])
 const message = ref('')
+const failed = ref(false)
 const loading = ref(false)
 
-const form = reactive({
+const form = reactive<{ email: string; full_name: string; role: UserRole }>({
   email: '',
-  password: '',
   full_name: '',
   role: 'cashier'
 })
 
+const membershipLabels: Record<UserRow['status'], string> = {
+  active: 'Activo',
+  pending: 'Pendiente de activar',
+  inactive: 'Inactivo'
+}
+const roleLabels: Record<UserRole, string> = { owner: 'Dueño', manager: 'Encargado', cashier: 'Cajero' }
+
 const resetForm = () => {
   form.email = ''
-  form.password = ''
   form.full_name = ''
   form.role = 'cashier'
 }
 
 const loadUsers = async () => {
   message.value = ''
+  failed.value = false
   try {
-    const data = await $fetch<{ users: any[] }>('/api/admin/users', {
+    const data = await $fetch<{ users: UserRow[] }>('/api/admin/users', {
       method: 'GET'
     })
     users.value = data.users || []
   } catch (err: any) {
+    failed.value = true
     message.value = err?.data?.statusMessage || err?.message || 'No se pudo cargar usuarios.'
   }
 }
 
-const createUser = async () => {
+const sendInvitation = async (input: { email: string; role: UserRole; full_name?: string }, fromForm = false) => {
   message.value = ''
+  failed.value = false
   loading.value = true
   try {
-    const res = await $fetch<{ invited: boolean }>('/api/admin/create-user', {
+    const res = await $fetch<CreateUserResult>('/api/admin/create-user', {
       method: 'POST',
-      body: {
-        email: form.email,
-        password: form.password,
-        full_name: form.full_name,
-        role: form.role
-      }
+      body: input
     })
 
-    resetForm()
+    if (fromForm) resetForm()
     await loadUsers()
-    message.value = res.invited ? 'Invitación enviada por correo.' : 'Usuario agregado al negocio.'
+    if (failed.value) return
+    if (res.status === 'invited') message.value = 'Invitación enviada por correo.'
+    else if (res.status === 'added') message.value = 'Usuario agregado al negocio. Puede entrar con su cuenta existente.'
+    else message.value = 'El usuario ya pertenece a este negocio.'
   } catch (err: any) {
-    message.value = err?.data?.statusMessage || err?.message || 'No se pudo crear usuario.'
+    failed.value = true
+    message.value = err?.data?.statusMessage || 'No se pudo enviar la invitación.'
   } finally {
     loading.value = false
   }
@@ -57,6 +67,7 @@ const createUser = async () => {
 
 const updateRole = async (userId: string, role: string) => {
   message.value = ''
+  failed.value = false
   try {
     await $fetch('/api/admin/update-role', {
       method: 'POST',
@@ -66,8 +77,9 @@ const updateRole = async (userId: string, role: string) => {
       }
     })
     await loadUsers()
-    message.value = 'Rol actualizado.'
+    if (!failed.value) message.value = 'Rol actualizado.'
   } catch (err: any) {
+    failed.value = true
     message.value = err?.data?.statusMessage || err?.message || 'No se pudo actualizar el rol.'
   }
 }
@@ -113,42 +125,37 @@ onMounted(() => {
   <div class="space-y-6">
     <section class="ui-card">
       <h2 class="ui-heading">Gestión de usuarios</h2>
-      <p class="ui-subtitle">Solo el propietario puede crear usuarios y administrar roles.</p>
+      <p class="ui-subtitle">Invita a personas a tu negocio. Cada persona necesita un correo al que pueda acceder para crear su contraseña.</p>
 
-      <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div>
-          <label class="ui-label">Nombre completo</label>
-          <input v-model="form.full_name" class="ui-input" type="text" placeholder="Nombre del empleado" />
+      <form @submit.prevent="sendInvitation({ ...form }, true)">
+        <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div>
+            <label class="ui-label" for="invite-name">Nombre completo</label>
+            <input id="invite-name" v-model="form.full_name" class="ui-input" type="text" placeholder="Nombre del empleado" />
+          </div>
+          <div>
+            <label class="ui-label" for="invite-email">Correo</label>
+            <input id="invite-email" v-model="form.email" class="ui-input" type="email" placeholder="correo@tienda.com" maxlength="254" required />
+          </div>
+          <div>
+            <label class="ui-label" for="invite-role">Rol</label>
+            <select id="invite-role" v-model="form.role" class="ui-select">
+              <option v-for="(label, role) in roleLabels" :key="role" :value="role">{{ label }}</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label class="ui-label">Correo</label>
-          <input v-model="form.email" class="ui-input" type="email" placeholder="correo@tienda.com" />
-        </div>
-        <div>
-          <label class="ui-label">Contraseña (opcional)</label>
-          <input v-model="form.password" class="ui-input" type="password" placeholder="Vacía: invitación por correo" />
-        </div>
-        <div>
-          <label class="ui-label">Rol</label>
-          <select v-model="form.role" class="ui-select">
-            <option value="owner">Owner</option>
-            <option value="manager">Manager</option>
-            <option value="cashier">Cashier</option>
-          </select>
-        </div>
-      </div>
 
-      <div class="mt-5 flex flex-wrap gap-3">
-        <button class="ui-btn" :disabled="loading" @click="createUser">
-          {{ loading ? 'Agregando...' : 'Agregar usuario' }}
-        </button>
-        <button class="ui-btn-secondary" @click="resetForm">Limpiar</button>
-      </div>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <button class="ui-btn" type="submit" :disabled="loading">Enviar invitación</button>
+          <button class="ui-btn-secondary" type="button" @click="resetForm">Limpiar</button>
+        </div>
+      </form>
 
       <div
         v-if="message"
         class="mt-4"
-        :class="message.toLowerCase().includes('no se pudo') ? 'ui-alert-error' : 'ui-alert'"
+        :class="failed ? 'ui-alert-error' : 'ui-alert'"
+        role="status"
       >
         {{ message }}
       </div>
@@ -163,8 +170,9 @@ onMounted(() => {
           <thead>
             <tr>
               <th>Nombre</th>
-              <th>Email</th>
+              <th>Correo</th>
               <th>Rol</th>
+              <th>Estado</th>
               <th>Creado</th>
             </tr>
           </thead>
@@ -178,10 +186,18 @@ onMounted(() => {
                   class="ui-select w-36"
                   @change="onRoleChange($event, user.id)"
                 >
-                  <option value="owner">Owner</option>
-                  <option value="manager">Manager</option>
-                  <option value="cashier">Cashier</option>
+                  <option v-for="(label, role) in roleLabels" :key="role" :value="role">{{ label }}</option>
                 </select>
+              </td>
+              <td>
+                {{ membershipLabels[user.status] }}
+                <button
+                  v-if="user.status === 'pending' && user.email && user.profile"
+                  class="ui-btn-secondary"
+                  type="button"
+                  :disabled="loading"
+                  @click="sendInvitation({ email: user.email, role: user.profile.role })"
+                >Reenviar invitación</button>
               </td>
               <td>{{ formatDate(user.created_at, { fields: DATE_FIELDS.numericDate }) }}</td>
             </tr>

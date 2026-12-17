@@ -136,7 +136,8 @@ export const makeSupabaseAuthRepository = (): AuthRepository => {
             tenantId: data.tenant_id ?? null,
             role: data.role ?? null,
             permissions: data.permissions ?? [],
-            tenants: data.tenants ?? []
+            tenants: data.tenants ?? [],
+            passwordSetupRequired: data.password_setup_required === true
           }
         }
       } catch (caught) {

@@ -1,4 +1,4 @@
 import type { AdminRepository, CreateUserInput } from './usersPorts'
 
-export const createUser = async (repo: AdminRepository, tenantId: string, input: CreateUserInput, redirectTo: string) =>
-  repo.createUser(tenantId, input, redirectTo)
+export const createUser = async (repo: AdminRepository, tenantId: string, input: CreateUserInput, origin: string) =>
+  repo.createUser(tenantId, input, origin)

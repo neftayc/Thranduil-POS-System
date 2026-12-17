@@ -131,12 +131,13 @@ export const getUserRole = async (event: H3Event): Promise<string> => {
 }
 
 // What the browser gets about its session (/api/auth/me, /api/auth/tenant): effective permissions, not raw grants.
-export const sessionView = (user: AuthUser, { tenantId, role, permissions, tenants }: SessionContext) => ({
+export const sessionView = (user: AuthUser, { tenantId, role, permissions, tenants, passwordSetupRequired }: SessionContext) => ({
   user,
   tenantId,
   role,
   permissions: [...effectivePermissions(role, permissions.filter(isPermission))],
-  tenants
+  tenants,
+  passwordSetupRequired
 })
 
 // Session id of a verified access token (claim `session_id`): the key of the business selection.

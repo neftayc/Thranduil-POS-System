@@ -2,6 +2,7 @@
 export { createTenant } from './application/createTenant'
 export type { NewTenant, TenantRepository } from './application/tenantPorts'
 export { createUser } from './application/createUser'
+export type { CreateUserResult, UserRole, UserRow } from './application/usersPorts'
 export { listUsers } from './application/listUsers'
 export type { AuthRepository, AuthSession, AuthUser, SessionContext } from './application/ports'
 export { isSessionFailure, makeRefreshCoalescer, resolveSession, signOutSession } from './application/session'

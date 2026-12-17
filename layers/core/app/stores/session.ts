@@ -13,6 +13,7 @@ declare const $fetch: <T>(url: string, options?: { retry?: number; method?: 'POS
 export type SessionLoadResult =
   | { status: 'ok' }
   | { status: 'login' } // 401/403: no session or no role
+  | { status: 'password' } // membership is pending the first password
   | { status: 'select' } // signed in with several businesses and none selected yet
   | { status: 'unavailable' } // 503, network: the session may still be valid
 
@@ -24,6 +25,7 @@ type MeResponse = {
   permissions: Permission[]
   tenantId: string | null
   tenants: TenantOption[]
+  passwordSetupRequired: boolean
 }
 
 export const useSessionStore = defineStore('session', () => {
@@ -32,10 +34,17 @@ export const useSessionStore = defineStore('session', () => {
   const permissions = ref<readonly string[]>([])
   const tenantId = ref('')
   const tenants = ref<TenantOption[]>([])
+  const passwordSetupRequired = ref(false)
   const loaded = ref(false)
 
   // Concurrent callers (several middlewares, app shell, pages) share one request.
   let inflight: Promise<SessionLoadResult> | null = null
+
+  const accessStatus = (): SessionLoadResult => {
+    if (tenantId.value) return { status: 'ok' }
+    if (passwordSetupRequired.value && !tenants.value.length) return { status: 'password' }
+    return { status: 'select' }
+  }
 
   const apply = (me: MeResponse): SessionLoadResult => {
     user.value = me.user
@@ -43,8 +52,9 @@ export const useSessionStore = defineStore('session', () => {
     permissions.value = me.permissions ?? []
     tenantId.value = me.tenantId ?? ''
     tenants.value = me.tenants ?? []
+    passwordSetupRequired.value = me.passwordSetupRequired === true
     loaded.value = true
-    return tenantId.value ? { status: 'ok' } : { status: 'select' }
+    return accessStatus()
   }
 
   const fetchMe = async (): Promise<SessionLoadResult> => {
@@ -59,7 +69,7 @@ export const useSessionStore = defineStore('session', () => {
 
   // Failures are not cached: the next call asks again (e.g. «Reintentar» after a 503).
   const load = (): Promise<SessionLoadResult> => {
-    if (loaded.value) return Promise.resolve(tenantId.value ? { status: 'ok' } : { status: 'select' })
+    if (loaded.value) return Promise.resolve(accessStatus())
     inflight ??= fetchMe().finally(() => {
       inflight = null
     })
@@ -92,6 +102,7 @@ export const useSessionStore = defineStore('session', () => {
     permissions.value = []
     tenantId.value = ''
     tenants.value = []
+    passwordSetupRequired.value = false
     loaded.value = false
     inflight = null
   }

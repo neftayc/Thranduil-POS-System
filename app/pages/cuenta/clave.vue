@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Full-screen page without the app shell.
 definePageMeta({ layout: 'blank' })
-// New password (F2): invitation and recovery links land here already signed in (/api/auth/confirm).
+// Invitation and recovery both open this page with a verified Auth session.
 const password = ref('')
 const confirm = ref('')
 const message = ref('')
@@ -15,8 +15,9 @@ const submit = async () => {
   }
   loading.value = true
   try {
-    await $fetch('/api/auth/password', { method: 'POST', body: { password: password.value } })
-    reloadNuxtApp({ path: '/' })
+    const result = await $fetch<{ signInRequired?: boolean }>('/api/auth/password', { method: 'POST', body: { password: password.value } })
+    announceSessionChange()
+    reloadNuxtApp({ path: result.signInRequired ? '/login?clave=actualizada' : '/' })
   } catch (err: any) {
     message.value = err?.data?.statusMessage || 'No se pudo guardar la contraseña.'
   } finally {

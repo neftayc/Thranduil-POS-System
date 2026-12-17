@@ -10,10 +10,12 @@ const loading = ref(false)
 const recovering = ref(false)
 const failed = ref(false)
 
-// A used, expired or forged invitation/recovery link comes back here (/api/auth/confirm).
-if (useRoute().query.enlace === 'invalido') {
+const query = useRoute().query
+if (query.enlace === 'invalido') {
   message.value = 'El enlace venció o ya se usó. Pide uno nuevo con «¿Olvidaste tu contraseña?».'
   failed.value = true
+} else if (query.clave === 'actualizada') {
+  message.value = 'Contraseña guardada. Ingresa con tu nueva contraseña.'
 }
 
 const recover = async () => {

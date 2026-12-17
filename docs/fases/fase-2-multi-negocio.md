@@ -304,6 +304,10 @@ platform_config (                          -- fila única; se elimina en la puer
   - E2E `account.spec.ts`: invitación leída del correo (Mailpit), contraseña creada, enlace reutilizado rechazado, recuperación e ingreso con la contraseña nueva. CI levanta Mailpit en el job E2E.
   - Sin probar todavía: renovación que falla después de guardar la selección y suspensión con sesiones abiertas desde la interfaz (la base lo cubre en el test de aislamiento). Quedan en la puerta §1.2, con dos negocios.
 
+- **Alta mediante enlace de un solo uso (2026-12-17).** El dueño abre **Gestión → Usuarios**, completa un correo válido, elige el rol y selecciona **Enviar invitación**. La invitación de una cuenta nueva se envía sin contraseña. La persona verifica que tiene acceso al correo al aceptar el enlace y guarda su contraseña antes de usar el dashboard. La membresía queda inactiva hasta ese momento, de modo que también se bloquean las operaciones del negocio en el servidor.
+  - Mientras el estado sea **Pendiente de activar**, el dueño puede reenviar el enlace desde la misma pantalla. Si la persona ya aceptó la invitación y le falta crear su contraseña, recibe un enlace para completar ese paso. Si la persona ya tiene una cuenta activa, se agrega al negocio con el rol elegido y conserva su contraseña. Repetir el alta de un miembro no cambia su rol.
+  - La plantilla de invitación abre `/cuenta/invitacion`. El enlace se canjea después de pulsar **Aceptar invitación**. En producción, configura el correo transaccional de D27, publica las plantillas del repositorio y añade las URL de `/cuenta/invitacion` y `/api/auth/confirm` a las redirecciones permitidas de Supabase.
+
 ---
 
 ### F2-T4 · Migración B: `tenant_id` en todas las tablas (ventana)

@@ -1,7 +1,7 @@
 // App-wide session wiring, run once from app.vue: session load, active modules and theme.
 
-// Public pages that must not load the session: login and seller identification for Claude.
-const PUBLIC_PAGES = new Set(['/login', '/vincular'])
+// Public pages that must not load the session.
+const PUBLIC_PAGES = new Set(['/login', '/vincular', '/cuenta/invitacion'])
 const SESSION_CHANNEL = 'papeleria-session'
 
 export const useAppSession = () => {

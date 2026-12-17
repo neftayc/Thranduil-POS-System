@@ -18,6 +18,7 @@ export type SessionContext = {
   role: string | null
   permissions: string[]
   tenants: TenantOption[]
+  passwordSetupRequired: boolean
 }
 
 export type SignInResult = {

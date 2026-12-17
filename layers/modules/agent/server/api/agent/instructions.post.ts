@@ -1,4 +1,5 @@
 import { createError, defineEventHandler, getHeader, readRawBody } from 'h3'
+import { waitUntil } from '../../../../../core/server/shared/infrastructure/waitUntil'
 import { requireAgentCredential, requireSeller, getAgentHandler } from '../../http/agent'
 import { AgentConflictError, AgentForbiddenError, instructionSchema } from '../../application/contracts'
 
@@ -23,9 +24,11 @@ export default defineEventHandler(async (event) => {
     // Yachay has a 12-second timeout. Local work continues and persists its result;
     // a repeat of the same UUID reads that result instead of launching another task.
     let timer: ReturnType<typeof setTimeout> | undefined
+    const work = getAgentHandler(event, seller)(parsed.data)
+    waitUntil(work) // Vercel would suspend it after the `pending` reply.
     try {
       return await Promise.race([
-        getAgentHandler(event, seller)(parsed.data),
+        work,
         new Promise(resolve => {
           timer = setTimeout(() => resolve({
             status: 'pending', operation_id: parsed.data.operation_id || parsed.data.request_id,

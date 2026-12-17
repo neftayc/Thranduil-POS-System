@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 
 import { getDb, type Db } from './db/client'
 import { unitOfWork, type Tx, type UnitOfWork } from './unitOfWork'
+import { waitUntil } from './waitUntil'
 
 // Transactional outbox (D23, architecture 8.3).
 // - The publisher writes the event and one delivery row per registered subscriber inside the caller's transaction.
@@ -233,13 +234,8 @@ export const dispatchPending = (options?: DispatchOptions): Promise<DispatchResu
   createOutboxDispatcher().dispatchPending(options)
 
 /** Fire-and-forget dispatch right after a commit; the pg_cron sweep is the safety net if this never runs. */
-export const dispatchAfterCommit = (
-  event: object,
-  dispatch: () => Promise<unknown> = dispatchPending
-): void => {
-  const run = dispatch().catch(err => console.error('[outbox] dispatch failed', err))
-  // Nitro adds `waitUntil` to the h3 event at runtime; without it (tests, other hosts) the promise just runs.
-  ;(event as { waitUntil?: (promise: Promise<unknown>) => void }).waitUntil?.(run)
+export const dispatchAfterCommit = (): void => {
+  waitUntil(dispatchPending().catch(err => console.error('[outbox] dispatch failed', err)))
 }
 
 // ---------------------------------------------------------------------------------------------------------------

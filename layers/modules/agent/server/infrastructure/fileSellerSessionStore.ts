@@ -8,7 +8,25 @@ import type { IdentificationRecord, SellerSessionRecord, SellerSessionStore } fr
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CODE = /^[A-Z0-9]{7}$/
 
+/** In-process turns per key: enough here, because the files belong to a single process. */
+const makeTurns = () => {
+  const tails = new Map<string, Promise<unknown>>()
+  return async <T>(key: string, work: () => Promise<T>, ifBusy?: () => T): Promise<T> => {
+    if (ifBusy && tails.has(key)) return ifBusy()
+    const turn = (tails.get(key) ?? Promise.resolve()).then(work)
+    const tail = turn.catch(() => undefined)
+    tails.set(key, tail)
+    try { return await turn }
+    finally { if (tails.get(key) === tail) tails.delete(key) }
+  }
+}
+
 export const makeFileSellerSessionStore = (directory: string): SellerSessionStore => {
+  const failures = new Map<string, { count: number; since: number }>()
+  const currentFailures = (key: string, windowMs: number) => {
+    const entry = failures.get(key)
+    return entry && Date.now() - entry.since <= windowMs ? entry : null
+  }
   const root = resolve(directory)
   const init = () => mkdir(root, { recursive: true, mode: 0o700 })
   const file = (kind: string, id: string, pattern = UUID) => {
@@ -50,6 +68,13 @@ export const makeFileSellerSessionStore = (directory: string): SellerSessionStor
       const names = (await readdir(root)).filter(name => /^session-[0-9a-f-]{36}\.json$/i.test(name))
       const sessions = await Promise.all(names.map(name => read<SellerSessionRecord>(join(root, name))))
       return sessions.filter((s): s is SellerSessionRecord => Boolean(s))
+    },
+    exclusive: makeTurns(),
+    countFailures: async (key, windowMs) => currentFailures(key, windowMs)?.count ?? 0,
+    async addFailure(key, windowMs) {
+      const entry = currentFailures(key, windowMs)
+      if (entry) entry.count++
+      else failures.set(key, { count: 1, since: Date.now() })
     }
   }
 }

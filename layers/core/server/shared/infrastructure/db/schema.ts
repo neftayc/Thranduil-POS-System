@@ -3,7 +3,7 @@
 import { authUsers } from "drizzle-orm/supabase"
 import { pgSchema as authPgSchema, uuid as authUuid } from "drizzle-orm/pg-core"
 const authSessions = authPgSchema("auth").table("sessions", { id: authUuid("id").primaryKey() })
-import { pgTable, index, foreignKey, pgPolicy, check, uuid, numeric, timestamp, text, jsonb, bigint, uniqueIndex, boolean, integer, char, vector, smallint, pgView } from "drizzle-orm/pg-core"
+import { pgTable, index, foreignKey, pgPolicy, check, uuid, numeric, timestamp, text, jsonb, integer, bigint, uniqueIndex, boolean, char, vector, smallint, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -53,6 +53,21 @@ export const saleItems = pgTable("sale_items", {
 	pgPolicy("sale_items_all_auth", { as: "permissive", for: "all", to: ["public"] }),
 	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend", "authenticated"] }),
 	check("sale_items_item_kind_check", sql`item_kind = ANY (ARRAY['stock_item'::text, 'service'::text, 'kit'::text])`),
+]);
+
+export const agentIdentificationFailures = pgTable("agent_identification_failures", {
+	tenantId: uuid("tenant_id").notNull(),
+	keyHash: text("key_hash").notNull(),
+	failures: integer().default(1).notNull(),
+	since: timestamp({ withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	foreignKey({
+			columns: [table.tenantId],
+			foreignColumns: [tenants.id],
+			name: "agent_identification_failures_tenant_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("app_backend_all", { as: "permissive", for: "all", to: ["app_backend"], using: sql`true`, withCheck: sql`true`  }),
+	pgPolicy("tenant_guard", { as: "restrictive", for: "all", to: ["app_backend"] }),
 ]);
 
 export const documentSeries = pgTable("document_series", {

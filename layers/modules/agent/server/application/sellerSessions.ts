@@ -74,6 +74,15 @@ export interface SellerSessionStore {
   getSession(id: string): Promise<SellerSessionRecord | null>
   saveSession(value: SellerSessionRecord): Promise<void>
   listSessions(): Promise<SellerSessionRecord[]>
+  /**
+   * Runs the work alone for that key, waiting for its turn, across every instance of the server. Not reentrant, and
+   * the work must not ask for a second key: each waiting turn takes a connection. With `ifBusy` it never waits: public
+   * routes use it, so a burst of requests cannot hold the connections that the sellers' sessions need.
+   */
+  exclusive<T>(key: string, work: () => Promise<T>, ifBusy?: () => T): Promise<T>
+  /** Failures of the key in its current window, shared by every instance (successes never count). */
+  countFailures(key: string, windowMs: number): Promise<number>
+  addFailure(key: string, windowMs: number): Promise<void>
 }
 
 export type ActiveSeller = {
@@ -135,44 +144,11 @@ const NO_ROLE = 'Tu usuario no tiene un rol de vendedor válido en el POS. No se
 const DISABLED = 'Tu usuario está desactivado en el POS. No se puede preparar ni registrar ventas.'
 
 const INVALID_CODE = 'El código no existe o venció. Pide a Claude un código nuevo.'
+const IN_PROGRESS = 'Hay otro intento en curso con este código. Espera unos segundos y vuelve a intentarlo.'
 const TOO_MANY = 'Demasiados intentos fallidos. Espera unos minutos y pide a Claude un código nuevo.'
 
-/** Per-key failure counter (only failures count; successes never block anyone). */
-export const makeFailureLimiter = (max: number, windowMs: number, now: () => number = Date.now) => {
-  const entries = new Map<string, { count: number; since: number }>()
-  const current = (key: string) => {
-    const entry = entries.get(key)
-    if (!entry || now() - entry.since > windowMs) return null
-    return entry
-  }
-  return {
-    blocked: (key: string) => (current(key)?.count || 0) >= max,
-    fail(key: string) {
-      const entry = current(key)
-      if (entry) entry.count++
-      else entries.set(key, { count: 1, since: now() })
-    }
-  }
-}
-
-/** In-process mutex per key. The POS agent storage is single-host by design. */
-const makeLocks = () => {
-  const tails = new Map<string, Promise<unknown>>()
-  return async <T>(key: string, work: () => Promise<T>): Promise<T> => {
-    const previous = tails.get(key) || Promise.resolve()
-    let release!: () => void
-    const done = new Promise<void>(resolve => { release = resolve })
-    const tail = previous.then(() => done)
-    tails.set(key, tail)
-    await previous
-    try {
-      return await work()
-    } finally {
-      release()
-      if (tails.get(key) === tail) tails.delete(key)
-    }
-  }
-}
+/** Failed attempts are counted in fixed windows of 10 minutes. */
+const FAILURE_WINDOW_MS = 10 * 60_000
 
 export const makeSellerSessions = (deps: {
   store: SellerSessionStore
@@ -186,9 +162,13 @@ export const makeSellerSessions = (deps: {
 }) => {
   const now = deps.now || Date.now
   const log = deps.log || ((message: string) => console.warn(`[agent] ${message}`))
-  const lock = makeLocks()
-  const byEmail = makeFailureLimiter(deps.limits?.perEmail ?? 5, 10 * 60_000, now)
-  const byIp = makeFailureLimiter(deps.limits?.perIp ?? 30, 10 * 60_000, now)
+  const lock = deps.store.exclusive
+  const limiter = (kind: string, max: number) => ({
+    blocked: async (key: string) => await deps.store.countFailures(`${kind}:${key}`, FAILURE_WINDOW_MS) >= max,
+    fail: (key: string) => deps.store.addFailure(`${kind}:${key}`, FAILURE_WINDOW_MS)
+  })
+  const byEmail = limiter('email', deps.limits?.perEmail ?? 5)
+  const byIp = limiter('ip', deps.limits?.perIp ?? 30)
 
   const checkProfile = (profile: SellerProfile) => {
     if (profile.banned) throw new SellerRejectedError(DISABLED)
@@ -207,11 +187,20 @@ export const makeSellerSessions = (deps: {
 
   // Refresh and revoke share the per-session lock, and the record is re-read under it, so a
   // revocation can never be overwritten by a refresh that started earlier.
-  const tokensFor = (sessionId: string): Promise<AuthTokens> => lock(`session:${sessionId}`, async () => {
+  const storedTokens = async (sessionId: string) => {
     const session = await deps.store.getSession(sessionId)
     if (!session || session.revoked_at || session.expires_at <= now()) throw new SellerRejectedError(SESSION_INVALID)
-    const current = deps.sealer.open<AuthTokens>(session.tokens_enc)
-    if (current.expires_at * 1000 > now() + 60_000) return current
+    const tokens = deps.sealer.open<AuthTokens>(session.tokens_enc)
+    return { tokens, fresh: tokens.expires_at * 1000 > now() + 60_000 }
+  }
+  const tokensFor = async (sessionId: string): Promise<AuthTokens> => {
+    // Most calls find a valid token: only a refresh needs the lock (the caller re-checks the revocation).
+    const stored = await storedTokens(sessionId)
+    return stored.fresh ? stored.tokens : refreshTokens(sessionId)
+  }
+  const refreshTokens = (sessionId: string): Promise<AuthTokens> => lock(`session:${sessionId}`, async () => {
+    const { tokens: current, fresh: alreadyRefreshed } = await storedTokens(sessionId)
+    if (alreadyRefreshed) return current
     let fresh: AuthTokens
     try {
       fresh = await deps.auth.refresh(current.refresh_token)
@@ -283,7 +272,9 @@ export const makeSellerSessions = (deps: {
     async status(handle: string, matchCode?: string) {
       const parts = splitRef(handle)
       if (!parts) return { status: 'denied' as const }
-      return lock(`identification:${parts.id}`, async () => {
+      // Revoked after leaving the lock: the session has its own, and nested locks could exhaust the connections.
+      let revoke: string | undefined
+      const result = await lock(`identification:${parts.id}`, async () => {
         const record = await deps.store.getIdentification(parts.id)
         if (!record || !sameHash(parts.secret, record.secret_hash)) return { status: 'denied' as const }
         if (record.status === 'denied') return { status: 'denied' as const }
@@ -292,7 +283,7 @@ export const makeSellerSessions = (deps: {
         // approved: waiting for the number shown on the page
         const fail = async <S extends 'expired' | 'denied'>(status: S) => {
           await deps.store.saveIdentification({ ...record, status: 'denied', session_ref_enc: undefined, match_hash: undefined })
-          if (record.session_id) await revokeSession(record.session_id)
+          revoke = record.session_id
           return { status }
         }
         if (record.expires_at <= now()) return fail('expired')
@@ -308,15 +299,17 @@ export const makeSellerSessions = (deps: {
         await deps.store.saveIdentification({ ...record, status: 'delivered', session_ref_enc: undefined, match_hash: undefined })
         return { status: 'approved' as const, session, seller: record.seller!, expires_at: Math.floor(record.session_expires_at! / 1000) }
       })
+      if (revoke) await revokeSession(revoke)
+      return result
     },
 
     /** For /vincular: when the pending request was created, so the seller can spot a foreign code. */
     async lookup(userCode: string, ip = 'desconocida') {
       const code = normalizeUserCode(userCode)
-      if (byIp.blocked(ip)) throw new IdentificationError(TOO_MANY)
+      if (await byIp.blocked(ip)) throw new IdentificationError(TOO_MANY)
       const record = code.length === 7 ? await deps.store.findIdentificationByCode(code) : null
       if (!record || record.status !== 'pending' || record.expires_at <= now()) {
-        if (code.length === 7) byIp.fail(ip)
+        if (code.length === 7) await byIp.fail(ip)
         throw new IdentificationError(INVALID_CODE)
       }
       return { requested_at: record.created_at, expires_at: record.expires_at }
@@ -330,20 +323,20 @@ export const makeSellerSessions = (deps: {
       // Failures per email are counted per email+IP: knowing someone's email does not let a
       // stranger lock that seller out from the shop. The message never reveals if the email exists.
       const mailKey = `${mail}|${ip}`
-      if (byIp.blocked(ip) || byEmail.blocked(mailKey)) throw new IdentificationError(TOO_MANY)
+      if (await byIp.blocked(ip) || await byEmail.blocked(mailKey)) throw new IdentificationError(TOO_MANY)
       // One attempt per code at a time: failures are counted atomically (pending → approved/denied).
       return lock(`code:${code}`, async () => {
         const record = await deps.store.findIdentificationByCode(code)
         if (!record || record.status !== 'pending' || record.expires_at <= now()) {
-          byIp.fail(ip)
+          await byIp.fail(ip)
           throw new IdentificationError(INVALID_CODE)
         }
         let tokens: AuthTokens
         try {
           tokens = await deps.auth.signIn(mail, password)
         } catch {
-          byIp.fail(ip)
-          byEmail.fail(mailKey)
+          await byIp.fail(ip)
+          await byEmail.fail(mailKey)
           const failures = record.failures + 1
           await deps.store.saveIdentification({ ...record, failures, status: failures >= MAX_APPROVAL_FAILURES ? 'denied' : 'pending' })
           throw new IdentificationError(failures >= MAX_APPROVAL_FAILURES
@@ -376,7 +369,7 @@ export const makeSellerSessions = (deps: {
         })
         // Shown ONLY on the seller's /vincular page; it must be typed in the Claude chat.
         return { name: profile.name, role: profile.role, expires_at: session.expires_at, match_code: matchCode }
-      })
+      }, () => { throw new IdentificationError(IN_PROGRESS) })
     },
 
     /**

@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
-import { createError, getHeader, getRequestURL, setHeader, type H3Event } from 'h3'
+import { createError, getHeader, getRequestIP, getRequestURL, setHeader, type H3Event } from 'h3'
 import { makeSalesAgent } from '../application/salesAgent'
 import { makeDraftValidator } from '../application/validateDraft'
 import { credentialTenant, identificationTenant } from '../infrastructure/agentCredentials'
@@ -71,24 +71,19 @@ const requestTenant = (event: H3Event): string => {
   return tenant
 }
 
-// One SellerSessions per business and key: refresh-token rotation is serialized in memory per instance.
-const sessions = new Map<string, SellerSessions>()
 let fallback: (() => Promise<string>) | undefined
 const fallbackTenant = () => (fallback ??= makeFallbackTenant())()
 
-/** Seller sessions (one instance per process: refresh-token rotation is serialized in memory). */
-export const getSellerSessions = (event: H3Event) => {
+/** Client of a public route, for the failure limits. Vercel overwrites X-Forwarded-For; anywhere else it can be forged. */
+export const getClientIp = (event: H3Event) => getRequestIP(event, { xForwardedFor: Boolean(process.env.VERCEL) }) || 'desconocida'
+
+/** Seller sessions of the business. Turns and failure counters live in the database, shared by every instance. */
+export const getSellerSessions = (event: H3Event): SellerSessions => {
   const config = useRuntimeConfig(event)
   const key = String(config.posAgentSessionKey || '')
   if (key.length < 32) throw createError({ statusCode: 503, statusMessage: 'Identificación de vendedores no configurada (POS_AGENT_SESSION_KEY)' })
   const tenant = requestTenant(event)
-  const cacheKey = `${tenant}|${createHash('sha256').update(key).digest('hex')}`
-  let value = sessions.get(cacheKey)
-  if (!value) {
-    value = makeSellerSessions({ store: makeDrizzleSellerSessionStore(async () => tenant), auth: makeSupabaseSellerAuth(), sealer: makeSealer(key) })
-    sessions.set(cacheKey, value)
-  }
-  return value
+  return makeSellerSessions({ store: makeDrizzleSellerSessionStore(async () => tenant), auth: makeSupabaseSellerAuth(), sealer: makeSealer(key) })
 }
 
 /** Link shown to the seller: this POS's own /vincular page (configurable for a public URL). */

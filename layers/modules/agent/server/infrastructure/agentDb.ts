@@ -17,19 +17,23 @@ export const inTenant = async <T>(tenant: TenantSource, fn: (...args: [Tx]) => P
   })
 }
 
-let lockClient: ReturnType<typeof createDb> | undefined
+const lockClients = new Map<string, ReturnType<typeof createDb>>()
 /**
  * Own connection for the agent's exclusive section: it keeps a transaction (and its advisory lock) open while the
  * work runs on the shared client, which has a single connection. Transaction-scoped locks are the only ones that are
  * safe behind Supavisor in transaction mode.
+ * Seller sessions use their own pool: an agent turn may renew the seller's token while it holds the business's lock,
+ * so sharing the pool could leave every connection waiting for another one.
  */
-export const getLockDb = () => {
-  if (!lockClient) {
+export const getLockDb = (pool: 'agent' | 'sellers' = 'agent') => {
+  let client = lockClients.get(pool)
+  if (!client) {
     const url = process.env.DATABASE_URL
     if (!url) throw new Error('DATABASE_URL is not set')
     // Each business holds its lock on its own connection for the whole agent turn, so one connection per
     // concurrently active business: with a single one, a second business would wait instead of being told «busy».
-    lockClient = createDb(url, { max: Number(process.env.POS_AGENT_LOCK_CONNECTIONS || 10) })
+    client = createDb(url, { max: Number(process.env.POS_AGENT_LOCK_CONNECTIONS || 10) })
+    lockClients.set(pool, client)
   }
-  return lockClient.db
+  return client.db
 }
